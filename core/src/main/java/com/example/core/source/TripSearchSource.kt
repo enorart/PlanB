@@ -15,13 +15,14 @@ interface TripSearchSource {
 
     /**
      * Options possibles de [from] à [to] pour un départ à partir de [at], déjà filtrées et dédoublonnées.
-     * [forbiddenUris] exclut des lignes ou des modes (ex. "line:IDFM:C01728", "physical_mode:Bus").
+     * [excludedLineRefs] : lignes à éviter (identifiants Plan B, ex. "STIF:Line::C01728:") pour obtenir
+     * d'autres itinéraires.
      */
     suspend fun findOptions(
         from: Place,
         to: Place,
         at: Instant,
-        forbiddenUris: List<String> = emptyList(),
+        excludedLineRefs: Set<String> = emptySet(),
     ): List<TripProposal>
 
     /** Quota lu dans la dernière réponse reçue, null avant le premier appel. */

@@ -11,6 +11,7 @@ import com.example.planb.AppContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -21,7 +22,7 @@ data class DebugUiState(
     val journeys: List<Journey> = emptyList(),
     /** Déplacement affiché ; null tant que le stockage n'est pas lu, ou si aucun trajet n'est configuré. */
     val journey: Journey? = null,
-    /** Le stockage local a été lu (distingue « chargement » de « aucun trajet configuré »). */
+    /** Le stockage local a été lu (distingue « chargement » de « aucun trajet paramétré »). */
     val journeysLoaded: Boolean = false,
     val loading: Boolean = false,
     /** Meilleure option et itinéraire à suivre (null si aucune option possible). */
@@ -42,11 +43,28 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
     private var snapshot: PassagesSnapshot? = null
 
     init {
+        viewModelScope.launch { container.journeyStore.load() }
+        // Les trajets modifiés dans les Paramètres arrivent ici directement.
         viewModelScope.launch {
-            val journeys = container.journeyRepository.load()
-            _state.update { it.copy(journeys = journeys, journey = journeys.firstOrNull(), journeysLoaded = true) }
-            refresh()
+            container.journeyStore.journeys.filterNotNull().collect { onJourneysChanged(it) }
         }
+    }
+
+    private fun onJourneysChanged(journeys: List<Journey>) {
+        val previous = _state.value.journey
+        // Garde le déplacement affiché (dans sa nouvelle version) s'il existe encore.
+        val journey = journeys.firstOrNull { it.id == previous?.id } ?: journeys.firstOrNull()
+        _state.update {
+            it.copy(
+                journeys = journeys,
+                journey = journey,
+                journeysLoaded = true,
+                recommendation = if (journey == null) null else it.recommendation,
+                plans = if (journey == null) emptyList() else it.plans,
+            )
+        }
+        if (journey == null || journey == previous) return
+        recomputeOrRefresh(journey)
     }
 
     /** Bouton « Rafraîchir » : interroge toujours l'API. */
@@ -57,17 +75,29 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val fresh = container.passagesSource.fetchSnapshot(journey, container.clock)
             snapshot = fresh
-            compute(journey, fresh)
+            // Le déplacement affiché a pu changer pendant l'appel (sélection, modification dans les Paramètres).
+            val current = _state.value.journey ?: journey
+            if (current.stopRefs.all { it in fresh.visitsByStop || it in fresh.errors }) {
+                compute(current, fresh)
+            } else {
+                _state.update { it.copy(loading = false) }
+                refresh()
+            }
         }
     }
 
-    /**
-     * Bascule Aller / Retour. Les deux trajets utilisent les mêmes gares : si les données sont récentes,
-     * on recalcule seulement (sans réseau).
-     */
+    /** Changement de déplacement affiché. */
     fun selectJourney(journey: Journey) {
         if (journey == _state.value.journey) return
         _state.update { it.copy(journey = journey) }
+        recomputeOrRefresh(journey)
+    }
+
+    /**
+     * Si les données récentes couvrent toutes les gares du déplacement (ex. Aller / Retour sur les mêmes gares,
+     * ou une marge modifiée), on recalcule seulement, sans réseau.
+     */
+    private fun recomputeOrRefresh(journey: Journey) {
         val current = snapshot
         if (current != null && current.canServe(journey, container.clock.instant(), SNAPSHOT_MAX_AGE)) {
             compute(journey, current)

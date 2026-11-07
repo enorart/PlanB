@@ -1,0 +1,193 @@
+package com.example.planb.settings
+
+import com.example.core.config.JourneyStore
+import com.example.core.model.ApiQuota
+import com.example.core.model.Journey
+import com.example.core.model.JourneyPlace
+import com.example.core.model.Place
+import com.example.core.model.RouteOption
+import com.example.core.model.Segment
+import com.example.core.model.TripProposal
+import com.example.core.source.JourneyRepository
+import com.example.core.source.TripSearchSource
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NewJourneyViewModelTest {
+
+    private val home = Place("h", "Domicile", Place.Kind.ADDRESS, 2.22, 49.02)
+    private val work = Place("w", "Travail", Place.Kind.ADDRESS, 2.35, 48.92)
+    // Samedi 07/11/2026 23:00 (Paris) : la recherche doit viser lundi 09/11 à 08:00.
+    private val clock = Clock.fixed(Instant.parse("2026-11-07T22:00:00Z"), ZoneOffset.UTC)
+
+    private fun proposal(id: String, vararg lines: String) = TripProposal(
+        option = RouteOption(id, lines.joinToString(" + "), lines.map { line ->
+            Segment.Ride("STIF:Line::$line:", line, "S:$line:a", "S:$line:b", "A", "B", Duration.ofMinutes(10))
+        }),
+        departure = Instant.parse("2026-11-09T07:00:00Z"),
+        arrival = Instant.parse("2026-11-09T08:00:00Z"),
+        transfers = lines.size - 1,
+    )
+
+    private class FakeSearch : TripSearchSource {
+        val places = mutableListOf<String>()
+        val searches = mutableListOf<Pair<Instant, Set<String>>>()
+        var results: (Set<String>) -> List<TripProposal> = { emptyList() }
+        var gate: CompletableDeferred<Unit>? = null
+        override var lastQuota: ApiQuota? = null
+        override suspend fun searchPlaces(query: String): List<Place> {
+            places += query
+            return listOf(Place("p:$query", query, Place.Kind.STOP_AREA, 2.0, 49.0))
+        }
+        override suspend fun findOptions(from: Place, to: Place, at: Instant, excludedLineRefs: Set<String>): List<TripProposal> {
+            searches += at to excludedLineRefs
+            gate?.await()
+            lastQuota = ApiQuota(1000 - searches.size, 1000)
+            return results(excludedLineRefs)
+        }
+    }
+
+    private class MemoryRepository : JourneyRepository {
+        var stored: List<Journey> = emptyList()
+        override suspend fun load() = stored
+        override suspend fun save(journeys: List<Journey>) { stored = journeys }
+    }
+
+    private val search = FakeSearch()
+    private val repo = MemoryRepository()
+    private fun vm(prefill: NewJourneyPrefill? = null) = NewJourneyViewModel(search, JourneyStore(repo), clock, prefill)
+
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private fun NewJourneyViewModel.withPlaces() = apply {
+        selectPlace(End.ORIGIN, home)
+        selectPlace(End.DESTINATION, work)
+    }
+
+    @Test
+    fun `recherche de lieu - un appel, resultats proposes, nom automatique`() {
+        val vm = vm()
+        vm.setQuery(End.ORIGIN, "Taverny")
+        vm.searchPlaces(End.ORIGIN)
+        assertEquals(listOf("Taverny"), search.places)
+        val place = vm.state.value.origin.results.single()
+        vm.selectPlace(End.ORIGIN, place)
+        vm.selectPlace(End.DESTINATION, work)
+        assertEquals("Taverny → Travail", vm.state.value.name)
+        assertTrue(vm.state.value.canGenerate)
+        // Nouvelle recherche sur un champ déjà rempli : le lieu choisi reste valable.
+        vm.searchPlaces(End.ORIGIN)
+        assertEquals("Taverny", vm.state.value.origin.selected?.name)
+        assertTrue(vm.state.value.canGenerate)
+    }
+
+    @Test
+    fun `generation - prochain jour de semaine, 3 premieres cochees, quota affiche`() {
+        search.results = { listOf(proposal("a", "H", "D"), proposal("b", "H", "C", "M14"), proposal("c", "H"), proposal("d", "H", "B")) }
+        val vm = vm().withPlaces()
+        vm.generate()
+        assertEquals(Instant.parse("2026-11-09T07:00:00Z"), search.searches.single().first)   // lundi 08:00 à Paris
+        assertEquals(setOf("a", "b", "c"), vm.state.value.selectedIds)
+        assertEquals(999, vm.state.value.quota?.remainingToday)
+    }
+
+    @Test
+    fun `autre itineraire - ligne exclue, nouvel appel, resultats fusionnes, selection conservee`() {
+        search.results = { excluded ->
+            if ("STIF:Line::D:" in excluded) listOf(proposal("a", "H", "D"), proposal("e", "H", "C")) else listOf(proposal("a", "H", "D"))
+        }
+        val vm = vm().withPlaces()
+        vm.generate()
+        vm.excludeLine("STIF:Line::D:", "D")
+        assertEquals(setOf("STIF:Line::D:"), search.searches.last().second)
+        assertEquals(listOf("a", "e"), vm.state.value.proposals.map { it.option.id })   // pas de doublon
+        assertEquals(setOf("a"), vm.state.value.selectedIds)   // la nouvelle n'est pas cochée d'office
+        assertEquals(mapOf("STIF:Line::D:" to "D"), vm.state.value.excludedLines)
+    }
+
+    @Test
+    fun `pas d'appel en double pendant un appel en cours`() {
+        search.gate = CompletableDeferred()
+        search.results = { listOf(proposal("a", "H")) }
+        val vm = vm().withPlaces()
+        vm.generate()
+        assertTrue(vm.state.value.busy)
+        vm.generate()
+        vm.excludeLine("STIF:Line::H:", "H")
+        assertEquals(1, search.searches.size)
+        search.gate!!.complete(Unit)
+        assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun `enregistrement - seules les options cochees, avec les lieux`() {
+        search.results = { listOf(proposal("a", "H", "D"), proposal("b", "H", "C")) }
+        val vm = vm().withPlaces()
+        vm.generate()
+        vm.toggle("b")   // décoche b
+        vm.save()
+        assertTrue(vm.state.value.saved)
+        val journey = repo.stored.single()
+        assertEquals("Domicile → Travail", journey.name)
+        assertEquals(listOf("a"), journey.options.map { it.id })
+        assertEquals(JourneyPlace("Domicile", 2.22, 49.02), journey.origin)
+        assertEquals(JourneyPlace("Travail", 2.35, 48.92), journey.destination)
+    }
+
+    @Test
+    fun `changer de lieu ou d'heure efface les propositions`() {
+        search.results = { listOf(proposal("a", "H")) }
+        val vm = vm().withPlaces()
+        vm.generate()
+        vm.setTime(LocalTime.of(9, 0))
+        assertTrue(vm.state.value.proposals.isEmpty())
+        assertFalse(vm.state.value.canSave)
+    }
+
+    @Test
+    fun `erreur de l'API - message affiche, formulaire utilisable`() {
+        val failing = object : TripSearchSource by search {
+            override suspend fun findOptions(from: Place, to: Place, at: Instant, excludedLineRefs: Set<String>): List<TripProposal> =
+                throw IllegalStateException("Quota PRIM atteint (HTTP 429)")
+        }
+        val vm = NewJourneyViewModel(failing, JourneyStore(repo), clock).withPlaces()
+        vm.generate()
+        assertEquals("Quota PRIM atteint (HTTP 429)", vm.state.value.error)
+        assertFalse(vm.state.value.busy)
+        vm.dismissError()
+        assertNull(vm.state.value.error)
+    }
+
+    @Test
+    fun `creer le retour - lieux inverses, nom et heure preremplis`() {
+        val journey = Journey("j", "Aller", emptyList(), JourneyPlace("Domicile", 2.22, 49.02), JourneyPlace("Travail", 2.35, 48.92))
+        val prefill = SettingsViewModel(JourneyStore(repo)).returnPrefill(journey)!!
+        val vm = vm(prefill)
+        val s = vm.state.value
+        assertEquals("Retour", s.name)
+        assertEquals("Travail", s.origin.selected?.name)
+        assertEquals("Domicile", s.destination.selected?.name)
+        assertEquals(LocalTime.of(18, 0), s.time)
+        assertTrue(s.canGenerate)
+        // Sans lieux connus (trajet saisi à la main), pas de retour automatique.
+        assertNull(SettingsViewModel(JourneyStore(repo)).returnPrefill(journey.copy(origin = null)))
+    }
+}

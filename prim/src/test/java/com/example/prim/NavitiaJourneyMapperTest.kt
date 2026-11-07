@@ -147,6 +147,21 @@ class NavitiaJourneyMapperTest {
     }
 
     @Test
+    fun `itineraire avec un bus - ecarte (bus non pris en charge pour l'instant)`() {
+        val bus = ride("C00487", "13258", "47898", 600).replace("physical_mode:LocalTrain", "physical_mode:Bus")
+        val body = """
+            {"journeys": [
+              {"departure_date_time": "20261109T080000", "arrival_date_time": "20261109T090000",
+               "sections": [$bus, ${ride("C01737", "47898", "462394", 900)}]},
+              {"departure_date_time": "20261109T080000", "arrival_date_time": "20261109T090000",
+               "sections": [${ride("C01737", "43206", "462394", 1800)}]}
+            ]}
+        """.trimIndent()
+        val result = NavitiaJourneyMapper.toProposals(NavitiaJourneyMapper.parseJourneys(body), "A", "B", paris)
+        assertEquals(listOf(Stops.TAVERNY), result.map { it.rides().single().boardStopRef })
+    }
+
+    @Test
     fun `lieux - Taverny trouve avec ses coordonnees`() {
         val places = NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(Fixtures.read("navitia/places_taverny.json")))
         val taverny = places.first()

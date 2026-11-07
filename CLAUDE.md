@@ -22,16 +22,25 @@ La valeur est dans la **comparaison d'options personnelles** et le conseil **« 
 
 Inclus :
 - Modèle de données générique : déplacement → options → segments.
-- Configuration **en dur** (objet Kotlin) des trajets Aller et Retour de l'utilisateur,
-  mais exprimée dans le modèle générique (aucune logique spécifique à ces trajets dans le moteur).
+- Trajets stockés localement (fichier JSON versionné), exprimés dans le modèle générique
+  (aucune logique spécifique à un trajet dans le moteur).
 - Client API PRIM « Prochains passages — requête unitaire » (stop-monitoring).
 - Moteur de calcul d'itinéraires (enchaînement des segments, choix de la meilleure option).
-- Un écran Compose de debug : choix Aller/Retour, bouton « Rafraîchir », liste des options
-  avec heure de départ conseillée, heure d'arrivée, détail par segment, erreurs éventuelles.
+- Écran principal « Prochains départs » : choix du déplacement, bouton « Rafraîchir », options avec heure
+  de départ conseillée, arrivée, détail par segment ; « Aucun trajet paramétré » s'il n'y en a pas.
+- Menu burger → « Mes trajets » : création d'un déplacement (départ → arrivée → propositions Navitia →
+  choix des options), coût en appels par rafraîchissement, réglage des marches / marges / fréquence,
+  « Créer le retour ». Navigation sans bibliothèque (`AppNavigator`).
 
 Exclus de la v1 (ne pas implémenter sans demande explicite) :
 - Widget, AlarmManager, WorkManager, foreground service (→ v2).
-- Écran de configuration des trajets (→ étape 3). Stockage : fichier JSON versionné (`FileJourneyRepository`), pas Room.
+- Room (le stockage reste un fichier JSON versionné, `FileJourneyRepository`).
+- Bus (exclus des propositions Navitia pour l'instant).
+- Prochaines étapes, à faire dans cet ordre (détail dans `PROGRESS.md`) :
+  1. **2 déplacements maximum : Aller et Retour** (règle d'interface et de `JourneyStore`, format JSON inchangé) ;
+  2. **ajouter une option à un déplacement existant** (réutiliser l'écran de propositions en mode « ajout ») ;
+  3. **option créée à la main** (gares, lignes, changements) avec vérification de faisabilité (Navitia
+     `allowed_id[]`, puis stop-monitoring). Couvre le changement d'arrêt de correspondance.
 - Geofencing, serveur intermédiaire.
 - Navitia sert uniquement à configurer les options (`NavitiaClient`, `TripSearchSource`), jamais au rafraîchissement.
 
@@ -69,6 +78,9 @@ Règles :
 - `:core` et `:prim` doivent compiler et se tester sans émulateur (`./gradlew :core:test :prim:test`).
 - Interroger les API **par arrêt, pas par option** : collecter l'ensemble des arrêts nécessaires
   au déplacement actif, dédoublonner, un appel par arrêt (en parallèle), puis lancer le moteur.
+- « Rafraîchir » ne concerne **que le déplacement affiché**. En changeant de déplacement, l'instantané est réutilisé
+  s'il a moins de 60 s et couvre toutes ses gares (`PassagesSnapshot.canServe`) ; sinon ce déplacement est
+  rafraîchi. Aucun rafraîchissement en arrière-plan en v1.
 
 ## 5. Modèle de données (esquisse)
 
@@ -192,7 +204,7 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 **Aucun trajet n'est écrit en dur dans le code.** Les déplacements sont lus depuis le stockage local
 (`files/journeys.json`, format `JourneyConfigCodec`). Au premier lancement :
 - version **debug** : initialisation avec l'asset `app/src/debug/assets/default_journeys.json` (trajets du développeur) ;
-- version **release** : aucun trajet (l'utilisateur les créera via les Paramètres, étape 3).
+- version **release** : aucun trajet ; l'utilisateur les crée via le menu burger → « Mes trajets ».
 Pour modifier les trajets de debug : éditer `default_journeys.json` (puis effacer les données de l'app pour
 réinitialiser), ou directement `files/journeys.json` sur l'appareil. Trajets du développeur (dans l'asset) :
 
@@ -232,7 +244,8 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 ## 13. Feuille de route
 
 - v0 : premier appel stop-monitoring sur une gare, réponse affichée. *(validation de l'accès)*
-- **v1 : modèle + moteur + config en dur + écran de debug.** ← en cours
+- **v1 : modèle + moteur + trajets paramétrables (Navitia) + écrans.** ← en cours
+  (reste : Aller / Retour uniquement, ajout d'option, option créée à la main)
 - v2 : widget (RemoteViews + `Chronometer` en décompte), plages horaires (AlarmManager),
   mode manuel temporaire (foreground service), rafraîchissement adaptatif, cache par arrêt (30–60 s).
 - v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.

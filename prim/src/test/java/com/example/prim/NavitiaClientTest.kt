@@ -51,7 +51,7 @@ class NavitiaClientTest {
         val navitia = client(HttpStatusCode.OK, Fixtures.read("navitia/journeys_taverny_stade-de-france.json")) { seen = it }
         assertNull(navitia.lastQuota)
 
-        val proposals = navitia.findOptions(home, work, monday8h, listOf("physical_mode:Bus", "line:IDFM:C01743"))
+        val proposals = navitia.findOptions(home, work, monday8h, setOf("STIF:Line::C01743:"))
 
         val request = seen!!
         assertEquals(fakeKey, request.headers["apikey"])
@@ -62,6 +62,7 @@ class NavitiaClientTest {
         assertEquals("20261109T080000", params["datetime"])   // heure locale de Paris
         assertEquals("base_schedule", params["data_freshness"])
         assertEquals("true", params["disable_geojson"])
+        // Bus toujours exclus, puis les lignes demandées converties au format Navitia.
         assertEquals(listOf("physical_mode:Bus", "line:IDFM:C01743"), params.getAll("forbidden_uris[]"))
         assertFalse(request.url.toString().contains(fakeKey))   // la clé ne part jamais dans l'URL
 
@@ -95,6 +96,15 @@ class NavitiaClientTest {
         assertError("HTTP 404") { client(HttpStatusCode.NotFound).searchPlaces("x") }
         assertError("date_out_of_bounds") {
             client(HttpStatusCode.NotFound, """{"error": {"id": "date_out_of_bounds"}}""").findOptions(home, work, monday8h)
+        }
+    }
+
+    @Test
+    fun `marche seule - message explicite au lieu d'une liste vide`() = runTest {
+        // Vraie réponse (08/11/2026) : Vaucelles → « une adresse près de l'A86 », point non relié au réseau à pied.
+        assertError("relier") {
+            client(HttpStatusCode.OK, Fixtures.read("navitia/journeys_vaucelles_saint-denis-pleyel_marche-seule.json"))
+                .findOptions(home, work, monday8h)
         }
     }
 

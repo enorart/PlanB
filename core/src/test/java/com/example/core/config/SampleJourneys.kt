@@ -1,6 +1,7 @@
 package com.example.core.config
 
 import com.example.core.model.Journey
+import com.example.core.model.JourneyPlace
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import java.time.Duration
@@ -26,6 +27,8 @@ object SampleJourneys {
                     ),
                 ),
             ),
+            origin = JourneyPlace("Domicile", 2.2218, 49.0254),
+            destination = JourneyPlace("Travail", 2.356, 48.92),
         ),
         Journey("retour", "Retour", emptyList()),
     )

@@ -19,9 +19,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -121,6 +121,7 @@ fun DebugScreen(
     state: DebugUiState,
     onRefresh: () -> Unit,
     onSelectJourney: (Journey) -> Unit,
+    onConfigure: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -130,17 +131,22 @@ fun DebugScreen(
         val journey = state.journey
         if (journey == null) {
             item {
-                Text("Plan B", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    if (state.journeysLoaded) "Aucun trajet configuré. La création de trajets arrive bientôt."
-                    else "Chargement des trajets…",
-                )
+                if (state.journeysLoaded) {
+                    Text("Aucun trajet paramétré", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "Indique ton départ et ton arrivée : l'application te propose des options, " +
+                            "puis te dit chaque jour laquelle prendre et quand partir.",
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    Button(onClick = onConfigure) { Text("Paramétrer un trajet") }
+                } else {
+                    Text("Chargement des trajets…")
+                }
             }
             return@LazyColumn
         }
         item {
-            Text("Plan B — ${journey.name}", style = MaterialTheme.typography.headlineMedium)
-            JourneySelector(state.journeys, journey, onSelectJourney)
+            if (state.journeys.size > 1) JourneySelector(state.journeys, journey, onSelectJourney)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
                 Spacer(Modifier.width(12.dp))
@@ -165,17 +171,19 @@ fun DebugScreen(
     }
 }
 
-/** Sélecteur Aller / Retour (un bouton par trajet configuré). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Sélecteur de déplacement (une puce par trajet paramétré, défilante s'il y en a beaucoup). */
 @Composable
 private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect: (Journey) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        journeys.forEachIndexed { index, journey ->
-            SegmentedButton(
-                selected = journey == selected,
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        journeys.forEach { journey ->
+            FilterChip(
+                selected = journey.id == selected.id,
                 onClick = { onSelect(journey) },
-                shape = SegmentedButtonDefaults.itemShape(index, journeys.size),
-            ) { Text(journey.name) }
+                label = { Text(journey.name) },
+            )
         }
     }
 }

@@ -3,6 +3,7 @@ package com.example.planb
 import android.app.Application
 import android.content.Context
 import com.example.core.config.FileJourneyRepository
+import com.example.core.config.JourneyStore
 import com.example.core.engine.OptionSelector
 import com.example.core.engine.RoutePlanner
 import com.example.core.engine.SelectionCriterion
@@ -24,6 +25,9 @@ class AppContainer(context: Context, apiKey: String) {
      */
     val journeyRepository: JourneyRepository =
         FileJourneyRepository(File(context.filesDir, "journeys.json"), clock) { DefaultJourneys.load(context) }
+
+    /** État partagé des trajets : l'écran principal se met à jour dès qu'un trajet est modifié dans les Paramètres. */
+    val journeyStore = JourneyStore(journeyRepository)
 
     val passagesSource: PassagesSource = PrimClient(apiKey)
 

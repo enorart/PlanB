@@ -37,7 +37,7 @@ class NavitiaClient(
         return decode { NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(body)) }
     }
 
-    override suspend fun findOptions(from: Place, to: Place, at: Instant, forbiddenUris: List<String>): List<TripProposal> {
+    override suspend fun findOptions(from: Place, to: Place, at: Instant, excludedLineRefs: Set<String>): List<TripProposal> {
         val response = httpClient.primGet("$baseUrl/journeys", apiKey) {
             parameter("from", from.coordParam())
             parameter("to", to.coordParam())
@@ -47,7 +47,8 @@ class NavitiaClient(
             parameter("data_freshness", "base_schedule")
             // Sans les tracés, la réponse passe d'environ 1,4 Mo à 0,4 Mo.
             parameter("disable_geojson", true)
-            forbiddenUris.forEach { parameter("forbidden_uris[]", it) }
+            ALWAYS_FORBIDDEN.forEach { parameter("forbidden_uris[]", it) }
+            excludedLineRefs.mapNotNull { it.toNavitiaLine() }.forEach { parameter("forbidden_uris[]", it) }
         }
         val body = read(response, allowNotFound = true)
         val parsed = decode { NavitiaJourneyMapper.parseJourneys(body) }
@@ -57,7 +58,15 @@ class NavitiaClient(
             error != null -> throw PrimException("Erreur Navitia : ${error.id ?: "inconnue"}")
             response.status.value == 404 -> throw PrimException("Erreur PRIM (HTTP 404)")
         }
-        return NavitiaJourneyMapper.toProposals(parsed, from.name, to.name, zone)
+        val proposals = NavitiaJourneyMapper.toProposals(parsed, from.name, to.name, zone)
+        // Uniquement de la marche : Navitia n'a pas pu relier l'un des lieux au réseau (point d'adresse rattaché
+        // à une voie non piétonne, ex. une adresse près de l'A86). Vérifié le 08/11/2026.
+        if (proposals.isEmpty() && parsed.journeys.isNotEmpty() &&
+            parsed.journeys.none { j -> j.sections.any { it.type == "public_transport" } }
+        ) {
+            throw PrimException(WALK_ONLY_MESSAGE)
+        }
+        return proposals
     }
 
     /** Quota, statut HTTP puis corps. Navitia répond 404 avec un corps d'erreur quand il n'y a aucune solution. */
@@ -73,10 +82,18 @@ class NavitiaClient(
         throw PrimException("Réponse Navitia illisible : ${e.message}", e)
     }
 
+    /** "STIF:Line::C01728:" → "line:IDFM:C01728" (null si le format est inconnu). */
+    private fun String.toNavitiaLine(): String? =
+        removePrefix("STIF:Line::").removeSuffix(":").takeIf { it != this && it.isNotBlank() }?.let { "line:IDFM:$it" }
+
     private fun Place.coordParam() = String.format(Locale.ROOT, "%.6f;%.6f", lon, lat)
 
-    private companion object {
+    internal companion object {
         val PLACE_TYPES = listOf("stop_area", "address", "poi")
+        /** Bus exclus pour l'instant (choix produit) : seuls train, RER, métro et tram sont proposés. */
+        val ALWAYS_FORBIDDEN = listOf("physical_mode:Bus")
+        const val WALK_ONLY_MESSAGE = "Aucun itinéraire en transport : le calculateur ne parvient pas à relier " +
+            "le départ ou l'arrivée au réseau à pied. Choisis plutôt l'arrêt le plus proche ou une adresse voisine."
         val DATETIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
         val NO_RESULT_ERRORS = setOf("no_solution", "no_origin", "no_destination", "no_origin_nor_destination")
     }

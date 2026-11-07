@@ -25,6 +25,7 @@ class JourneyConfigCodecTest {
         val journeys = JourneyConfigCodec.decode(read("journeys_v1.json"))
         val option = journeys.single().options.single()
         assertEquals("H + RER C + M14", option.name)
+        assertEquals(null, journeys.single().origin)   // champ ajouté après coup : absent = null, sans migration
         val walk = option.segments[0] as Segment.Walk
         assertEquals(Duration.ofMinutes(8), walk.duration)
         val metro = option.segments[2] as Segment.Ride

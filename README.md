@@ -125,6 +125,31 @@ flowchart TB
     NC --> NAV[(API PRIM<br/>Navitia)]
 ```
 
+### Écrans et navigation
+
+Un menu burger donne accès à deux écrans de premier niveau. La navigation est une simple pile d'écrans
+(`AppNavigator`), sans bibliothèque, et le bouton retour d'Android la dépile.
+
+```mermaid
+flowchart LR
+    H[Prochains départs<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>coût en appels par rafraîchissement]
+    H -- Paramétrer un trajet --> N
+    L -- Nouveau trajet --> N[Nouveau trajet<br/>départ, arrivée, heure,<br/>propositions Navitia]
+    L -- Créer le retour --> N
+    L -- Régler --> E[Réglage d'une option<br/>marches, marges, fréquence]
+    N -- Enregistrer --> L
+    E -- Enregistrer --> L
+```
+
+Tous les écrans partagent le même état des trajets (`JourneyStore`) : une marge modifiée dans « Mes trajets »
+est enregistrée dans le fichier et recalculée sur l'écran principal, sans appel API si les gares n'ont pas changé.
+
+Coût en appels :
+- prochains passages : 1 appel par gare et par rafraîchissement (ex. 9 gares, soit environ 111 rafraîchissements
+  par jour) ;
+- Navitia : 1 appel par recherche de lieu, de propositions ou d'exclusion de ligne. Le quota restant est affiché
+  pendant la création.
+
 ### Recherche d'options (Navitia, pour la configuration)
 
 Navitia ne sert qu'à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais

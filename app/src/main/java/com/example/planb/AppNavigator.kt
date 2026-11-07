@@ -1,0 +1,52 @@
+package com.example.planb
+
+import androidx.lifecycle.ViewModel
+import com.example.planb.settings.NewJourneyPrefill
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+private var nextToken = 0L
+
+/** Écrans de l'application. */
+sealed interface Screen {
+    /** Prochains départs (écran principal). */
+    data object Home : Screen
+    /** Mes trajets : liste des déplacements et de leurs options. */
+    data object Journeys : Screen
+    /** Création d'un déplacement à partir de propositions Navitia ([prefill] : « Créer le retour »). */
+    data class NewJourney(
+        val prefill: NewJourneyPrefill? = null,
+        /** Jeton unique par ouverture : chaque visite a son propre formulaire (ViewModel). */
+        val token: Long = nextToken++,
+    ) : Screen
+    /** Réglage d'une option (marches, correspondances, fréquence). */
+    data class EditOption(val journeyId: String, val optionId: String) : Screen
+
+    /** Écran de premier niveau (accessible depuis le menu burger). */
+    val isRoot: Boolean get() = this == Home || this == Journeys
+}
+
+/**
+ * Navigation minimale : une pile d'écrans, conservée lors de la rotation (ViewModel).
+ * Quatre écrans ne justifient pas une bibliothèque de navigation.
+ */
+class AppNavigator : ViewModel() {
+    private val _stack = MutableStateFlow<List<Screen>>(listOf(Screen.Home))
+    val stack: StateFlow<List<Screen>> = _stack.asStateFlow()
+
+    val current: Screen get() = _stack.value.last()
+
+    fun navigate(screen: Screen) = _stack.update { it + screen }
+
+    /** Entrée du menu burger : repart de l'écran principal. */
+    fun openRoot(screen: Screen) = _stack.update { if (screen == Screen.Home) listOf(Screen.Home) else listOf(Screen.Home, screen) }
+
+    /** Retour arrière ; false s'il n'y a plus rien à dépiler (l'application se ferme). */
+    fun back(): Boolean {
+        if (_stack.value.size <= 1) return false
+        _stack.update { it.dropLast(1) }
+        return true
+    }
+}

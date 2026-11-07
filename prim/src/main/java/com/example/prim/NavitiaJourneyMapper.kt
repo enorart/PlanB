@@ -123,6 +123,7 @@ object NavitiaJourneyMapper {
         val lineId = section.links.firstOrNull { it.type == "line" }?.id ?: return null
         val lineRef = "STIF:Line::${lineId.removePrefix("line:IDFM:").takeIf { it != lineId } ?: return null}:"
         val mode = section.links.firstOrNull { it.type == "physical_mode" }?.id?.removePrefix("physical_mode:")
+        if (mode in EXCLUDED_MODES) return null   // bus : pas encore pris en charge, itinéraire écarté
         val info = section.displayInformations
         val code = info?.code ?: info?.label ?: return null
         val isTrain = mode in TRAIN_MODES
@@ -168,6 +169,8 @@ object NavitiaJourneyMapper {
     }
 
     private val WALK_SECTIONS = setOf("street_network", "crow_fly", "transfer")
+    /** Modes non proposés pour l'instant (choix produit), même si Navitia en renvoie. */
+    private val EXCLUDED_MODES = setOf("Bus", "Coach")
     private val TRAIN_MODES = setOf("RapidTransit", "LocalTrain", "Train", "LongDistanceTrain")
 
     /**
@@ -177,7 +180,6 @@ object NavitiaJourneyMapper {
     private val FALLBACK_HEADWAY = mapOf(
         "Metro" to Duration.ofMinutes(5),
         "Tramway" to Duration.ofMinutes(8),
-        "Bus" to Duration.ofMinutes(15),
     )
     private val DEFAULT_FALLBACK_HEADWAY: Duration = Duration.ofMinutes(15)
 }

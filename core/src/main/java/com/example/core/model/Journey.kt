@@ -14,10 +14,22 @@ data class Journey(
     @SerialName("id") val id: String,
     @SerialName("name") val name: String,
     @SerialName("options") val options: List<RouteOption>,
+    /** Lieu de départ choisi à la création (null pour un trajet saisi à la main) : sert à « Créer le retour ». */
+    @SerialName("origin") val origin: JourneyPlace? = null,
+    /** Lieu d'arrivée choisi à la création. */
+    @SerialName("destination") val destination: JourneyPlace? = null,
 ) {
     /** Arrêts à interroger pour toutes les options (dédoublonnés). */
     val stopRefs: Set<String> get() = options.flatMap { it.stopRefs }.toSet()
 }
+
+/** Lieu (adresse, gare…) d'un déplacement, mémorisé pour relancer une recherche. */
+@Serializable
+data class JourneyPlace(
+    @SerialName("name") val name: String,
+    @SerialName("lon") val lon: Double,
+    @SerialName("lat") val lat: Double,
+)
 
 /** Une façon de faire le déplacement : une suite ordonnée de segments. */
 @Serializable
