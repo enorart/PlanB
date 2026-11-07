@@ -1,0 +1,223 @@
+# Plan B — contexte projet
+
+> Fichier de contexte pour Claude Code.
+> Les points marqués **[À VÉRIFIER]** sont des hypothèses à confirmer sur des données réelles
+> avant de construire dessus.
+
+## 1. Vision
+
+App Android personnelle (publication Play Store envisageable plus tard) qui répond à la question
+**« quel trajet je prends, et quand dois-je partir ? »** pour un déplacement récurrent A → B
+en transports en commun d'Île-de-France.
+
+L'utilisateur définit plusieurs **options** de trajet pour un même déplacement (ex. domicile → travail
+via RER D, ou via RER C + métro 14…). L'app combine les **prochains passages en temps réel**
+(API PRIM d'Île-de-France Mobilités) pour calculer, pour chaque option, l'heure d'arrivée
+réellement atteignable, et recommande la meilleure avec l'heure de départ associée.
+
+Ce n'est PAS un afficheur de prochains passages (l'app IDFM le fait déjà).
+La valeur est dans la **comparaison d'options personnelles** et le conseil **« pars à HH:MM »**.
+
+## 2. Périmètre de la v1 (actuelle)
+
+Inclus :
+- Modèle de données générique : déplacement → options → segments.
+- Configuration **en dur** (objet Kotlin) des trajets Aller et Retour de l'utilisateur,
+  mais exprimée dans le modèle générique (aucune logique spécifique à ces trajets dans le moteur).
+- Client API PRIM « Prochains passages — requête unitaire » (stop-monitoring).
+- Moteur de calcul d'itinéraires (enchaînement des segments, choix de la meilleure option).
+- Un écran Compose de debug : choix Aller/Retour, bouton « Rafraîchir », liste des options
+  avec heure de départ conseillée, heure d'arrivée, détail par segment, erreurs éventuelles.
+
+Exclus de la v1 (ne pas implémenter sans demande explicite) :
+- Widget, AlarmManager, WorkManager, foreground service (→ v2).
+- Base de données Room, écran de configuration des trajets (→ plus tard).
+- Calculateur d'itinéraires PRIM / Navitia, geofencing, serveur intermédiaire.
+
+## 3. Stack technique
+
+- **Langage** : Kotlin. **Build** : Gradle Kotlin DSL + version catalog (`gradle/libs.versions.toml`).
+- **UI** : Jetpack Compose + Material 3 (écran de debug uniquement en v1).
+- **Asynchrone** : Kotlin Coroutines / Flow.
+- **Réseau** : Ktor Client (moteur OkHttp) + `kotlinx.serialization` (JSON).
+- **Dates** : `java.time` (`Instant`, `Duration`, `ZonedDateTime`, zone `Europe/Paris`).
+  Le temps courant est toujours injecté via `java.time.Clock` (jamais `Instant.now()` en dur dans le moteur).
+- **Injection de dépendances** : manuelle (un objet `AppContainer`). Pas de Hilt en v1.
+- **Tests** : JUnit 5 (ou JUnit 4 si plus simple côté Android), `kotlinx-coroutines-test`.
+- **minSdk 26**, targetSdk / compileSdk : dernière version stable.
+
+## 4. Architecture et modules
+
+```
+:core   (module Kotlin/JVM pur — AUCUNE dépendance Android)
+         model/      Journey, RouteOption, Segment, Visit, résultats de calcul
+         engine/     RoutePlanner (moteur d'enchaînement), sélection de la meilleure option
+         source/     interface PassagesSource
+         config/     HardcodedJourneys (trajets de l'utilisateur, v1)
+:prim   (module Kotlin/JVM pur)
+         PrimClient (Ktor), DTO SIRI Lite, mapping DTO → model de :core
+         implémente PassagesSource
+:app    (module Android)
+         AppContainer, écran Compose de debug, ViewModel, lecture de la clé API
+```
+
+Règles :
+- Le moteur (`:core`) est une **fonction pure** : entrée = config + instantané des passages + `now`,
+  sortie = résultats. Aucun appel réseau dans le moteur.
+- `:core` et `:prim` doivent compiler et se tester sans émulateur (`./gradlew :core:test :prim:test`).
+- Interroger les API **par arrêt, pas par option** : collecter l'ensemble des arrêts nécessaires
+  au déplacement actif, dédoublonner, un appel par arrêt (en parallèle), puis lancer le moteur.
+
+## 5. Modèle de données (esquisse)
+
+```kotlin
+data class Journey(            // un déplacement : "Aller", "Retour"
+    val id: String,
+    val name: String,
+    val options: List<RouteOption>,
+)
+
+data class RouteOption(
+    val id: String,
+    val name: String,          // ex. "H + RER D"
+    val segments: List<Segment>,
+)
+
+sealed interface Segment {
+    data class Walk(val duration: Duration, val label: String) : Segment
+
+    data class Ride(
+        val lineRef: String,           // identifiant ligne PRIM
+        val lineLabel: String,         // "H", "RER D", "M14"
+        val boardStopRef: String,      // MonitoringRef de l'arrêt de montée
+        val alightStopRef: String,     // MonitoringRef de l'arrêt de descente
+        val boardLabel: String,
+        val alightLabel: String,
+        val typicalRide: Duration,     // durée théorique, utilisée en repli si l'arrivée n'est pas trouvée
+        val transferMargin: Duration,  // marge avant CE segment si on arrive d'un autre Ride (correspondance)
+        val directionFilter: String? = null, // filtre optionnel sur la destination / direction
+    ) : Segment
+}
+
+data class Visit(                     // un passage à un arrêt, issu de l'API
+    val stopRef: String,
+    val lineRef: String,
+    val journeyRef: String?,          // DatedVehicleJourneyRef
+    val destinationName: String?,
+    val aimedDeparture: Instant?,
+    val expectedDeparture: Instant?,
+    val aimedArrival: Instant?,
+    val expectedArrival: Instant?,
+    val cancelled: Boolean,
+)
+```
+
+Résultat du calcul (par option) : statut (OK / dégradé / impossible), heure de départ du domicile
+(ou du point A), heure d'arrivée estimée, détail par segment (train pris, attente, si l'arrivée vient
+du temps réel ou du repli `typicalRide`), et les raisons d'échec éventuelles.
+
+## 6. Algorithme du moteur
+
+Pour une option et un instant de départ `t0` :
+
+1. `t = t0`.
+2. Pour chaque segment, dans l'ordre :
+    - **Walk** : `t += duration`.
+    - **Ride** :
+        - si le segment précédent est un Ride, `t += transferMargin` ;
+        - prendre le premier `Visit` à `boardStopRef` sur `lineRef` avec départ (expected, sinon aimed)
+          `>= t`, non annulé, et qui **dessert `alightStopRef`** ;
+        - heure d'arrivée = passage du **même véhicule** à `alightStopRef` (rapprochement par `journeyRef`) ;
+          à défaut, `départ + typicalRide` (résultat marqué « estimé ») ;
+        - `t = heure d'arrivée`.
+3. Heure d'arrivée finale = `t`.
+
+« Quand partir » : le départ conseillé est le dernier instant `t0` qui permet d'attraper le même premier
+train, c.-à-d. `départ du 1er Ride − somme des Walk qui le précèdent`.
+Pour proposer plusieurs choix, calculer pour chaque option les **K premiers départs possibles**
+du premier Ride (K = 3 par défaut) et produire une liste (partir à / arriver à).
+
+Sélection : parmi les candidats dont l'heure de départ conseillée est `>= now`, la meilleure option est
+celle d'arrivée la plus tôt. En cas d'égalité (± 1 min), préférer le moins de correspondances.
+
+Cas à gérer explicitement : train annulé, aucun passage disponible (données absentes ou fin de service),
+train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon temps réel dépassé.
+
+## 7. API PRIM — notes
+
+- Authentification : en-tête HTTP `apikey: <clé>`. Activer `Accept-Encoding: gzip`.
+- Requête unitaire (stop-monitoring) :
+  `GET https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=<id>`
+  (paramètre optionnel `LineRef`). Format SIRI Lite en JSON. Quota large (de l'ordre de 1 000 000/jour **[À VÉRIFIER]**).
+  Code 429 = quota atteint.
+- **Gares SNCF (Transilien H, RER C, RER D)** : depuis le 13/03/2025, les prochains passages SNCF
+  ne sont disponibles que par **zone d'arrêt (ZdA)**, trouvable dans le référentiel des arrêts IDFM.
+  Format attendu de l'identifiant : `STIF:StopArea:SP:<id>:` **[À VÉRIFIER]**.
+  Métro et autres : format `STIF:StopPoint:Q:<id>:` **[À VÉRIFIER]**.
+- Identifiants de lignes : format `STIF:Line::C0xxxx:` **[À VÉRIFIER]**, à prendre dans le référentiel des lignes.
+- Structure de réponse (indicative **[À VÉRIFIER]**) :
+  `Siri.ServiceDelivery.StopMonitoringDelivery[].MonitoredStopVisit[].MonitoredVehicleJourney`
+  avec `LineRef`, `DestinationName`, `FramedVehicleJourneyRef.DatedVehicleJourneyRef`, `MonitoredCall`
+  (`ExpectedDepartureTime`, `AimedDepartureTime`, `ExpectedArrivalTime`, `DepartureStatus`…).
+  Beaucoup de champs texte sont enveloppés dans `{"value": "..."}` ou des tableaux.
+  Parser de façon **tolérante** (`ignoreUnknownKeys = true`, champs nullables).
+- Les horodatages sont en ISO-8601 (souvent UTC) : toujours convertir en `Instant`.
+- **Hypothèse critique [À VÉRIFIER EN PREMIER]** : le `DatedVehicleJourneyRef` d'un même train est
+  identique dans les réponses de deux gares différentes. Si ce n'est pas le cas, rapprocher par
+  numéro de train / nom de mission, ou envisager l'API « requête ligne » (estimated-timetable par `LineRef`)
+  qui donne tous les arrêts d'une circulation en une réponse.
+- Ne PAS utiliser la « requête globale » (quota très faible, réponse énorme).
+
+## 8. Clé API
+
+- v1 (usage perso) : clé dans `local.properties` (`prim.apiKey=...`), exposée via `BuildConfig` dans `:app`,
+  puis passée au `PrimClient`. `local.properties` ne doit **jamais** être commité.
+- Ne jamais écrire la clé dans le code, les tests, les fixtures ou les logs.
+
+## 9. Configuration en dur (v1)
+
+Dans `:core/config/HardcodedJourneys.kt`. Les identifiants et durées sont à compléter par l'utilisateur
+(laisser des `TODO` explicites plutôt que d'inventer des identifiants).
+
+```
+Aller :
+  A. marche → H (gare de départ → gare X) → RER D (→ gare Y) → marche
+  B. marche → H → RER C → métro 14 → marche
+  C. marche → H → changement de train H → marche
+Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marche et
+         marges de correspondance (pas forcément symétriques). La ligne H y est le dernier segment.
+```
+
+## 10. Tests
+
+- Avant d'écrire le parsing, enregistrer de **vraies réponses** de l'API comme fixtures JSON
+  (`:prim/src/test/resources/fixtures/`), clé retirée.
+- `:prim` : tests de parsing sur ces fixtures.
+- `:core` : tests du moteur avec un `FakePassagesSource` / des listes de `Visit` construites à la main
+  et un `Clock` fixe. Couvrir : cas nominal, correspondance ratée de peu (marge), train annulé,
+  train ne desservant pas l'arrêt de descente, absence de données, repli `typicalRide`, égalité entre options.
+
+## 11. Commandes
+
+```
+./gradlew :core:test :prim:test     # tests rapides, sans émulateur
+./gradlew :app:assembleDebug        # build de l'app
+./gradlew :app:installDebug         # installation sur le téléphone connecté
+```
+
+## 12. Conventions
+
+- Code et identifiants en anglais ; textes affichés et commentaires métier en français.
+- Petits commits, un sujet par commit.
+- Ne pas ajouter de dépendance sans justification.
+- Toute ambiguïté sur les données PRIM : inspecter une vraie réponse plutôt que deviner.
+
+## 13. Feuille de route
+
+- v0 : premier appel stop-monitoring sur une gare, réponse affichée. *(validation de l'accès)*
+- **v1 : modèle + moteur + config en dur + écran de debug.** ← en cours
+- v2 : widget (RemoteViews + `Chronometer` en décompte), plages horaires (AlarmManager),
+  mode manuel temporaire (foreground service), rafraîchissement adaptatif, cache par arrêt (30–60 s).
+- v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.
+- v4 : configuration par l'utilisateur (Room, assistant basé sur le calculateur PRIM), serveur intermédiaire
+  avec cache, publication Play Store.
