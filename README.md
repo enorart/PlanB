@@ -204,6 +204,10 @@ classDiagram
         arrival
         legs : List~Leg~
         duration
+        walkTime
+        rideTime
+        transferTime
+        waitTime
     }
     class Leg {
         <<sealed interface>>
@@ -214,7 +218,9 @@ classDiagram
         departure
         arrival
         arrivalSource
+        transfer
         wait
+        rideDuration
     }
     class WalkLeg
     Journey "1" --> "*" RouteOption
@@ -233,6 +239,18 @@ classDiagram
 - **Données temps réel** : `Visit`, un passage d'un véhicule à un arrêt (heures prévues et réelles,
   identifiant du train, annulation).
 - **Résultat** : `OptionPlan` contient des `Itinerary` (partir à / arriver à), composés de `Leg`.
+  Chaque itinéraire se décompose en temps de marche, de transport, de correspondance et d'attente,
+  dont la somme est toujours égale à la durée totale (`walkTime + rideTime + transferTime + waitTime = duration`).
+
+Chronologie d'un trajet en transport (`RideLeg`) :
+
+```
+arrivée du train précédent --[transfer : marge de correspondance]--> readyAt (sur le quai)
+  --[wait : attente]--> departure --[rideDuration : trajet]--> arrival
+```
+
+Avant le premier train, il n'y a ni correspondance ni attente : l'heure de départ du domicile est calculée
+pour arriver pile au départ.
 
 Paramètres importants d'un `Ride` :
 
@@ -249,10 +267,14 @@ Paramètres importants d'un `Ride` :
 Pour une option (`RoutePlanner.plan`) :
 
 1. Trouver les départs possibles du **premier train** à partir de `maintenant + marches qui le précèdent`.
-2. Pour chacun (jusqu'à 3 itinéraires) :
+2. Pour chacun (jusqu'à `maxItineraries` itinéraires ; l'écran de debug n'en demande qu'un, le prochain) :
    - heure de départ du domicile = départ du premier train moins les marches qui le précèdent ;
    - pour chaque segment suivant : marche = ajout de la durée ; train = ajout de la marge de correspondance
      si le segment précédent était un train, puis premier train valable.
+   - **Arrondi** : avant d'ajouter la marge, l'heure d'arrivée est arrondie à la minute inférieure
+     (H arrivé à 18:02:10 + 5 min = prêt à 18:07:00). Une marge de 5 min signifie donc « 5 minutes d'horloge »,
+     cohérent avec l'affichage. Un train partant pile à l'heure où l'on est prêt est pris.
+     Désactivable via `RoutePlanner(roundArrivalToMinute = false)`.
 3. Un train est **valable** s'il n'est pas annulé, part après l'heure où l'on est prêt sur le quai,
    et **dessert l'arrêt de descente dans le bon sens** :
    - le même train (même `DatedVehicleJourneyRef`) est trouvé à l'arrêt de descente, avec une heure
@@ -260,8 +282,26 @@ Pour une option (`RoutePlanner.plan`) :
    - il est trouvé mais arrive avant (sens inverse) ou ne fait qu'en partir : ignoré ;
    - il est absent alors que les données de l'arrêt de descente couvrent cette heure : il ne le dessert pas, ignoré ;
    - il est absent car au-delà de l'horizon des données : arrivée **estimée** = départ + `typicalRide`.
+   L'horizon de l'arrêt de descente ne tient compte que des **arrivées** (à un terminus, les départs
+   listés ne renseignent pas sur les trains qui arrivent).
+   - **Repli par fréquence** (`fallbackHeadway`, pour le métro) : le temps réel RATP ne couvre que ~10 min
+     (4 passages par quai). Quand aucun passage connu ne convient, le départ est estimé au pire à
+     « dernier passage connu (ou heure d'arrivée sur le quai) + fréquence ». La fréquence est **mesurée** :
+     plus grand écart entre les départs connus dans la bonne direction (s'adapte à l'heure et aux
+     perturbations). `fallbackHeadway` ne sert que si la mesure est impossible (moins de 2 départs connus).
+   - Pour une ligne dont un train en sens inverse peut avoir déjà quitté l'arrêt de descente (métro),
+     renseigner `directionFilter` (ex. « Pleyel » pour le M14).
 4. Statut de l'option : `OK` (meilleur itinéraire en temps réel), `DEGRADED` (au moins une arrivée estimée),
    `IMPOSSIBLE` (aucun itinéraire, avec la raison dans `problems`).
+
+Choix de la meilleure option :   
+
+`OptionSelector` (dans `:core/engine`) compare le prochain itinéraire de chaque option :
+
+- critère (`SelectionCriterion`, réglé dans `AppContainer`) : `SHORTEST_DURATION` (passer le moins de temps
+  en trajet : mieux vaut attendre chez soi qu'en correspondance ; **choix actuel**) ou `EARLIEST_ARRIVAL` (arriver le plus tôt) ;
+- à 1 minute près, départage par : moins de correspondances, puis temps réel plutôt qu'estimé ;
+- `rank` classe les options de la meilleure à la moins bonne, les options impossibles en dernier.
 
 ### API PRIM
 

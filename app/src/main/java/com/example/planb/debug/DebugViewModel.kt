@@ -3,6 +3,7 @@ package com.example.planb.debug
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.HardcodedJourneys
+import com.example.core.engine.Recommendation
 import com.example.core.model.Journey
 import com.example.core.model.OptionPlan
 import com.example.core.source.fetchSnapshot
@@ -17,8 +18,11 @@ import java.time.Instant
 data class DebugUiState(
     val journey: Journey = HardcodedJourneys.ALLER,
     val loading: Boolean = false,
+    /** Meilleure option et itinéraire à suivre (null si aucune option possible). */
+    val recommendation: Recommendation? = null,
+    /** Options classées de la meilleure à la moins bonne. */
     val plans: List<OptionPlan> = emptyList(),
-    /** Arrêts en erreur → message (libellé de l'arrêt si connu). */
+    /** Arrêts en erreur → message. */
     val stopErrors: Map<String, String> = emptyMap(),
     val fetchedAt: Instant? = null,
 )
@@ -39,9 +43,18 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
             val journey = _state.value.journey
             val snapshot = container.passagesSource.fetchSnapshot(journey, container.clock)
             val now = container.clock.instant()
-            val plans = journey.options.map { container.planner.plan(it, snapshot.visitsByStop, now) }
+            // Seul le prochain itinéraire de chaque option est affiché.
+            val plans = journey.options.map {
+                container.planner.plan(it, snapshot.visitsByStop, now, maxItineraries = 1)
+            }
             _state.update {
-                it.copy(loading = false, plans = plans, stopErrors = snapshot.errors, fetchedAt = snapshot.fetchedAt)
+                it.copy(
+                    loading = false,
+                    recommendation = container.selector.best(plans, now),
+                    plans = container.selector.rank(plans, now),
+                    stopErrors = snapshot.errors,
+                    fetchedAt = snapshot.fetchedAt,
+                )
             }
         }
     }

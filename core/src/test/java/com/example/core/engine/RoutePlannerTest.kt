@@ -66,6 +66,135 @@ class RoutePlannerTest {
     }
 
     @Test
+    fun `correspondance au cas limite - train partant exactement a arrivee + marge est pris`() {
+        val data = nominal()
+        // L1 arrive en B à 08:30, marge 5 min → prêt à 08:35. Un L2 part à 08:35 pile.
+        data[B]!!.add(dep(B, L2, "pile", "08:35"))
+        data[C]!!.add(arr(C, L2, "pile", "08:40"))
+        val leg = planner.plan(option, data, now = t("07:50")).itineraries.first().rideLegs[1]
+        assertEquals("pile", leg.journeyRef)
+        assertEquals(Duration.ZERO, leg.wait)
+    }
+
+    @Test
+    fun `correspondance au cas limite - train partant une seconde trop tot est rate`() {
+        val data = nominal()
+        data[B]!!.add(Visit(B, L2, "juste", null, t("08:35").minusSeconds(1), t("08:35").minusSeconds(1), null, null, false))
+        data[C]!!.add(arr(C, L2, "juste", "08:40"))
+        val leg = planner.plan(option, data, now = t("07:50")).itineraries.first().rideLegs[1]
+        assertEquals("d2", leg.journeyRef) // 08:36
+    }
+
+    @Test
+    fun `correspondance - l'arrivee est arrondie a la minute avant d'ajouter la marge`() {
+        val data = nominal()
+        // L1 arrive en B à 08:30:40 → arrondi 08:30 + 5 min = prêt à 08:35:00.
+        data[B]!!.replaceAll { if (it.journeyRef == "t1") it.copy(expectedArrival = t("08:30").plusSeconds(40)) else it }
+        data[B]!!.add(dep(B, L2, "pile", "08:35"))
+        data[C]!!.add(arr(C, L2, "pile", "08:40"))
+        val it = planner.plan(option, data, now = t("07:50")).itineraries.first()
+        val leg = it.rideLegs[1]
+        assertEquals("pile", leg.journeyRef)
+        assertEquals(Duration.ofSeconds(4 * 60 + 20), leg.transfer) // temps effectif
+        assertEquals(it.duration, it.walkTime + it.transferTime + it.waitTime + it.rideTime)
+    }
+
+    @Test
+    fun `correspondance - sans arrondi, les secondes comptent`() {
+        val data = nominal()
+        data[B]!!.replaceAll { if (it.journeyRef == "t1") it.copy(expectedArrival = t("08:30").plusSeconds(40)) else it }
+        data[B]!!.add(dep(B, L2, "pile", "08:35"))
+        data[C]!!.add(arr(C, L2, "pile", "08:40"))
+        val leg = RoutePlanner(roundArrivalToMinute = false).plan(option, data, now = t("07:50")).itineraries.first().rideLegs[1]
+        assertEquals("d2", leg.journeyRef) // 08:35 < 08:35:40 → raté, on prend 08:36
+    }
+
+    @Test
+    fun `correspondance sans marge - jamais pret avant d'etre arrive`() {
+        val data = nominal()
+        data[B]!!.replaceAll { if (it.journeyRef == "t1") it.copy(expectedArrival = t("08:30").plusSeconds(40)) else it }
+        data[B]!!.add(dep(B, L2, "avant", "08:30")) // part avant l'arrivée réelle de L1
+        data[C]!!.add(arr(C, L2, "avant", "08:35"))
+        val noMargin = option.copy(segments = listOf(ride1, ride2.copy(transferMargin = Duration.ZERO)))
+        val leg = planner.plan(noMargin, data, now = t("07:50")).itineraries.first().rideLegs[1]
+        assertEquals("d1", leg.journeyRef) // 08:33
+    }
+
+    @Test
+    fun `repli par frequence - temps reel epuise a la montee, depart estime`() {
+        val data = nominal()
+        // L2 : temps réel ne couvrant que jusqu'à 08:33 (comme le métro, ~10 min).
+        data[B]!!.removeAll { it.lineRef == L2 && it.journeyRef != "d1" }
+        val withHeadway = option.copy(segments = listOf(ride1, ride2.copy(fallbackHeadway = Duration.ofMinutes(4))))
+        val plan = planner.plan(withHeadway, data, now = t("07:50"), maxItineraries = 1)
+
+        assertEquals(PlanStatus.DEGRADED, plan.status)
+        val leg = plan.itineraries.single().rideLegs[1]
+        assertTrue(leg.departureEstimated)
+        assertEquals(t("08:39"), leg.departure) // prêt 08:35 + 4 min
+        assertEquals(t("08:44"), leg.arrival)   // + typicalRide 5 min
+    }
+
+    @Test
+    fun `repli par frequence - frequence mesuree = plus grand ecart entre les departs connus`() {
+        val data = nominal()
+        data[B]!!.removeAll { it.lineRef == L2 }
+        // Départs connus : 08:20, 08:23, 08:29, 08:31 → écarts 3, 6, 2 min → pire = 6 min.
+        listOf("08:20", "08:23", "08:29", "08:31").forEachIndexed { i, h ->
+            data[B]!!.add(dep(B, L2, "m$i", h, dest = "C"))
+        }
+        // Un passage dans l'autre sens, à ignorer pour la mesure.
+        data[B]!!.add(dep(B, L2, "inverse", "08:45", dest = "A"))
+        val withHeadway = option.copy(
+            segments = listOf(ride1, ride2.copy(directionFilter = "C", fallbackHeadway = Duration.ofMinutes(2))),
+        )
+        val leg = planner.plan(withHeadway, data, now = t("07:50"), maxItineraries = 1).itineraries.single().rideLegs[1]
+
+        assertTrue(leg.departureEstimated)
+        assertEquals(Duration.ofMinutes(6), leg.estimatedHeadway)
+        assertEquals(t("08:41"), leg.departure) // prêt 08:35 + 6 min (le dernier connu, 08:31, est avant)
+    }
+
+    @Test
+    fun `repli par frequence - moins de 2 departs connus, valeur par defaut`() {
+        val data = nominal()
+        data[B]!!.removeAll { it.lineRef == L2 }
+        val withHeadway = option.copy(segments = listOf(ride1, ride2.copy(fallbackHeadway = Duration.ofMinutes(4))))
+        val leg = planner.plan(withHeadway, data, now = t("07:50"), maxItineraries = 1).itineraries.single().rideLegs[1]
+        assertEquals(Duration.ofMinutes(4), leg.estimatedHeadway)
+        assertEquals(t("08:39"), leg.departure)
+    }
+
+    @Test
+    fun `repli par frequence - le temps reel reste prioritaire`() {
+        val withHeadway = option.copy(segments = listOf(ride1, ride2.copy(fallbackHeadway = Duration.ofMinutes(4))))
+        val leg = planner.plan(withHeadway, nominal(), now = t("07:50")).itineraries.first().rideLegs[1]
+        assertEquals("d2", leg.journeyRef)
+        assertEquals(false, leg.departureEstimated)
+    }
+
+    @Test
+    fun `sans repli par frequence - temps reel epuise, impossible`() {
+        val data = nominal()
+        data[B]!!.removeAll { it.lineRef == L2 && it.journeyRef != "d1" }
+        val plan = planner.plan(option, data, now = t("07:50"), maxItineraries = 1)
+        assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
+    }
+
+    @Test
+    fun `terminus - des departs seuls a la descente ne servent pas d'horizon`() {
+        // En C, seuls des départs de L2 sont listés (terminus, comme M14 à Pleyel) : on ne peut pas
+        // en déduire qu'un train absent ne dessert pas C. Avec un filtre de direction, arrivée estimée.
+        val data = nominal()
+        data[C] = mutableListOf(dep(C, L2, "z1", "09:30"), dep(C, L2, "z2", "09:40"))
+        data[B]!!.replaceAll { if (it.lineRef == L2) it.copy(destinationName = "C") else it }
+        val withFilter = option.copy(segments = listOf(ride1, ride2.copy(directionFilter = "C")))
+        val it = planner.plan(withFilter, data, now = t("07:50")).itineraries.first()
+        assertEquals(ArrivalSource.ESTIMATED, it.rideLegs[1].arrivalSource)
+        assertEquals(t("08:41"), it.arrival) // d2 08:36 + 5 min
+    }
+
+    @Test
     fun `ignore les departs deja passes`() {
         val plan = planner.plan(option, nominal(), now = t("08:10"))
         assertEquals(t("08:30"), plan.itineraries.first().leaveAt)
@@ -170,5 +299,26 @@ class RoutePlannerTest {
         // now 07:55 + 10 min de marche = 08:05 : le train de 08:00 n'est plus attrapable.
         val plan = planner.plan(withWalk, nominal(), now = t("07:55"))
         assertEquals(t("08:20"), plan.itineraries.first().leaveAt)
+    }
+
+    @Test
+    fun `decomposition - marche, correspondance, attente et trajet somment la duree totale`() {
+        val withWalks = option.copy(
+            segments = listOf(Segment.Walk(Duration.ofMinutes(10), "avant")) + option.segments +
+                Segment.Walk(Duration.ofMinutes(15), "après"),
+        )
+        val it = planner.plan(withWalks, nominal(), now = t("07:30"), maxItineraries = 1).itineraries.single()
+
+        // 07:50 marche → 08:00 L1 → 08:30, marge 5 → 08:35, attente 1 → 08:36 L2 → 08:41, marche → 08:56
+        assertEquals(t("07:50"), it.leaveAt)
+        assertEquals(t("08:56"), it.arrival)
+        assertEquals(Duration.ofMinutes(25), it.walkTime)
+        assertEquals(Duration.ofMinutes(5), it.transferTime)
+        assertEquals(Duration.ofMinutes(1), it.waitTime)
+        assertEquals(Duration.ofMinutes(35), it.rideTime)
+        assertEquals(it.duration, it.walkTime + it.transferTime + it.waitTime + it.rideTime)
+        // Pas d'attente ni de correspondance avant le premier train.
+        assertEquals(Duration.ZERO, it.rideLegs.first().wait)
+        assertEquals(Duration.ZERO, it.rideLegs.first().transfer)
     }
 }

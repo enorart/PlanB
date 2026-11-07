@@ -47,5 +47,14 @@ sealed interface Segment {
          * des trains), mais permet d'accepter une arrivée estimée quand elles manquent.
          */
         val directionFilter: String? = null,
+        /**
+         * Active le repli par fréquence, pour les lignes dont le temps réel ne couvre que quelques minutes
+         * (métro : ~4 passages par quai). Si aucun passage connu ne convient, le départ est estimé
+         * au pire à « dernier passage connu (ou heure d'arrivée sur le quai) + fréquence ».
+         * La fréquence est MESURÉE : plus grand écart entre les départs connus (dans la bonne direction).
+         * Cette valeur n'est utilisée que si la mesure est impossible (moins de 2 départs connus).
+         * Null = pas de repli (le segment est impossible sans donnée temps réel).
+         */
+        val fallbackHeadway: Duration? = null,
     ) : Segment
 }

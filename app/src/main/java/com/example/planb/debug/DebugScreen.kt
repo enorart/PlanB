@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.core.engine.Recommendation
 import com.example.core.model.ArrivalSource
 import com.example.core.model.Itinerary
 import com.example.core.model.Leg
@@ -37,7 +39,59 @@ private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(PARIS)
 private val HHMMSS = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(PARIS)
 
 private fun Instant.hhmm() = HHMM.format(this)
-private fun Duration.min() = "${toMinutes()} min"
+
+/** Durée arrondie à la minute : "6 min", "1 h 12 min". */
+internal fun Duration.pretty(): String {
+    val minutes = (seconds + 30) / 60
+    return if (minutes < 60) "$minutes min" else "${minutes / 60} h %02d min".format(minutes % 60)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Chronologie d'un itinéraire : une ligne par étape (marche, correspondance, attente, trajet).
+// Construite à part de l'affichage pour pouvoir être réutilisée (widget) et testée.
+// ---------------------------------------------------------------------------------------------
+
+internal enum class StepKind { WALK, TRANSFER, WAIT, RIDE, ARRIVAL }
+
+internal data class TimelineStep(
+    val time: Instant,
+    val kind: StepKind,
+    val title: String,
+    val duration: Duration?,
+    val detail: String?,
+)
+
+internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
+    for (leg in legs) {
+        when (leg) {
+            is Leg.WalkLeg -> add(TimelineStep(leg.start, StepKind.WALK, "Marche", leg.duration, leg.segment.label))
+            is Leg.RideLeg -> {
+                val station = leg.segment.boardLabel
+                if (!leg.transfer.isZero) {
+                    add(TimelineStep(leg.readyAt - leg.transfer, StepKind.TRANSFER, "Correspondance", leg.transfer, station))
+                }
+                if (!leg.wait.isZero) {
+                    val title = if (leg.departureEstimated) "Attente (au plus)" else "Attente"
+                    add(TimelineStep(leg.readyAt, StepKind.WAIT, title, leg.wait, "Quai ${leg.segment.lineLabel}, $station"))
+                }
+                val detail = buildString {
+                    append("${leg.segment.boardLabel} → ${leg.segment.alightLabel}")
+                    leg.destinationName?.let { append("\nDirection $it") }
+                    if (leg.departureEstimated) {
+                        val headway = leg.estimatedHeadway?.let { " (au pire 1 passage toutes les ${it.pretty()})" }.orEmpty()
+                        append("\nDépart estimé, pas encore de temps réel$headway")
+                    } else if (leg.arrivalSource == ArrivalSource.ESTIMATED) {
+                        append("\nArrivée estimée (hors temps réel)")
+                    }
+                }
+                add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.rideDuration, detail))
+            }
+        }
+    }
+    add(TimelineStep(arrival, StepKind.ARRIVAL, "Arrivée", null, null))
+}
+
+// ---------------------------------------------------------------------------------------------
 
 @Composable
 fun DebugScreen(state: DebugUiState, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
@@ -61,27 +115,59 @@ fun DebugScreen(state: DebugUiState, onRefresh: () -> Unit, modifier: Modifier =
             item {
                 Column {
                     state.stopErrors.forEach { (stop, msg) ->
-                        Text("⚠ $stop : $msg", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Text("Erreur $stop : $msg", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
-        items(state.plans) { OptionCard(it) }
+        item { RecommendationCard(state.recommendation, loading = state.loading) }
+        items(state.plans) { OptionCard(it, recommended = it == state.recommendation?.plan) }
     }
 }
 
 @Composable
-private fun OptionCard(plan: OptionPlan) {
+private fun RecommendationCard(rec: Recommendation?, loading: Boolean) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            when {
+                rec != null -> {
+                    Text("Recommandation", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "Partir à ${rec.itinerary.leaveAt.hhmm()}",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text("via ${rec.plan.option.name}", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Arrivée ${rec.itinerary.arrival.hhmm()} · ${rec.itinerary.duration.pretty()}" +
+                            if (rec.itinerary.isEstimated) " · en partie estimé" else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                loading -> Text("Calcul en cours…")
+                else -> Text("Aucune option possible pour le moment.", color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionCard(plan: OptionPlan, recommended: Boolean) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(plan.option.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(plan.option.name, style = MaterialTheme.typography.titleLarge)
+                    if (recommended) {
+                        Text("Recommandée", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
                 StatusBadge(plan.status)
             }
-            plan.itineraries.forEachIndexed { i, it ->
-                if (i > 0) HorizontalDivider()
-                ItineraryBlock(it, highlighted = i == 0)
-            }
+            plan.itineraries.firstOrNull()?.let { ItineraryBlock(it) }
             plan.problems.forEach {
                 Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
@@ -93,32 +179,75 @@ private fun OptionCard(plan: OptionPlan) {
 private fun StatusBadge(status: PlanStatus) {
     val (label, color) = when (status) {
         PlanStatus.OK -> "temps réel" to Color(0xFF2E7D32)
-        PlanStatus.DEGRADED -> "estimé" to Color(0xFFEF6C00)
+        PlanStatus.DEGRADED -> "en partie estimé" to Color(0xFFEF6C00)
         PlanStatus.IMPOSSIBLE -> "impossible" to MaterialTheme.colorScheme.error
     }
     Text(label, color = color, style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable
-private fun ItineraryBlock(it: Itinerary, highlighted: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun ItineraryBlock(it: Itinerary) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            "Partir à ${it.leaveAt.hhmm()} → arrivée ${it.arrival.hhmm()}  (${it.duration.min()})",
-            style = if (highlighted) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-            fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Normal,
+            "Partir à ${it.leaveAt.hhmm()}",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
         )
-        it.legs.forEachIndexed { i, leg ->
-            val text = when (leg) {
-                is Leg.WalkLeg -> "🚶 ${leg.segment.label} : ${leg.start.hhmm()} → ${leg.end.hhmm()}"
-                is Leg.RideLeg -> buildString {
-                    if (i > 0 && !leg.wait.isZero) append("   attente ${leg.wait.min()}\n")
-                    append("🚆 ${leg.segment.lineLabel} ${leg.departure.hhmm()} ${leg.segment.boardLabel}")
-                    append(" → ${leg.arrival.hhmm()} ${leg.segment.alightLabel}")
-                    if (leg.arrivalSource == ArrivalSource.ESTIMATED) append(" (estimé)")
-                    leg.destinationName?.let { append("\n   direction $it") }
-                }
+        Text(
+            "Arrivée ${it.arrival.hhmm()} · durée totale ${it.duration.pretty()}",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        DurationSummary(it)
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        it.timeline().forEach { step -> TimelineRow(step) }
+    }
+}
+
+/** Récapitulatif : marche / transport / correspondance / attente. */
+@Composable
+private fun DurationSummary(it: Itinerary) {
+    val parts = listOf(
+        "Marche" to it.walkTime,
+        "Transport" to it.rideTime,
+        "Correspondance" to it.transferTime,
+        "Attente" to it.waitTime,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        parts.forEach { (label, d) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(d.pretty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(label, style = MaterialTheme.typography.labelSmall)
             }
-            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun TimelineRow(step: TimelineStep) {
+    val color = when (step.kind) {
+        StepKind.RIDE -> MaterialTheme.colorScheme.primary
+        StepKind.TRANSFER, StepKind.WAIT -> MaterialTheme.colorScheme.tertiary
+        StepKind.WALK -> MaterialTheme.colorScheme.onSurfaceVariant
+        StepKind.ARRIVAL -> MaterialTheme.colorScheme.onSurface
+    }
+    Row(Modifier.fillMaxWidth()) {
+        Text(
+            step.time.hhmm(),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(52.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                buildString {
+                    append(step.title)
+                    step.duration?.let { append(" · ${it.pretty()}") }
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+            )
+            step.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

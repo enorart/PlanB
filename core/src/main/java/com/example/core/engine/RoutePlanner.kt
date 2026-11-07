@@ -11,6 +11,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 /**
  * Moteur d'enchaînement des segments. Fonction pure : aucune I/O, le temps courant est passé en paramètre.
@@ -25,6 +26,8 @@ class RoutePlanner(
      * si l'horizon des données de cet arrêt dépasse son arrivée estimée d'au moins cette marge.
      */
     private val horizonSlack: Duration = Duration.ofMinutes(15),
+    /** Arrondir l'heure d'arrivée à la minute inférieure avant d'ajouter la marge de correspondance. */
+    private val roundArrivalToMinute: Boolean = true,
 ) {
     private val hhmm = DateTimeFormatter.ofPattern("HH:mm").withZone(zone)
 
@@ -89,7 +92,8 @@ class RoutePlanner(
                 t += seg.duration
             }
         }
-        legs += firstLeg
+        // On part de chez soi pour arriver pile au départ : pas d'attente avant le premier train.
+        legs += firstLeg.copy(readyAt = firstLeg.departure)
         t = firstLeg.arrival
         var previousWasRide = true
 
@@ -101,8 +105,10 @@ class RoutePlanner(
                     previousWasRide = false
                 }
                 is Segment.Ride -> {
-                    val readyAt = if (previousWasRide) t + seg.transferMargin else t
-                    val leg = candidateLegs(seg, visitsByStop, readyAt).firstOrNull()
+                    val readyAt = if (previousWasRide) readyAfterTransfer(t, seg.transferMargin) else t
+                    // Temps de correspondance effectif (peut être un peu inférieur à la marge à cause de l'arrondi).
+                    val transfer = Duration.between(t, readyAt)
+                    val leg = candidateLegs(seg, visitsByStop, readyAt, transfer).firstOrNull()
                         ?: return Step.Failed(
                             "Départ de ${hhmm.format(firstLeg.departure)} : aucune correspondance " +
                                 "${seg.lineLabel} à ${seg.boardLabel} vers ${seg.alightLabel} " +
@@ -118,6 +124,17 @@ class RoutePlanner(
     }
 
     /**
+     * Heure à laquelle on est prêt sur le quai suivant après une correspondance.
+     * Si [roundArrivalToMinute], l'heure d'arrivée est d'abord arrondie à la minute inférieure :
+     * une marge de 5 min signifie « 5 minutes d'horloge » (arrivée 18:02:10 → prêt à 18:07:00),
+     * cohérent avec l'affichage HH:mm. La marge étant volontairement large, ces secondes sont absorbées.
+     */
+    private fun readyAfterTransfer(arrival: Instant, margin: Duration): Instant {
+        val base = if (roundArrivalToMinute) arrival.truncatedTo(ChronoUnit.MINUTES) else arrival
+        return maxOf(arrival, base + margin) // jamais prêt avant d'être arrivé
+    }
+
+    /**
      * Départs possibles du segment [ride] à partir de [readyAt], triés, ne gardant que les trains
      * qui desservent l'arrêt de descente dans le bon sens.
      */
@@ -125,6 +142,7 @@ class RoutePlanner(
         ride: Segment.Ride,
         visitsByStop: Map<String, List<Visit>>,
         readyAt: Instant,
+        transfer: Duration = Duration.ZERO,
     ): Sequence<Leg.RideLeg> {
         val boardVisits = visitsByStop[ride.boardStopRef].orEmpty()
             .asSequence()
@@ -136,9 +154,11 @@ class RoutePlanner(
 
         val alightVisits = visitsByStop[ride.alightStopRef].orEmpty().filter { it.lineRef == ride.lineRef }
         val alightByJourney = alightVisits.filter { it.journeyRef != null }.associateBy { it.journeyRef }
-        val alightHorizon = alightVisits.mapNotNull { it.arrivalTime ?: it.departureTime }.maxOrNull()
+        // Horizon calculé sur les ARRIVÉES uniquement : à un terminus (ex. M14 à Pleyel), les départs
+        // listés ne disent rien des trains qui arrivent.
+        val alightHorizon = alightVisits.mapNotNull { it.arrivalTime }.maxOrNull()
 
-        return boardVisits.mapNotNull { board ->
+        val realLegs = boardVisits.mapNotNull { board ->
             val departure = board.departureTime!!
             val match = board.journeyRef?.let { alightByJourney[it] }
             if (match != null) {
@@ -146,7 +166,7 @@ class RoutePlanner(
                 // (sinon c'est le sens inverse, ou une gare d'origine).
                 val arrival = match.arrivalTime
                 if (match.cancelled || arrival == null || arrival <= departure) return@mapNotNull null
-                Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, arrival, ArrivalSource.REAL_TIME)
+                Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, arrival, ArrivalSource.REAL_TIME, transfer)
             } else {
                 // Absent de l'arrêt de descente : soit au-delà de l'horizon des données, soit ne le dessert pas.
                 val estimated = departure + ride.typicalRide
@@ -154,10 +174,43 @@ class RoutePlanner(
                 if (withinHorizon) return@mapNotNull null
                 // Sans données à la descente ni filtre de direction, impossible de vérifier le sens.
                 if (alightHorizon == null && ride.directionFilter == null) return@mapNotNull null
-                Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, estimated, ArrivalSource.ESTIMATED)
+                Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, estimated, ArrivalSource.ESTIMATED, transfer)
             }
         }
+
+        // Repli par fréquence (métro, tram…) : quand les passages connus sont épuisés — typiquement
+        // parce que le temps réel ne couvre que ~10 min — on suppose un départ au pire une fréquence
+        // après le dernier passage connu (ou après readyAt).
+        val defaultHeadway = ride.fallbackHeadway ?: return realLegs
+        val knownDepartures = visitsByStop[ride.boardStopRef].orEmpty()
+            .filter { it.lineRef == ride.lineRef && !it.cancelled }
+            .filter { v -> ride.directionFilter == null || v.destinationName.matches(ride.directionFilter) }
+            .mapNotNull { it.departureTime }
+            .distinct()
+            .sorted()
+        val headway = observedWorstHeadway(knownDepartures) ?: defaultHeadway
+        val estimatedDeparture = maxOf(readyAt, knownDepartures.lastOrNull() ?: readyAt) + headway
+        val fallbackLeg = Leg.RideLeg(
+            segment = ride,
+            journeyRef = null,
+            destinationName = null,
+            readyAt = readyAt,
+            departure = estimatedDeparture,
+            arrival = estimatedDeparture + ride.typicalRide,
+            arrivalSource = ArrivalSource.ESTIMATED,
+            transfer = transfer,
+            departureEstimated = true,
+            estimatedHeadway = headway,
+        )
+        return realLegs + sequenceOf(fallbackLeg)
     }
+
+    /**
+     * Fréquence observée : le plus grand écart entre deux départs consécutifs connus (hypothèse prudente,
+     * qui s'adapte à l'heure et aux perturbations). Null s'il y a moins de 2 départs pour la mesurer.
+     */
+    private fun observedWorstHeadway(sortedDepartures: List<Instant>): Duration? =
+        sortedDepartures.zipWithNext { a, b -> Duration.between(a, b) }.maxOrNull()
 
     private fun String?.matches(filter: String): Boolean = this?.contains(filter, ignoreCase = true) == true
 }

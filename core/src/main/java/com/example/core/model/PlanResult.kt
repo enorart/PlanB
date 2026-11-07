@@ -20,25 +20,45 @@ sealed interface Leg {
     val start: Instant
     val end: Instant
 
+    val duration: Duration get() = Duration.between(start, end)
+
     data class WalkLeg(val segment: Segment.Walk, override val start: Instant, override val end: Instant) : Leg
 
+    /**
+     * Un trajet en transport. Chronologie : arrivée du segment précédent → [transfer] (marge de
+     * correspondance) → [readyAt] sur le quai → [wait] → [departure] → trajet → [arrival].
+     */
     data class RideLeg(
         val segment: Segment.Ride,
         val journeyRef: String?,
         val destinationName: String?,
-        /** Heure à laquelle on est prêt sur le quai (arrivée précédente + marge). */
+        /** Heure à laquelle on est prêt sur le quai (arrivée précédente + marge de correspondance). */
         val readyAt: Instant,
         val departure: Instant,
         val arrival: Instant,
         val arrivalSource: ArrivalSource,
+        /** Marge de correspondance appliquée avant ce trajet (zéro si le segment précédent n'est pas un trajet). */
+        val transfer: Duration = Duration.ZERO,
+        /** Départ estimé d'après la fréquence de la ligne (pas de passage temps réel connu). */
+        val departureEstimated: Boolean = false,
+        /** Si [departureEstimated] : fréquence utilisée (mesurée sur les passages connus, sinon valeur par défaut). */
+        val estimatedHeadway: Duration? = null,
     ) : Leg {
         override val start: Instant get() = departure
         override val end: Instant get() = arrival
+
+        /** Attente sur le quai, une fois la correspondance faite. */
         val wait: Duration get() = Duration.between(readyAt, departure)
+
+        /** Temps passé dans le véhicule. */
+        val rideDuration: Duration get() = Duration.between(departure, arrival)
     }
 }
 
-/** Un itinéraire concret : partir à [leaveAt], arriver à [arrival]. */
+/**
+ * Un itinéraire concret : partir à [leaveAt], arriver à [arrival].
+ * Décomposition : [walkTime] + [transferTime] + [waitTime] + [rideTime] = [duration].
+ */
 data class Itinerary(
     val leaveAt: Instant,
     val arrival: Instant,
@@ -46,9 +66,19 @@ data class Itinerary(
 ) {
     val duration: Duration get() = Duration.between(leaveAt, arrival)
     val isEstimated: Boolean
-        get() = legs.any { it is Leg.RideLeg && it.arrivalSource == ArrivalSource.ESTIMATED }
-    val rideCount: Int get() = legs.count { it is Leg.RideLeg }
+        get() = legs.any { it is Leg.RideLeg && (it.arrivalSource == ArrivalSource.ESTIMATED || it.departureEstimated) }
+
+    val rideLegs: List<Leg.RideLeg> get() = legs.filterIsInstance<Leg.RideLeg>()
+    val rideCount: Int get() = rideLegs.size
+
+    val walkTime: Duration get() = legs.filterIsInstance<Leg.WalkLeg>().sumDurations { it.duration }
+    val rideTime: Duration get() = rideLegs.sumDurations { it.rideDuration }
+    val transferTime: Duration get() = rideLegs.sumDurations { it.transfer }
+    val waitTime: Duration get() = rideLegs.sumDurations { it.wait }
 }
+
+private inline fun <T> List<T>.sumDurations(selector: (T) -> Duration): Duration =
+    fold(Duration.ZERO) { acc, item -> acc + selector(item) }
 
 /** Résultat du calcul pour une option : itinéraires possibles (triés par départ) et problèmes rencontrés. */
 data class OptionPlan(
