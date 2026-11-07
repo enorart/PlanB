@@ -32,7 +32,8 @@ Inclus :
 Exclus de la v1 (ne pas implémenter sans demande explicite) :
 - Widget, AlarmManager, WorkManager, foreground service (→ v2).
 - Écran de configuration des trajets (→ étape 3). Stockage : fichier JSON versionné (`FileJourneyRepository`), pas Room.
-- Calculateur d'itinéraires PRIM / Navitia, geofencing, serveur intermédiaire.
+- Geofencing, serveur intermédiaire.
+- Navitia sert uniquement à configurer les options (`NavitiaClient`, `TripSearchSource`), jamais au rafraîchissement.
 
 ## 3. Stack technique
 
@@ -57,6 +58,7 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
 :prim   (module Kotlin/JVM pur)
          PrimClient (Ktor), DTO SIRI Lite, mapping DTO → model de :core
          implémente PassagesSource
+         NavitiaClient + NavitiaJourneyMapper (itinéraire → RouteOption), implémente TripSearchSource
 :app    (module Android)
          AppContainer, écran Compose de debug, ViewModel, lecture de la clé API
 ```
@@ -174,9 +176,10 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 - **Navitia (calculateur d'itinéraires)** : `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/`, même
   en-tête `apikey`, **quota séparé de 1 000 requêtes/jour**. Utile pour la configuration des options (étapes 2-3),
   pas pour le rafraîchissement temps réel. Correspondance des identifiants Navitia → SIRI (vérifiée) :
-  `stop_point:IDFM:monomodalStopPlace:N` → `STIF:StopArea:SP:N:` (gares) ;
-  `stop_point:IDFM:N` (quai métro/bus) → `STIF:StopPoint:Q:N:` ; `line:IDFM:C0xxxx` → `STIF:Line::C0xxxx:`.
+  le code `netex_monomodal_stopplace` (`monomodalStopPlace:N`) de chaque `stop_point` → `STIF:StopArea:SP:N:`,
+  pour tous les modes (gares, quais de métro, tram, bus) ; `line:IDFM:C0xxxx` → `STIF:Line::C0xxxx:`.
   Attention : `stop_area:IDFM:N` de Navitia est une zone de correspondance (zdcid), pas une zone d'arrêt.
+  Implémenté dans `:prim` (`NavitiaClient`, `NavitiaJourneyMapper`) ; fixtures dans `fixtures/navitia/`.
 
 ## 8. Clé API
 

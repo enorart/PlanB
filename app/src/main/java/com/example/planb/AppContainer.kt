@@ -8,6 +8,8 @@ import com.example.core.engine.RoutePlanner
 import com.example.core.engine.SelectionCriterion
 import com.example.core.source.JourneyRepository
 import com.example.core.source.PassagesSource
+import com.example.core.source.TripSearchSource
+import com.example.prim.NavitiaClient
 import com.example.prim.PrimClient
 import java.io.File
 import java.time.Clock
@@ -24,6 +26,12 @@ class AppContainer(context: Context, apiKey: String) {
         FileJourneyRepository(File(context.filesDir, "journeys.json"), clock) { DefaultJourneys.load(context) }
 
     val passagesSource: PassagesSource = PrimClient(apiKey)
+
+    /**
+     * Calculateur d'itinéraires Navitia, pour proposer des options à la configuration (écrans de l'étape 3).
+     * Créé à la demande : aucun appel tant que l'utilisateur ne lance pas de recherche.
+     */
+    val tripSearch: TripSearchSource by lazy { NavitiaClient(apiKey) }
     val planner = RoutePlanner()
 
     /**

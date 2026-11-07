@@ -55,7 +55,9 @@ class RoutePlanner(
             .filterIsInstance<Segment.Walk>()
             .fold(Duration.ZERO) { acc, w -> acc + w.duration }
 
-        val problems = linkedSetOf<String>()
+        // Seul l'échec du premier départ est retenu : les départs suivants échouent pour la même raison
+        // (ex. plus de correspondance ce soir) et répéter le message n'apporte rien.
+        var firstProblem: String? = null
         val itineraries = mutableListOf<Itinerary>()
 
         val earliestBoarding = now + walkBefore
@@ -64,18 +66,17 @@ class RoutePlanner(
         for (firstLeg in firstLegs) {
             when (val r = continueFrom(option, firstRideIndex, firstLeg, walkBefore, visitsByStop)) {
                 is Step.Done -> addIfNotDominated(itineraries, r.itinerary)
-                is Step.Failed -> problems += r.reason
+                is Step.Failed -> if (firstProblem == null) firstProblem = r.reason
             }
         }
         if (itineraries.isNotEmpty()) {
             // Les échecs de départs écartés n'intéressent pas l'utilisateur s'il existe un itinéraire.
             return OptionPlan(option, itineraries.sortedBy { it.leaveAt }.take(maxItineraries), emptyList())
         }
-        if (problems.isEmpty()) {
-            problems += "Aucun départ ${firstRide.lineLabel} trouvé à ${firstRide.boardLabel} " +
-                "vers ${firstRide.alightLabel} après ${hhmm.format(now + walkBefore)}."
-        }
-        return OptionPlan(option, emptyList(), problems.toList())
+        val problem = firstProblem
+            ?: ("Aucun départ ${firstRide.lineLabel} trouvé à ${firstRide.boardLabel} " +
+                "vers ${firstRide.alightLabel} après ${hhmm.format(now + walkBefore)}.")
+        return OptionPlan(option, emptyList(), listOf(problem))
     }
 
     /**
@@ -203,6 +204,25 @@ class RoutePlanner(
         // listés ne disent rien des trains qui arrivent.
         val alightHorizon = alightVisits.mapNotNull { it.arrivalTime }.maxOrNull()
 
+        // Destinations des trains CONFIRMÉS dans le bon sens (retrouvés à la descente, arrivée après le départ).
+        // Au-delà de l'horizon, seul un train de même destination est accepté : sinon un train en sens
+        // inverse (ex. le soir à Taverny, uniquement des H vers Persan-Beaumont) passerait pour un train
+        // « pas encore visible » à la descente.
+        // Tous les passages listés servent de preuve, y compris ceux déjà partis.
+        val lineVisits = visitsByStop[ride.boardStopRef].orEmpty().filter { it.lineRef == ride.lineRef && it.departureTime != null }
+        val confirmedDestinations = lineVisits.filter { board ->
+            val arrival = board.journeyRef?.let { alightByJourney[it] }?.arrivalTime
+            arrival != null && arrival > board.departureTime!!
+        }.map { it.destinationName }.toSet()
+        // Destinations RÉFUTÉES : un train vers cette destination, couvert par l'horizon de la descente, n'y passe
+        // pas. La destination a donc plusieurs itinéraires (ex. H Gare du Nord → Persan-Beaumont via Taverny OU via
+        // Montsoult) et ne prouve plus rien au-delà de l'horizon.
+        val refutedDestinations = lineVisits.filter { board ->
+            !board.cancelled && (board.journeyRef == null || board.journeyRef !in alightByJourney) &&
+                alightHorizon != null && alightHorizon >= board.departureTime!! + ride.typicalRide + horizonSlack
+        }.map { it.destinationName }.toSet()
+        val provenDestinations = confirmedDestinations - refutedDestinations
+
         val realLegs = boardVisits.mapNotNull { board ->
             val departure = board.departureTime!!
             val match = board.journeyRef?.let { alightByJourney[it] }
@@ -219,6 +239,9 @@ class RoutePlanner(
                 if (withinHorizon) return@mapNotNull null
                 // Sans données à la descente ni filtre de direction, impossible de vérifier le sens.
                 if (alightHorizon == null && ride.directionFilter == null) return@mapNotNull null
+                // Sens non vérifiable : accepté seulement via le filtre de direction de l'option (déjà appliqué
+                // à la montée) ou une destination confirmée dans le bon sens et jamais réfutée.
+                if (ride.directionFilter == null && board.destinationName !in provenDestinations) return@mapNotNull null
                 Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, estimated, ArrivalSource.ESTIMATED, transfer, platform = board.platform)
             }
         }

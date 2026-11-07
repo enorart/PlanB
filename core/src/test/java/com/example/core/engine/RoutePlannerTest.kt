@@ -356,12 +356,57 @@ class RoutePlannerTest {
     }
 
     @Test
+    fun `au-dela de l'horizon - train en sens inverse ecarte grace a sa destination`() {
+        // Le soir : à A, t2 (vers Paris) est confirmé à B ; t3, au-delà de l'horizon de B, va vers « Persan ».
+        val data = nominal()
+        data[A] = mutableListOf(
+            dep(A, L1, "t2", "08:30", dest = "Paris"),
+            dep(A, L1, "t3", "09:00", dest = "Persan"),
+        )
+        data[B]!!.add(dep(B, L2, "d5", "09:40"))
+        data[C]!!.add(arr(C, L2, "d5", "09:45"))
+        val plan = planner.plan(option, data, now = t("08:40"))
+        assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
+
+        // Même cas avec la destination confirmée : accepté en arrivée estimée.
+        data[A] = mutableListOf(dep(A, L1, "t2", "08:30", dest = "Paris"), dep(A, L1, "t3", "09:00", dest = "Paris"))
+        val ok = planner.plan(option, data, now = t("08:40"))
+        assertEquals(ArrivalSource.ESTIMATED, (ok.itineraries.first().legs.first() as Leg.RideLeg).arrivalSource)
+    }
+
+    @Test
+    fun `au-dela de l'horizon - destination a deux itineraires, rien n'est suppose`() {
+        // t2 vers « Persan » passe par B (confirmé) ; x1 vers « Persan », couvert par l'horizon de B, n'y passe pas
+        // (autre branche) : la destination ne prouve plus rien. t3 vers « Persan », au-delà de l'horizon, est écarté.
+        val data = nominal()
+        data[A] = mutableListOf(
+            dep(A, L1, "t2", "08:30", dest = "Persan"),
+            dep(A, L1, "x1", "08:10", dest = "Persan"),   // 08:10 + 30 + 15 = 08:55 <= horizon 09:00
+            dep(A, L1, "t3", "09:00", dest = "Persan"),
+        )
+        data[B]!!.add(dep(B, L2, "d5", "09:40"))
+        data[C]!!.add(arr(C, L2, "d5", "09:45"))
+        val plan = planner.plan(option, data, now = t("08:40"))
+        assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
+    }
+
+    @Test
+    fun `au-dela de l'horizon - aucun train confirme, rien n'est suppose`() {
+        // Plus aucun train vers B dans les données : les trains listés en A ne peuvent pas être vérifiés.
+        val data = nominal()
+        data[A] = mutableListOf(dep(A, L1, "x1", "09:10", dest = "Persan"), dep(A, L1, "x2", "09:40", dest = "Persan"))
+        val plan = planner.plan(option, data, now = t("09:00"))
+        assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
+    }
+
+    @Test
     fun `correspondance introuvable - impossible avec message`() {
         val data = nominal()
         data[B]!!.removeAll { it.lineRef == L2 }
         val plan = planner.plan(option, data, now = t("07:50"))
         assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
-        assertTrue(plan.problems.first().contains("aucune correspondance L2 à B"))
+        // Deux départs L1 (08:00 et 08:30) échouent tous les deux : un seul message, celui du premier (affiché en heure de Paris).
+        assertEquals(listOf("Départ de 09:00 : aucune correspondance L2 à B vers C après 09:35."), plan.problems)   // heure de Paris
     }
 
     @Test

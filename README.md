@@ -74,6 +74,8 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | StopMonitoringParserTest| Parsing de réponses PRIM    |
 | prim | PrimClientTest | En-tête `apikey`, paramètre `MonitoringRef`, erreurs|
 | prim | AllerFixturesPlanTest | Bout en bout : itinéraires attendus |
+| prim | NavitiaJourneyMapperTest | Itinéraire Navitia → option : identifiants, marges, doublons, bout en bout avec le moteur |
+| prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution) |
 
 Les réponses réelles de l'API utilisées par les tests sont dans `prim/src/test/resources/fixtures/`.
 
@@ -96,11 +98,13 @@ flowchart TB
         direction TB
         PC[PrimClient<br/>Ktor + OkHttp] --> SMP[StopMonitoringParser]
         SMP --> DTO[SiriDto<br/>kotlinx.serialization]
+        NC[NavitiaClient] --> NJM[NavitiaJourneyMapper<br/>itinéraire → RouteOption]
     end
 
     subgraph core[":core  (Kotlin/JVM pur, sans Android)"]
         direction TB
         PS[[PassagesSource<br/>interface]]
+        TS[[TripSearchSource<br/>interface]]
         SNAP[fetchSnapshot<br/>appels parallèles par arrêt]
         RP[RoutePlanner<br/>moteur, fonction pure]
         MOD[model<br/>Journey, RouteOption, Segment,<br/>Visit, Itinerary, OptionPlan]
@@ -116,7 +120,46 @@ flowchart TB
     VM --> CFG
     PC -. implémente .-> PS
     PC --> API[(API PRIM<br/>stop-monitoring)]
+    AC --> NC
+    NC -. implémente .-> TS
+    NC --> NAV[(API PRIM<br/>Navitia)]
 ```
+
+### Recherche d'options (Navitia, pour la configuration)
+
+Navitia ne sert qu'à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais
+lors d'un rafraîchissement. Les options produites utilisent les identifiants de stop-monitoring, et le moteur
+les calcule ensuite en temps réel comme les autres.
+
+```mermaid
+sequenceDiagram
+    participant U as Utilisateur (étape 3)
+    participant N as NavitiaClient
+    participant API as Navitia (PRIM)
+    participant M as NavitiaJourneyMapper
+    U->>N: searchPlaces("Taverny")
+    N->>API: GET places?q=Taverny
+    API-->>N: lieux (gares, adresses, POI)
+    U->>N: findOptions(départ, arrivée, lundi 8 h, lignes exclues)
+    N->>API: GET journeys (horaire théorique, sans tracés)
+    API-->>N: itinéraires
+    N->>M: conversion
+    M-->>U: TripProposal (RouteOption + horaires d'exemple)
+    Note over U: personnalisation puis enregistrement<br/>via JourneyRepository
+```
+
+Règles de conversion (`NavitiaJourneyMapper`) :
+
+| Navitia | Plan B |
+|---|---|
+| Code `netex_monomodal_stopplace` du `stop_point` (`monomodalStopPlace:480289`) | Arrêt `STIF:StopArea:SP:480289:` (gares, métro, tram, bus) |
+| `line:IDFM:C01737` | `STIF:Line::C01737:` |
+| Marche initiale / finale | `Walk`, arrondie à la minute supérieure |
+| Section `public_transport` | `Ride`, `typicalRide` = durée de la section |
+| Marche de correspondance (`transfer`) | `transferMargin`, arrondie à la minute supérieure, 2 min minimum ; `stay_in` → 0 |
+| Métro, tram, bus | `directionFilter` = direction sans la commune ; `fallbackHeadway` 5 / 8 / 15 min |
+| Itinéraire à pied seulement, section absurde (durée ≤ 0), arrêt sans zone d'arrêt | Écarté |
+| Même enchaînement (ligne, montée, descente) plusieurs fois | Un seul exemplaire |
 
 ### Flux d'un rafraîchissement
 
@@ -155,8 +198,8 @@ sequenceDiagram
   (pour les appels parallèles de `fetchSnapshot`).
 - **Le moteur est une fonction pure** : entrée = option + passages + instant courant, sortie = résultat.
   Le temps courant est toujours passé en paramètre (via `java.time.Clock` dans l'application)
-- **La source de données est une interface** (`PassagesSource`). `PrimClient` en est une implémentation ;
-  une autre source peut la remplacer sans toucher au moteur.
+- **Les sources de données sont des interfaces** (`PassagesSource`, `TripSearchSource`). `PrimClient` et
+  `NavitiaClient` en sont des implémentations ; une autre source (autre ville) peut les remplacer sans toucher au moteur.
 - **Interrogation par arrêt, pas par option** : les arrêts de toutes les options d'un déplacement sont
   dédoublonnés et interrogés une seule fois chacun, en parallèle.
 - **Un arrêt en échec n'empêche pas les autres** : l'erreur est reportée dans `PassagesSnapshot.errors`.
@@ -349,7 +392,7 @@ Quotas PRIM :
 | API | Quota | Usage dans l'app |
 |---|---|---|
 | Prochains passages (stop-monitoring) | 1 000 requêtes/jour | 1 appel par arrêt et par rafraîchissement |
-| Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | Configuration des options (à venir) |
+| Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options |
 
 
 ---
