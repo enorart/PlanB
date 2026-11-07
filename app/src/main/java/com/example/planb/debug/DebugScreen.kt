@@ -1,5 +1,7 @@
 package com.example.planb.debug
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +24,10 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -144,7 +150,7 @@ fun DebugScreen(
             }
         }
         item { RecommendationCard(state.recommendation, loading = state.loading) }
-        items(state.plans) { OptionCard(it, recommended = it == state.recommendation?.plan) }
+        items(state.plans, key = { it.option.id }) { OptionCard(it, recommended = it == state.recommendation?.plan) }
     }
 }
 
@@ -172,7 +178,6 @@ private fun RecommendationCard(rec: Recommendation?, loading: Boolean) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when {
                 rec != null -> {
-                    Text("Recommandation", style = MaterialTheme.typography.labelLarge)
                     Text(
                         "Partir à ${rec.itinerary.leaveAt.hhmm()}",
                         style = MaterialTheme.typography.headlineMedium,
@@ -192,10 +197,21 @@ private fun RecommendationCard(rec: Recommendation?, loading: Boolean) {
     }
 }
 
+/**
+ * Carte d'une option, repliée par défaut : nom, statut et résumé (partir / arriver / durée).
+ * Un appui déplie le détail (récapitulatif des temps et chronologie). L'état est conservé par option
+ * (clé = id de l'option) lors des rafraîchissements et de la rotation de l'écran.
+ */
 @Composable
 private fun OptionCard(plan: OptionPlan, recommended: Boolean) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var expanded by rememberSaveable(plan.option.id) { mutableStateOf(false) }
+    val itinerary = plan.itineraries.firstOrNull()
+    Card(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = itinerary != null) { expanded = !expanded },
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(plan.option.name, style = MaterialTheme.typography.titleLarge)
@@ -205,7 +221,18 @@ private fun OptionCard(plan: OptionPlan, recommended: Boolean) {
                 }
                 StatusBadge(plan.status)
             }
-            plan.itineraries.firstOrNull()?.let { ItineraryBlock(it) }
+            if (itinerary != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Partir à ${itinerary.leaveAt.hhmm()} · arrivée ${itinerary.arrival.hhmm()} · ${itinerary.duration.pretty()}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                AnimatedVisibility(visible = expanded) { ItineraryDetail(itinerary) }
+            }
             plan.problems.forEach {
                 Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
@@ -223,18 +250,10 @@ private fun StatusBadge(status: PlanStatus) {
     Text(label, color = color, style = MaterialTheme.typography.labelLarge)
 }
 
+/** Détail dépliable d'un itinéraire : récapitulatif des temps puis chronologie étape par étape. */
 @Composable
-private fun ItineraryBlock(it: Itinerary) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            "Partir à ${it.leaveAt.hhmm()}",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            "Arrivée ${it.arrival.hhmm()} · durée totale ${it.duration.pretty()}",
-            style = MaterialTheme.typography.titleMedium,
-        )
+private fun ItineraryDetail(it: Itinerary) {
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         DurationSummary(it)
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
         it.timeline().forEach { step -> TimelineRow(step) }
