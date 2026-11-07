@@ -43,6 +43,13 @@ sealed interface Leg {
         val departureEstimated: Boolean = false,
         /** Si [departureEstimated] : fréquence utilisée (mesurée sur les passages connus, sinon valeur par défaut). */
         val estimatedHeadway: Duration? = null,
+        /** Voie de départ annoncée, si connue. */
+        val platform: String? = null,
+        /**
+         * On reste dans le même train que le trajet précédent (il dessert aussi cet arrêt) :
+         * pas de correspondance, [wait] = temps d'arrêt du train en gare.
+         */
+        val staysOnBoard: Boolean = false,
     ) : Leg {
         override val start: Instant get() = departure
         override val end: Instant get() = arrival
@@ -70,6 +77,9 @@ data class Itinerary(
 
     val rideLegs: List<Leg.RideLeg> get() = legs.filterIsInstance<Leg.RideLeg>()
     val rideCount: Int get() = rideLegs.size
+
+    /** Nombre de changements de véhicule (rester à bord n'en est pas un). */
+    val changeCount: Int get() = rideLegs.drop(1).count { !it.staysOnBoard }
 
     val walkTime: Duration get() = legs.filterIsInstance<Leg.WalkLeg>().sumDurations { it.duration }
     val rideTime: Duration get() = rideLegs.sumDurations { it.rideDuration }

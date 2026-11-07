@@ -45,6 +45,8 @@ object StopMonitoringParser {
             aimedArrival = call.aimedArrivalTime.toInstant(),
             expectedArrival = call.expectedArrivalTime.toInstant(),
             cancelled = call.departureStatus.isCancelled() || call.arrivalStatus.isCancelled(),
+            platform = (call.departurePlatformName.text() ?: call.arrivalPlatformName.text())
+                ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) },
         )
     }
 

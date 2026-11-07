@@ -108,7 +108,11 @@ class RoutePlanner(
                     val readyAt = if (previousWasRide) readyAfterTransfer(t, seg.transferMargin) else t
                     // Temps de correspondance effectif (peut être un peu inférieur à la marge à cause de l'arrondi).
                     val transfer = Duration.between(t, readyAt)
-                    val leg = candidateLegs(seg, visitsByStop, readyAt, transfer).firstOrNull()
+                    val changeLeg = candidateLegs(seg, visitsByStop, readyAt, transfer).firstOrNull()
+                    val previousRide = if (previousWasRide) legs.last() as Leg.RideLeg else null
+                    val stayLeg = previousRide?.let { stayOnBoardLeg(seg, it, visitsByStop) }
+                    // Rester à bord si le train actuel dessert aussi cet arrêt et n'arrive pas plus tard.
+                    val leg = listOfNotNull(stayLeg, changeLeg).minByOrNull { it.arrival }
                         ?: return Step.Failed(
                             "Départ de ${hhmm.format(firstLeg.departure)} : aucune correspondance " +
                                 "${seg.lineLabel} à ${seg.boardLabel} vers ${seg.alightLabel} " +
@@ -121,6 +125,25 @@ class RoutePlanner(
             }
         }
         return Step.Done(Itinerary(leaveAt = leaveAt, arrival = t, legs = legs))
+    }
+
+    /**
+     * Le train du trajet [previous] continue-t-il vers l'arrêt de descente de [ride] ? Si oui, trajet
+     * « rester à bord » : pas de marge de correspondance, l'attente est le temps d'arrêt en gare.
+     * Ex. : le samedi, le H de Taverny s'arrête aussi à Saint-Denis → inutile de changer à Épinay.
+     */
+    private fun stayOnBoardLeg(
+        ride: Segment.Ride,
+        previous: Leg.RideLeg,
+        visitsByStop: Map<String, List<Visit>>,
+    ): Leg.RideLeg? {
+        val journeyRef = previous.journeyRef ?: return null
+        // Uniquement si l'arrêt est CONFIRMÉ en temps réel : rester à bord d'un train qui, finalement,
+        // ne s'arrête pas (ex. H de Taverny en semaine à Saint-Denis) ferait rater la destination.
+        return candidateLegs(ride, visitsByStop, readyAt = previous.arrival)
+            .firstOrNull { it.journeyRef == journeyRef }
+            ?.takeIf { it.arrivalSource == ArrivalSource.REAL_TIME }
+            ?.copy(staysOnBoard = true)
     }
 
     /**
@@ -166,7 +189,7 @@ class RoutePlanner(
                 // (sinon c'est le sens inverse, ou une gare d'origine).
                 val arrival = match.arrivalTime
                 if (match.cancelled || arrival == null || arrival <= departure) return@mapNotNull null
-                Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, arrival, ArrivalSource.REAL_TIME, transfer)
+                Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, arrival, ArrivalSource.REAL_TIME, transfer, platform = board.platform)
             } else {
                 // Absent de l'arrêt de descente : soit au-delà de l'horizon des données, soit ne le dessert pas.
                 val estimated = departure + ride.typicalRide
@@ -174,7 +197,7 @@ class RoutePlanner(
                 if (withinHorizon) return@mapNotNull null
                 // Sans données à la descente ni filtre de direction, impossible de vérifier le sens.
                 if (alightHorizon == null && ride.directionFilter == null) return@mapNotNull null
-                Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, estimated, ArrivalSource.ESTIMATED, transfer)
+                Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, estimated, ArrivalSource.ESTIMATED, transfer, platform = board.platform)
             }
         }
 

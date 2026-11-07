@@ -194,6 +194,59 @@ class RoutePlannerTest {
         assertEquals(t("08:41"), it.arrival) // d2 08:36 + 5 min
     }
 
+    /** Deux trajets successifs sur la même ligne L1 : A → B puis B → C (changement possible en B). */
+    private val sameLine = RouteOption(
+        "s", "L1 + L1",
+        listOf(
+            ride1,
+            Segment.Ride(L1, "L1", B, C, "B", "C", typicalRide = Duration.ofMinutes(5), transferMargin = Duration.ofMinutes(3)),
+        ),
+    )
+
+    private fun sameLineData(directTrainServesC: Boolean) = mutableMapOf(
+        A to mutableListOf(dep(A, L1, "t1", "08:00")),
+        B to mutableListOf(
+            Visit(B, L1, "t1", null, t("08:31"), t("08:31"), t("08:30"), t("08:30"), false), // t1 continue
+            dep(B, L1, "u1", "08:34"), dep(B, L1, "u2", "08:40"),
+        ),
+        C to (if (directTrainServesC) mutableListOf(arr(C, L1, "t1", "08:35")) else mutableListOf()).apply {
+            add(arr(C, L1, "u1", "08:39")); add(arr(C, L1, "u2", "08:45"))
+        },
+    )
+
+    @Test
+    fun `rester a bord - le train actuel dessert aussi l'arret suivant`() {
+        val it = planner.plan(sameLine, sameLineData(directTrainServesC = true), now = t("07:50")).itineraries.first()
+        val second = it.rideLegs[1]
+        assertTrue(second.staysOnBoard)
+        assertEquals("t1", second.journeyRef)
+        assertEquals(Duration.ZERO, second.transfer)
+        assertEquals(Duration.ofMinutes(1), second.wait) // arrêt en gare 08:30 → 08:31
+        assertEquals(t("08:35"), it.arrival)
+        assertEquals(0, it.changeCount)
+    }
+
+    @Test
+    fun `rester a bord impossible - le train ne dessert pas l'arret suivant, on change`() {
+        val it = planner.plan(sameLine, sameLineData(directTrainServesC = false), now = t("07:50")).itineraries.first()
+        val second = it.rideLegs[1]
+        assertEquals(false, second.staysOnBoard)
+        // Arrivée 08:30 + 3 min → prêt 08:33 → u1 08:34.
+        assertEquals("u1", second.journeyRef)
+        assertEquals(t("08:39"), it.arrival)
+        assertEquals(1, it.changeCount)
+    }
+
+    @Test
+    fun `rester a bord - jamais sur une simple estimation`() {
+        // t1 absent de C mais au-delà de l'horizon de C : son arrêt en C n'est pas confirmé.
+        val data = sameLineData(directTrainServesC = false)
+        data[C]!!.removeAll { it.journeyRef == "u2" } // horizon de C : 08:39
+        val it = planner.plan(sameLine, data, now = t("07:50")).itineraries.first()
+        assertEquals(false, it.rideLegs[1].staysOnBoard)
+        assertEquals("u1", it.rideLegs[1].journeyRef)
+    }
+
     @Test
     fun `ignore les departs deja passes`() {
         val plan = planner.plan(option, nominal(), now = t("08:10"))

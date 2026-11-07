@@ -67,15 +67,27 @@ internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
             is Leg.WalkLeg -> add(TimelineStep(leg.start, StepKind.WALK, "Marche", leg.duration, leg.segment.label))
             is Leg.RideLeg -> {
                 val station = leg.segment.boardLabel
-                if (!leg.transfer.isZero) {
-                    add(TimelineStep(leg.readyAt - leg.transfer, StepKind.TRANSFER, "Correspondance", leg.transfer, station))
-                }
-                if (!leg.wait.isZero) {
-                    val title = if (leg.departureEstimated) "Attente (au plus)" else "Attente"
-                    add(TimelineStep(leg.readyAt, StepKind.WAIT, title, leg.wait, "Quai ${leg.segment.lineLabel}, $station"))
+                val quay = leg.platform?.let { "Voie $it" } ?: "Quai ${leg.segment.lineLabel}"
+                if (leg.staysOnBoard) {
+                    add(
+                        TimelineStep(
+                            leg.readyAt, StepKind.TRANSFER, "Rester dans le train", null,
+                            "Ne pas descendre à $station : ce train s'arrête à ${leg.segment.alightLabel}",
+                        ),
+                    )
+                } else {
+                    if (!leg.transfer.isZero) {
+                        val detail = if (leg.platform != null) "$station, vers voie ${leg.platform}" else station
+                        add(TimelineStep(leg.readyAt - leg.transfer, StepKind.TRANSFER, "Correspondance", leg.transfer, detail))
+                    }
+                    if (!leg.wait.isZero) {
+                        val title = if (leg.departureEstimated) "Attente (au plus)" else "Attente"
+                        add(TimelineStep(leg.readyAt, StepKind.WAIT, title, leg.wait, "$quay, $station"))
+                    }
                 }
                 val detail = buildString {
                     append("${leg.segment.boardLabel} → ${leg.segment.alightLabel}")
+                    if (!leg.staysOnBoard) leg.platform?.let { append(" · voie $it") }
                     leg.destinationName?.let { append("\nDirection $it") }
                     if (leg.departureEstimated) {
                         val headway = leg.estimatedHeadway?.let { " (au pire 1 passage toutes les ${it.pretty()})" }.orEmpty()

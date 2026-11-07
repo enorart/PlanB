@@ -284,13 +284,16 @@ Pour une option (`RoutePlanner.plan`) :
    - il est absent car au-delà de l'horizon des données : arrivée **estimée** = départ + `typicalRide`.
    L'horizon de l'arrêt de descente ne tient compte que des **arrivées** (à un terminus, les départs
    listés ne renseignent pas sur les trains qui arrivent).
-   - **Repli par fréquence** (`fallbackHeadway`, pour le métro) : le temps réel RATP ne couvre que ~10 min
-     (4 passages par quai). Quand aucun passage connu ne convient, le départ est estimé au pire à
+   - **Repli par fréquence** (`fallbackHeadway`, pour le métro) : le temps réel RATP ne couvre que ~10 min.
+     Quand aucun passage connu ne convient, le départ est estimé au pire à
      « dernier passage connu (ou heure d'arrivée sur le quai) + fréquence ». La fréquence est **mesurée** :
      plus grand écart entre les départs connus dans la bonne direction (s'adapte à l'heure et aux
      perturbations). `fallbackHeadway` ne sert que si la mesure est impossible (moins de 2 départs connus).
    - Pour une ligne dont un train en sens inverse peut avoir déjà quitté l'arrêt de descente (métro),
-     renseigner `directionFilter` (ex. « Pleyel » pour le M14).
+     renseigner `directionFilter` : utile pour les gares terminus de métro.
+   - **Rester à bord** : si le train du trajet précédent dessert aussi l'arrêt de descente suivant
+     (même `journeyRef`, arrêt confirmé en temps réel), on reste dedans : pas de correspondance. 
+   - C'est utile pour les cas d'un train qui ne s'arrete pas à l'arret et qui demande de reprendre un autre train de la meme ligne.
 4. Statut de l'option : `OK` (meilleur itinéraire en temps réel), `DEGRADED` (au moins une arrivée estimée),
    `IMPOSSIBLE` (aucun itinéraire, avec la raison dans `problems`).
 

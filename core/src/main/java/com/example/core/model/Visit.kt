@@ -15,6 +15,8 @@ data class Visit(
     val aimedArrival: Instant?,
     val expectedArrival: Instant?,
     val cancelled: Boolean,
+    /** Voie / quai annoncé (ex. "2", "4"), si connu. */
+    val platform: String? = null,
 ) {
     /** Heure de départ de l'arrêt : temps réel, sinon théorique. Null si le train ne fait que terminer ici. */
     val departureTime: Instant? get() = expectedDeparture ?: aimedDeparture

@@ -55,4 +55,6 @@ internal data class MonitoredCallDto(
     @SerialName("ExpectedDepartureTime") val expectedDepartureTime: String? = null,
     @SerialName("ArrivalStatus") val arrivalStatus: String? = null,
     @SerialName("DepartureStatus") val departureStatus: String? = null,
+    @SerialName("DeparturePlatformName") val departurePlatformName: JsonElement? = null,
+    @SerialName("ArrivalPlatformName") val arrivalPlatformName: JsonElement? = null,
 )

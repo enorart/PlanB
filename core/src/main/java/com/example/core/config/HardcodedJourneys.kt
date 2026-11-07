@@ -27,11 +27,14 @@ object HardcodedJourneys {
         const val SAINT_OUEN_RER = "STIF:StopArea:SP:43203:"
         const val SAINT_OUEN_M14 = "STIF:StopArea:SP:480289:"
         const val SAINT_DENIS_PLEYEL_M14 = "STIF:StopArea:SP:490775:"
+        const val EPINAY_VILLETANEUSE = "STIF:StopArea:SP:43078:"
+        const val SAINT_DENIS = "STIF:StopArea:SP:412743:"     // gare de Saint-Denis (ligne H)
     }
 
     private const val HOME_TO_TAVERNY = "Domicile → Gare de Taverny"
     private const val STADE_DE_FRANCE_TO_WORK = "Stade de France → Travail"
     private const val PLEYEL_TO_WORK = "Saint-Denis Pleyel → Travail"
+    private const val SAINT_DENIS_TO_WORK = "Saint-Denis → Travail"
     val ALLER_H_RER_D = RouteOption(
         id = "aller-h-rerd",
         name = "H + RER D",
@@ -105,10 +108,46 @@ object HardcodedJourneys {
         ),
     )
 
+    /**
+     * H jusqu'à Épinay-Villetaneuse, puis un autre H qui s'arrête à Saint-Denis.
+     * En semaine aux heures de pointe, les H venant de Taverny (missions AREP, AREV) ne s'arrêtent pas
+     * à Saint-Denis (vérifié dans les horaires théoriques GTFS du lundi 09/11/2026) : il faut changer
+     * pour une autre mission (AOSA, AFOI, ADDO…, souvent voie 4). Aucune règle spéciale : le moteur ne
+     * retient que les trains présents dans les données de Saint-Denis. Quand le H de Taverny s'y arrête
+     * (samedi, heures creuses), le moteur propose de rester à bord.
+     */
+    val ALLER_H_EPINAY_H = RouteOption(
+        id = "aller-h-epinay-h",
+        name = "H + H",
+        segments = listOf(
+            Segment.Walk(Duration.ofMinutes(8), HOME_TO_TAVERNY),
+            Segment.Ride(
+                lineRef = Lines.H,
+                lineLabel = "H",
+                boardStopRef = Stops.TAVERNY,
+                alightStopRef = Stops.EPINAY_VILLETANEUSE,
+                boardLabel = "Taverny",
+                alightLabel = "Épinay-Villetaneuse",
+                typicalRide = Duration.ofMinutes(20),
+            ),
+            Segment.Ride(
+                lineRef = Lines.H,
+                lineLabel = "H",
+                boardStopRef = Stops.EPINAY_VILLETANEUSE,
+                alightStopRef = Stops.SAINT_DENIS,
+                boardLabel = "Épinay-Villetaneuse",
+                alightLabel = "Saint-Denis",
+                typicalRide = Duration.ofMinutes(3),
+                transferMargin = Duration.ofMinutes(2),
+            ),
+            Segment.Walk(Duration.ofMinutes(20), SAINT_DENIS_TO_WORK),
+        ),
+    )
+
     val ALLER = Journey(
         id = "aller",
         name = "Aller",
-        options = listOf(ALLER_H_RER_D, ALLER_H_RER_C_M14),
+        options = listOf(ALLER_H_RER_D, ALLER_H_RER_C_M14, ALLER_H_EPINAY_H),
     )
 
     val ALL: List<Journey> = listOf(ALLER)

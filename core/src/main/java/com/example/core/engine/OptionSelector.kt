@@ -40,7 +40,7 @@ class OptionSelector(
             .filter { Duration.ofSeconds(score(it.itinerary) - best) <= tieTolerance }
             .minWith(
                 compareBy<Recommendation>(
-                    { it.itinerary.rideCount },
+                    { it.itinerary.changeCount },
                     { it.itinerary.isEstimated },
                     { score(it.itinerary) },
                     { it.itinerary.arrival },

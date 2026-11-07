@@ -23,6 +23,7 @@ class StopMonitoringParserTest {
         assertEquals(Instant.parse("2026-11-07T15:31:00Z"), v.aimedDeparture)
         assertEquals(Instant.parse("2026-11-07T15:30:20Z"), v.expectedArrival)
         assertFalse(v.cancelled)
+        assertEquals("2", v.platform)
     }
 
     @Test
