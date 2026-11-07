@@ -1,7 +1,5 @@
 package com.example.prim
 
-import com.example.core.config.HardcodedJourneys.Lines
-import com.example.core.config.HardcodedJourneys.Stops
 import com.example.core.engine.OptionSelector
 import com.example.core.engine.RoutePlanner
 import com.example.core.engine.SelectionCriterion
@@ -20,7 +18,7 @@ import java.time.Instant
  * Départs de gares différentes, arrivée commune à Taverny : chaque option a son propre « Partir à ».
  * Ce soir-là, les 3 options convergent vers le même H à Taverny (18:57:30) ; la dominance fait partir
  * chaque option le plus tard possible pour l'attraper.
- * Options figées ici, indépendantes des réglages personnels de HardcodedJourneys.
+ * Options figées ici, indépendantes des trajets configurés par l'utilisateur.
  */
 class RetourPlanTest {
 

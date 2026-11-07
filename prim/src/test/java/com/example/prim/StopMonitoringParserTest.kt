@@ -1,7 +1,5 @@
 package com.example.prim
 
-import com.example.core.config.HardcodedJourneys.Lines
-import com.example.core.config.HardcodedJourneys.Stops
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

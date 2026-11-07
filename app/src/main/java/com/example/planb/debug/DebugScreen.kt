@@ -127,9 +127,20 @@ fun DebugScreen(
         modifier = modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val journey = state.journey
+        if (journey == null) {
+            item {
+                Text("Plan B", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    if (state.journeysLoaded) "Aucun trajet configuré. La création de trajets arrive bientôt."
+                    else "Chargement des trajets…",
+                )
+            }
+            return@LazyColumn
+        }
         item {
-            Text("Plan B — ${state.journey.name}", style = MaterialTheme.typography.headlineMedium)
-            JourneySelector(state.journeys, state.journey, onSelectJourney)
+            Text("Plan B — ${journey.name}", style = MaterialTheme.typography.headlineMedium)
+            JourneySelector(state.journeys, journey, onSelectJourney)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
                 Spacer(Modifier.width(12.dp))

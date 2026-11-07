@@ -31,7 +31,7 @@ Inclus :
 
 Exclus de la v1 (ne pas implémenter sans demande explicite) :
 - Widget, AlarmManager, WorkManager, foreground service (→ v2).
-- Base de données Room, écran de configuration des trajets (→ plus tard).
+- Écran de configuration des trajets (→ étape 3). Stockage : fichier JSON versionné (`FileJourneyRepository`), pas Room.
 - Calculateur d'itinéraires PRIM / Navitia, geofencing, serveur intermédiaire.
 
 ## 3. Stack technique
@@ -53,7 +53,7 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
          model/      Journey, RouteOption, Segment, Visit, résultats de calcul
          engine/     RoutePlanner (moteur d'enchaînement), sélection de la meilleure option
          source/     interface PassagesSource
-         config/     HardcodedJourneys (trajets de l'utilisateur, v1)
+         config/     JourneyConfigCodec (JSON versionné), FileJourneyRepository (stockage local)
 :prim   (module Kotlin/JVM pur)
          PrimClient (Ktor), DTO SIRI Lite, mapping DTO → model de :core
          implémente PassagesSource
@@ -148,7 +148,8 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 - Authentification : en-tête HTTP `apikey: <clé>`. Activer `Accept-Encoding: gzip`.
 - Requête unitaire (stop-monitoring) :
   `GET https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=<id>`
-  (paramètre optionnel `LineRef`). Format SIRI Lite en JSON. Quota large (de l'ordre de 1 000 000/jour **[À VÉRIFIER]**).
+  (paramètre optionnel `LineRef`). Format SIRI Lite en JSON. **Quota mesuré : 1 000 requêtes/jour** (en-têtes `x-ratelimit-limit-day` / `x-ratelimit-remaining-day`, 07/11/2026).
+  Chaque rafraîchissement coûte 1 appel par arrêt : ~110 rafraîchissements/jour pour 9 gares. Économiser les appels.
   Code 429 = quota atteint.
 - **Gares SNCF (Transilien H, RER C, RER D)** : depuis le 13/03/2025, les prochains passages SNCF
   ne sont disponibles que par **zone d'arrêt (ZdA)**, trouvable dans le référentiel des arrêts IDFM.
@@ -170,6 +171,12 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   numéro de train / nom de mission, ou envisager l'API « requête ligne » (estimated-timetable par `LineRef`)
   qui donne tous les arrêts d'une circulation en une réponse.
 - Ne PAS utiliser la « requête globale » (quota très faible, réponse énorme).
+- **Navitia (calculateur d'itinéraires)** : `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/`, même
+  en-tête `apikey`, **quota séparé de 1 000 requêtes/jour**. Utile pour la configuration des options (étapes 2-3),
+  pas pour le rafraîchissement temps réel. Correspondance des identifiants Navitia → SIRI (vérifiée) :
+  `stop_point:IDFM:monomodalStopPlace:N` → `STIF:StopArea:SP:N:` (gares) ;
+  `stop_point:IDFM:N` (quai métro/bus) → `STIF:StopPoint:Q:N:` ; `line:IDFM:C0xxxx` → `STIF:Line::C0xxxx:`.
+  Attention : `stop_area:IDFM:N` de Navitia est une zone de correspondance (zdcid), pas une zone d'arrêt.
 
 ## 8. Clé API
 
@@ -177,10 +184,14 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   puis passée au `PrimClient`. `local.properties` ne doit **jamais** être commité.
 - Ne jamais écrire la clé dans le code, les tests, les fixtures ou les logs.
 
-## 9. Configuration en dur (v1)
+## 9. Trajets de l'utilisateur
 
-Dans `:core/config/HardcodedJourneys.kt`. Les identifiants et durées sont à compléter par l'utilisateur
-(laisser des `TODO` explicites plutôt que d'inventer des identifiants).
+**Aucun trajet n'est écrit en dur dans le code.** Les déplacements sont lus depuis le stockage local
+(`files/journeys.json`, format `JourneyConfigCodec`). Au premier lancement :
+- version **debug** : initialisation avec l'asset `app/src/debug/assets/default_journeys.json` (trajets du développeur) ;
+- version **release** : aucun trajet (l'utilisateur les créera via les Paramètres, étape 3).
+Pour modifier les trajets de debug : éditer `default_journeys.json` (puis effacer les données de l'app pour
+réinitialiser), ou directement `files/journeys.json` sur l'appareil. Trajets du développeur (dans l'asset) :
 
 ```
 Aller :

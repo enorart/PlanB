@@ -104,7 +104,7 @@ flowchart TB
         SNAP[fetchSnapshot<br/>appels parallèles par arrêt]
         RP[RoutePlanner<br/>moteur, fonction pure]
         MOD[model<br/>Journey, RouteOption, Segment,<br/>Visit, Itinerary, OptionPlan]
-        CFG[HardcodedJourneys<br/>trajets de l'utilisateur]
+        CFG[JourneyRepository<br/>trajets stockés en JSON]
         SNAP --> PS
         RP --> MOD
         CFG --> MOD
@@ -261,6 +261,21 @@ Paramètres importants d'un `Ride` :
 | `transferMargin` | Temps de correspondance avant ce segment (marche entre quais) : dépend de la vitesse de marche |
 | `directionFilter` | Optionnel : sous-chaîne de la destination, utile seulement quand l'arrêt de descente n'a pas de données |
 
+### Stockage local des trajets
+
+Les déplacements (Aller, Retour…) et leurs options sont stockés dans un **fichier JSON privé de l'app**
+(`files/journeys.json`), via l'interface `JourneyRepository` (`core/.../source/JourneyRepository.kt`).
+
+- Implémentation : `FileJourneyRepository` (`core/.../config/`). Au premier lancement, le fichier est initialisé
+  avec l'asset `default_journeys.json` s'il existe (versions debug uniquement, `app/src/debug/assets/`).
+- Format : `JourneyConfigCodec`, `{"version": 1, "journeys": [...]}`. Les noms de champs sont figés par
+  `@SerialName` (`duration_s`, `line_ref`, `board_stop_ref`…), les durées sont en secondes.
+- **Faire évoluer le format** : ajouter un champ avec une valeur par défaut ne demande rien. Pour tout autre
+  changement, incrémenter `CURRENT_VERSION` et ajouter une migration JSON → JSON dans `JourneyConfigCodec`.
+  Le fichier de référence `core/src/test/resources/journeys_v1.json` garantit que les données déjà enregistrées
+  restent lisibles : ne jamais le modifier.
+- Voir le fichier sur l'émulateur : `adb shell run-as com.example.planb cat files/journeys.json`.
+
 ## Backend
 ### Algorithme
 
@@ -314,7 +329,7 @@ Choix de la meilleure option :
 
 Trajets Aller et Retour :
 
-- `HardcodedJourneys.ALL = listOf(ALLER, RETOUR)` ; l'écran de debug a un sélecteur Aller / Retour.
+- Les déplacements (Aller, Retour) viennent du stockage local ; l'écran de debug a un sélecteur Aller / Retour.
 - Au Retour, les options partent de gares différentes : chacune a son propre « Partir à ».
 - Les deux trajets utilisent les mêmes gares (une zone d'arrêt couvre les deux sens) : basculer réutilise
   les données si elles ont moins de 60 s (`PassagesSnapshot.canServe`), sans nouvel appel API.
@@ -328,6 +343,14 @@ Trajets Aller et Retour :
   Les identifiants de quai (`STIF:StopPoint:Q:<id>:`) renvoient 0 passage pour ces gares.
 - Les identifiants de zone d'arrêt se trouvent dans le jeu de données ouvert `zones-d-arrets`
 - Codes d'erreur gérés : 401/403 (clé refusée), 429 (quota atteint).
+
+Quotas PRIM :   
+
+| API | Quota | Usage dans l'app |
+|---|---|---|
+| Prochains passages (stop-monitoring) | 1 000 requêtes/jour | 1 appel par arrêt et par rafraîchissement |
+| Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | Configuration des options (à venir) |
+
 
 ---
 ## Author

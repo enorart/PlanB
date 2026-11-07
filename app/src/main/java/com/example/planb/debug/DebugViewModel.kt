@@ -2,7 +2,6 @@ package com.example.planb.debug
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.core.config.HardcodedJourneys
 import com.example.core.engine.Recommendation
 import com.example.core.model.Journey
 import com.example.core.model.OptionPlan
@@ -18,8 +17,12 @@ import java.time.Duration
 import java.time.Instant
 
 data class DebugUiState(
-    val journeys: List<Journey> = HardcodedJourneys.ALL,
-    val journey: Journey = HardcodedJourneys.ALLER,
+    /** Déplacements configurés (chargés depuis le stockage local). Vide pendant le chargement. */
+    val journeys: List<Journey> = emptyList(),
+    /** Déplacement affiché ; null tant que le stockage n'est pas lu, ou si aucun trajet n'est configuré. */
+    val journey: Journey? = null,
+    /** Le stockage local a été lu (distingue « chargement » de « aucun trajet configuré »). */
+    val journeysLoaded: Boolean = false,
     val loading: Boolean = false,
     /** Meilleure option et itinéraire à suivre (null si aucune option possible). */
     val recommendation: Recommendation? = null,
@@ -39,15 +42,19 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
     private var snapshot: PassagesSnapshot? = null
 
     init {
-        refresh()
+        viewModelScope.launch {
+            val journeys = container.journeyRepository.load()
+            _state.update { it.copy(journeys = journeys, journey = journeys.firstOrNull(), journeysLoaded = true) }
+            refresh()
+        }
     }
 
     /** Bouton « Rafraîchir » : interroge toujours l'API. */
     fun refresh() {
+        val journey = _state.value.journey ?: return
         if (_state.value.loading) return
         _state.update { it.copy(loading = true) }
         viewModelScope.launch {
-            val journey = _state.value.journey
             val fresh = container.passagesSource.fetchSnapshot(journey, container.clock)
             snapshot = fresh
             compute(journey, fresh)

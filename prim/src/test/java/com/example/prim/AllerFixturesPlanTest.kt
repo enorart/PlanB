@@ -1,7 +1,5 @@
 package com.example.prim
 
-import com.example.core.config.HardcodedJourneys.Lines
-import com.example.core.config.HardcodedJourneys.Stops
 import com.example.core.engine.RoutePlanner
 import com.example.core.model.ArrivalSource
 import com.example.core.model.PlanStatus
@@ -18,7 +16,7 @@ class AllerFixturesPlanTest {
     private fun utc(s: String) = Instant.parse("2026-11-07T${s}Z")
 
     /**
-     * Option de test figée : indépendante des réglages personnels de HardcodedJourneys
+     * Option de test figée : indépendante des trajets configurés par l'utilisateur
      * (durées de marche, marges), qui peuvent changer sans casser ce test.
      */
     private val option = RouteOption(

@@ -1,0 +1,48 @@
+{
+    "version": 1,
+    "journeys": [
+        {
+            "id": "aller",
+            "name": "Aller",
+            "options": [
+                {
+                    "id": "aller-h-rerc-m14",
+                    "name": "H + RER C + M14",
+                    "segments": [
+                        {
+                            "type": "walk",
+                            "duration_s": 480,
+                            "label": "Domicile → Gare de Taverny"
+                        },
+                        {
+                            "type": "ride",
+                            "line_ref": "STIF:Line::C01737:",
+                            "line_label": "H",
+                            "board_stop_ref": "STIF:StopArea:SP:43206:",
+                            "alight_stop_ref": "STIF:StopArea:SP:47898:",
+                            "board_label": "Taverny",
+                            "alight_label": "Ermont-Eaubonne",
+                            "typical_ride_s": 660,
+                            "transfer_margin_s": 0,
+                            "direction_filter": null,
+                            "fallback_headway_s": null
+                        },
+                        {
+                            "type": "ride",
+                            "line_ref": "STIF:Line::C01384:",
+                            "line_label": "M14",
+                            "board_stop_ref": "STIF:StopArea:SP:480289:",
+                            "alight_stop_ref": "STIF:StopArea:SP:490775:",
+                            "board_label": "Saint-Ouen",
+                            "alight_label": "Saint-Denis Pleyel",
+                            "typical_ride_s": 240,
+                            "transfer_margin_s": 240,
+                            "direction_filter": "Pleyel",
+                            "fallback_headway_s": 240
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
