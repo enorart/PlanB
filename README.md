@@ -1,0 +1,277 @@
+# Plan B
+
+Application Android qui répond à la question : **« quel trajet je prends, et quand dois-je partir ? »**
+pour un déplacement récurrent en transports en commun d'Île-de-France (domicile <-> travail)
+
+L'utilisateur définit plusieurs **options** de trajet pour un même déplacement (par exemple domicile vers travail
+via H + RER D, ou via H + RER C + métro 14). L'application récupère les **prochains passages en temps réel**
+(API PRIM d'Île-de-France Mobilités), enchaîne les segments de chaque option et indique l'heure de départ
+conseillée et l'heure d'arrivée réellement atteignable.
+
+Ce n'est pas un afficheur de prochains passages : cette une comparaison parmis des options paramétrées par l'utilisateur afin de de dire « pars à HH:MM ».
+
+
+---
+
+## Prérequis
+
+| Outil | Informations                         | Remarques                                            |
+|---|--------------------------------------|------------------------------------------------------|
+| Android Studio | récent, compatible AGP 9.4           | Fournit le JDK (JetBrains Runtime) et le SDK Android |
+| JDK | celui d'Android Studio (`jbr`)       | Pas besoin d'installer un JDK séparé                 |
+| SDK Android | compileSdk / targetSdk 37, minSdk 26 | Installé via le SDK Manager d'Android Studio         |
+| Émulateur | un AVD                               | Ou un téléphone réel en mode développeur             |
+| Clé API PRIM | gratuite mais quotas limités         | Compte sur https://prim.iledefrance-mobilites.fr     |
+
+Versions principales (voir `gradle/libs.versions.toml`) :
+
+- Android Gradle Plugin 9.4.1, Kotlin 2.2.10
+- Jetpack Compose (BOM 2026.02.01) + Material 3
+- Ktor Client 3.2.3 (moteur OkHttp), kotlinx.serialization 1.9.0, kotlinx.coroutines 1.10.2
+- JUnit 4
+
+## Installation
+
+1. **Cloner le dépôt** puis l'ouvrir dans Android Studio (`File > Open`, choisir le dossier `PlanB`).
+
+2. **Obtenir une clé API PRIM** :
+   - créer un compte sur https://prim.iledefrance-mobilites.fr ;
+   - s'abonner à l'API « Prochains passages - requête unitaire »
+     (https://prim.iledefrance-mobilites.fr/fr/apis/idfm-ivtr-requete_unitaire) ;
+   - générer un jeton dans « Mon jeton d'authentification ».
+
+3. **Déclarer la clé** dans `local.properties`, à la racine du projet (fichier créé par Android Studio) :
+
+   ```properties
+   sdk.dir=C\:\\Users\\AppData\\Local\\Android\\Sdk
+   prim.apiKey=VOTRE_CLE_ICI
+   ```
+
+   Ce fichier est ignoré par git : **la clé ne doit jamais être commitée**, ni écrite dans le code,
+   les tests, les fichiers de test ou les logs. Elle est injectée à la compilation dans
+   `BuildConfig.PRIM_API_KEY` (voir `app/build.gradle.kts`).
+
+4. **Synchroniser Gradle** : `File > Sync Project with Gradle Files`.
+
+## Lancer l'application
+### Depuis Android Studio
+1. Démarrer un émulateur (panneau `Device Manager`, bouton lecture).
+2. Dans la barre d'outils de la fenêtre principale, choisir l'appareil et la configuration `app`.
+3. Cliquer sur **Run 'app'** (Maj+F10).
+
+## Lancer les tests
+
+Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **sans émulateur**.
+
+```powershell
+.\gradlew :core:test :prim:test     # tests unitaires (rapides)
+.\gradlew :app:assembleDebug        # compilation de l'application
+```
+
+| Module | Fichier de test  | Ce qui est couvert |
+|---|---|---|
+| core | RoutePlannerTest | Correspondance, annulation, sens inverse, absence de données, doublons |
+| prim | StopMonitoringParserTest| Parsing de réponses PRIM    |
+| prim | PrimClientTest | En-tête `apikey`, paramètre `MonitoringRef`, erreurs|
+| prim | AllerFixturesPlanTest | Bout en bout : itinéraires attendus |
+
+Les réponses réelles de l'API utilisées par les tests sont dans `prim/src/test/resources/fixtures/`.
+
+## Architecture
+
+Trois modules Gradle, dépendance à sens unique : l'application dépend de `:prim`, qui dépend de `:core`.
+Le cœur métier ne connaît ni Android ni le réseau.
+
+```mermaid
+flowchart TB
+    subgraph app[":app  (module Android)"]
+        direction TB
+        MA[MainActivity] --> VM[DebugViewModel]
+        MA --> DS[DebugScreen<br/>Jetpack Compose]
+        VM --> AC[AppContainer<br/>injection manuelle]
+        BC[BuildConfig.PRIM_API_KEY<br/>lu depuis local.properties] --> AC
+    end
+
+    subgraph prim[":prim  (Kotlin/JVM pur)"]
+        direction TB
+        PC[PrimClient<br/>Ktor + OkHttp] --> SMP[StopMonitoringParser]
+        SMP --> DTO[SiriDto<br/>kotlinx.serialization]
+    end
+
+    subgraph core[":core  (Kotlin/JVM pur, sans Android)"]
+        direction TB
+        PS[[PassagesSource<br/>interface]]
+        SNAP[fetchSnapshot<br/>appels parallèles par arrêt]
+        RP[RoutePlanner<br/>moteur, fonction pure]
+        MOD[model<br/>Journey, RouteOption, Segment,<br/>Visit, Itinerary, OptionPlan]
+        CFG[HardcodedJourneys<br/>trajets de l'utilisateur]
+        SNAP --> PS
+        RP --> MOD
+        CFG --> MOD
+    end
+
+    AC --> PC
+    AC --> RP
+    VM --> SNAP
+    VM --> CFG
+    PC -. implémente .-> PS
+    PC --> API[(API PRIM<br/>stop-monitoring)]
+```
+
+### Flux d'un rafraîchissement
+
+
+```mermaid
+sequenceDiagram
+    participant UI as DebugScreen
+    participant VM as DebugViewModel
+    participant S as fetchSnapshot
+    participant P as PrimClient
+    participant API as API PRIM
+    participant E as RoutePlanner
+
+    UI->>VM: refresh()
+    VM->>S: fetchSnapshot(journey, clock)
+    Note over S: arrêts dédoublonnés :<br/>Taverny, Gare du Nord, Stade de France
+    par un appel par arrêt, en parallèle
+        S->>P: nextVisits(Taverny)
+        P->>API: GET stop-monitoring?MonitoringRef=...
+        API-->>P: JSON SIRI Lite
+    and
+        S->>P: nextVisits(Gare du Nord)
+    and
+        S->>P: nextVisits(Stade de France)
+    end
+    P-->>S: List<Visit> (ou erreur par arrêt)
+    S-->>VM: PassagesSnapshot
+    VM->>E: plan(option, visitsByStop, now)
+    E-->>VM: OptionPlan (itinéraires + problèmes)
+    VM-->>UI: DebugUiState
+```
+
+### Principes de conception
+
+- **`:core` est indépendant** : aucune dépendance Android ni réseau. Il ne dépend que de `kotlinx-coroutines-core`
+  (pour les appels parallèles de `fetchSnapshot`).
+- **Le moteur est une fonction pure** : entrée = option + passages + instant courant, sortie = résultat.
+  Le temps courant est toujours passé en paramètre (via `java.time.Clock` dans l'application)
+- **La source de données est une interface** (`PassagesSource`). `PrimClient` en est une implémentation ;
+  une autre source peut la remplacer sans toucher au moteur.
+- **Interrogation par arrêt, pas par option** : les arrêts de toutes les options d'un déplacement sont
+  dédoublonnés et interrogés une seule fois chacun, en parallèle.
+- **Un arrêt en échec n'empêche pas les autres** : l'erreur est reportée dans `PassagesSnapshot.errors`.
+- **Injection de dépendances manuelle** via `AppContainer` (pas de Hilt en v1).
+
+## Modèle de données
+
+```mermaid
+classDiagram
+    class Journey {
+        id
+        name
+        options : List~RouteOption~
+    }
+    class RouteOption {
+        id
+        name
+        segments : List~Segment~
+        stopRefs : Set~String~
+    }
+    class Segment {
+        <<sealed interface>>
+    }
+    class Walk {
+        duration
+        label
+    }
+    class Ride {
+        lineRef
+        lineLabel
+        boardStopRef
+        alightStopRef
+        typicalRide
+        transferMargin
+        directionFilter
+    }
+    class OptionPlan {
+        option
+        itineraries : List~Itinerary~
+        problems : List~String~
+        status : PlanStatus
+    }
+    class Itinerary {
+        leaveAt
+        arrival
+        legs : List~Leg~
+        duration
+    }
+    class Leg {
+        <<sealed interface>>
+    }
+    class RideLeg {
+        journeyRef
+        readyAt
+        departure
+        arrival
+        arrivalSource
+        wait
+    }
+    class WalkLeg
+    Journey "1" --> "*" RouteOption
+    RouteOption "1" --> "*" Segment
+    Segment <|-- Walk
+    Segment <|-- Ride
+    OptionPlan "1" --> "*" Itinerary
+    Itinerary "1" --> "*" Leg
+    Leg <|-- RideLeg
+    Leg <|-- WalkLeg
+```
+
+- **Configuration** (ce que l'utilisateur définit) : `Journey` (un déplacement : Aller, Retour) contient des
+  `RouteOption`, chacune étant une suite de `Segment` : `Walk` (marche, durée fixe) ou `Ride` (un train
+  entre deux arrêts d'une ligne).
+- **Données temps réel** : `Visit`, un passage d'un véhicule à un arrêt (heures prévues et réelles,
+  identifiant du train, annulation).
+- **Résultat** : `OptionPlan` contient des `Itinerary` (partir à / arriver à), composés de `Leg`.
+
+Paramètres importants d'un `Ride` :
+
+| Champ | Rôle |
+|---|---|
+| `boardStopRef` / `alightStopRef` | Identifiants PRIM des arrêts de montée et de descente |
+| `typicalRide` | Durée théorique, utilisée seulement si l'arrivée n'est pas trouvée en temps réel |
+| `transferMargin` | Temps de correspondance avant ce segment (marche entre quais) : dépend de la vitesse de marche |
+| `directionFilter` | Optionnel : sous-chaîne de la destination, utile seulement quand l'arrêt de descente n'a pas de données |
+
+## Backend
+### Algorithme
+
+Pour une option (`RoutePlanner.plan`) :
+
+1. Trouver les départs possibles du **premier train** à partir de `maintenant + marches qui le précèdent`.
+2. Pour chacun (jusqu'à 3 itinéraires) :
+   - heure de départ du domicile = départ du premier train moins les marches qui le précèdent ;
+   - pour chaque segment suivant : marche = ajout de la durée ; train = ajout de la marge de correspondance
+     si le segment précédent était un train, puis premier train valable.
+3. Un train est **valable** s'il n'est pas annulé, part après l'heure où l'on est prêt sur le quai,
+   et **dessert l'arrêt de descente dans le bon sens** :
+   - le même train (même `DatedVehicleJourneyRef`) est trouvé à l'arrêt de descente, avec une heure
+     d'arrivée **postérieure** au départ : arrivée en temps réel ;
+   - il est trouvé mais arrive avant (sens inverse) ou ne fait qu'en partir : ignoré ;
+   - il est absent alors que les données de l'arrêt de descente couvrent cette heure : il ne le dessert pas, ignoré ;
+   - il est absent car au-delà de l'horizon des données : arrivée **estimée** = départ + `typicalRide`.
+4. Statut de l'option : `OK` (meilleur itinéraire en temps réel), `DEGRADED` (au moins une arrivée estimée),
+   `IMPOSSIBLE` (aucun itinéraire, avec la raison dans `problems`).
+
+### API PRIM
+
+- Endpoint utilisé : `GET https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=<id>`,
+  authentification par en-tête HTTP `apikey`. Réponse au format SIRI Lite (JSON).
+- **Gares SNCF** : il faut interroger la **zone d'arrêt** (`STIF:StopArea:SP:<id>:`).
+  Les identifiants de quai (`STIF:StopPoint:Q:<id>:`) renvoient 0 passage pour ces gares.
+- Les identifiants de zone d'arrêt se trouvent dans le jeu de données ouvert `zones-d-arrets`
+- Codes d'erreur gérés : 401/403 (clé refusée), 429 (quota atteint).
+
+---
+## Author
+Enora SICRE - https://github.com/enorart

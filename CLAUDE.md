@@ -152,9 +152,10 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   Code 429 = quota atteint.
 - **Gares SNCF (Transilien H, RER C, RER D)** : depuis le 13/03/2025, les prochains passages SNCF
   ne sont disponibles que par **zone d'arrêt (ZdA)**, trouvable dans le référentiel des arrêts IDFM.
-  Format attendu de l'identifiant : `STIF:StopArea:SP:<id>:` **[À VÉRIFIER]**.
+  Format : `STIF:StopArea:SP:<id>:` (**vérifié** 07/11/2026 ; les StopPoint `Q:` des quais SNCF renvoient 0 passage).
+  Identifiants trouvés via le jeu de données `zones-d-arrets` (type `railStation`) de data.iledefrance-mobilites.fr.
   Métro et autres : format `STIF:StopPoint:Q:<id>:` **[À VÉRIFIER]**.
-- Identifiants de lignes : format `STIF:Line::C0xxxx:` **[À VÉRIFIER]**, à prendre dans le référentiel des lignes.
+- Identifiants de lignes : format `STIF:Line::C0xxxx:` (vérifié : H = `C01737`, RER D = `C01728`).
 - Structure de réponse (indicative **[À VÉRIFIER]**) :
   `Siri.ServiceDelivery.StopMonitoringDelivery[].MonitoredStopVisit[].MonitoredVehicleJourney`
   avec `LineRef`, `DestinationName`, `FramedVehicleJourneyRef.DatedVehicleJourneyRef`, `MonitoredCall`
@@ -162,8 +163,10 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   Beaucoup de champs texte sont enveloppés dans `{"value": "..."}` ou des tableaux.
   Parser de façon **tolérante** (`ignoreUnknownKeys = true`, champs nullables).
 - Les horodatages sont en ISO-8601 (souvent UTC) : toujours convertir en `Instant`.
-- **Hypothèse critique [À VÉRIFIER EN PREMIER]** : le `DatedVehicleJourneyRef` d'un même train est
-  identique dans les réponses de deux gares différentes. Si ce n'est pas le cas, rapprocher par
+- **Hypothèse critique — VÉRIFIÉE le 07/11/2026** (H Taverny → Gare du Nord, RER D Gare du Nord → Stade de France) :
+  le `DatedVehicleJourneyRef` d'un même train est identique dans les réponses de deux gares différentes.
+  Le sens se déduit du rapprochement (arrivée à la descente postérieure au départ de la montée).
+  L'API renvoie parfois des doublons exacts d'un même passage (dédoublonnés au parsing). Si ce n'est pas le cas, rapprocher par
   numéro de train / nom de mission, ou envisager l'API « requête ligne » (estimated-timetable par `LineRef`)
   qui donne tous les arrêts d'une circulation en une réponse.
 - Ne PAS utiliser la « requête globale » (quota très faible, réponse énorme).

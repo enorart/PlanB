@@ -1,0 +1,42 @@
+package com.example.core.source
+
+import com.example.core.model.Journey
+import com.example.core.model.Visit
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import java.time.Clock
+import java.time.Instant
+import kotlin.coroutines.cancellation.CancellationException
+
+/** Passages de tous les arrêts d'un déplacement à un instant donné. */
+data class PassagesSnapshot(
+    val visitsByStop: Map<String, List<Visit>>,
+    /** Arrêts dont la récupération a échoué → message d'erreur. */
+    val errors: Map<String, String>,
+    val fetchedAt: Instant,
+)
+
+/**
+ * Interroge chaque arrêt du déplacement une seule fois (dédoublonné, en parallèle).
+ * Un arrêt en échec n'empêche pas les autres : son erreur est reportée dans [PassagesSnapshot.errors].
+ */
+suspend fun PassagesSource.fetchSnapshot(journey: Journey, clock: Clock): PassagesSnapshot = coroutineScope {
+    val stopRefs = journey.options.flatMap { it.stopRefs }.distinct()
+    val results = stopRefs.map { ref ->
+        async {
+            ref to try {
+                Result.success(nextVisits(ref))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure<List<Visit>>(e)
+            }
+        }
+    }.awaitAll()
+    PassagesSnapshot(
+        visitsByStop = results.mapNotNull { (ref, r) -> r.getOrNull()?.let { ref to it } }.toMap(),
+        errors = results.mapNotNull { (ref, r) -> r.exceptionOrNull()?.let { ref to (it.message ?: it.javaClass.simpleName) } }.toMap(),
+        fetchedAt = clock.instant(),
+    )
+}
