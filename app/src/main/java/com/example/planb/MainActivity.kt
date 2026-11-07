@@ -29,7 +29,12 @@ class MainActivity : ComponentActivity() {
                 })
                 val state by vm.state.collectAsState()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    DebugScreen(state, onRefresh = vm::refresh, modifier = Modifier.padding(innerPadding))
+                    DebugScreen(
+                        state,
+                        onRefresh = vm::refresh,
+                        onSelectJourney = vm::selectJourney,
+                        modifier = Modifier.padding(innerPadding),
+                    )
                 }
             }
         }

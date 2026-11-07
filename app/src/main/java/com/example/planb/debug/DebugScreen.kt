@@ -14,8 +14,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.example.core.engine.Recommendation
 import com.example.core.model.ArrivalSource
 import com.example.core.model.Itinerary
+import com.example.core.model.Journey
 import com.example.core.model.Leg
 import com.example.core.model.OptionPlan
 import com.example.core.model.PlanStatus
@@ -106,13 +111,19 @@ internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-fun DebugScreen(state: DebugUiState, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
+fun DebugScreen(
+    state: DebugUiState,
+    onRefresh: () -> Unit,
+    onSelectJourney: (Journey) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(
         modifier = modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Text("Plan B — ${state.journey.name}", style = MaterialTheme.typography.headlineMedium)
+            JourneySelector(state.journeys, state.journey, onSelectJourney)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
                 Spacer(Modifier.width(12.dp))
@@ -134,6 +145,21 @@ fun DebugScreen(state: DebugUiState, onRefresh: () -> Unit, modifier: Modifier =
         }
         item { RecommendationCard(state.recommendation, loading = state.loading) }
         items(state.plans) { OptionCard(it, recommended = it == state.recommendation?.plan) }
+    }
+}
+
+/** Sélecteur Aller / Retour (un bouton par trajet configuré). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect: (Journey) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        journeys.forEachIndexed { index, journey ->
+            SegmentedButton(
+                selected = journey == selected,
+                onClick = { onSelect(journey) },
+                shape = SegmentedButtonDefaults.itemShape(index, journeys.size),
+            ) { Text(journey.name) }
+        }
     }
 }
 

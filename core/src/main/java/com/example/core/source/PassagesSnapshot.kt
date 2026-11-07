@@ -6,6 +6,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -15,14 +16,23 @@ data class PassagesSnapshot(
     /** Arrêts dont la récupération a échoué → message d'erreur. */
     val errors: Map<String, String>,
     val fetchedAt: Instant,
-)
+) {
+    /**
+     * L'instantané peut-il servir au calcul de [journey] sans nouvel appel API ?
+     * Oui si tous ses arrêts ont été interrogés (succès ou erreur) et qu'il a moins de [maxAge].
+     * Ex. : Aller et Retour utilisent les mêmes gares → basculer de l'un à l'autre ne rappelle pas l'API.
+     */
+    fun canServe(journey: Journey, now: Instant, maxAge: Duration): Boolean =
+        Duration.between(fetchedAt, now) <= maxAge &&
+            journey.stopRefs.all { it in visitsByStop || it in errors }
+}
 
 /**
  * Interroge chaque arrêt du déplacement une seule fois (dédoublonné, en parallèle).
  * Un arrêt en échec n'empêche pas les autres : son erreur est reportée dans [PassagesSnapshot.errors].
  */
 suspend fun PassagesSource.fetchSnapshot(journey: Journey, clock: Clock): PassagesSnapshot = coroutineScope {
-    val stopRefs = journey.options.flatMap { it.stopRefs }.distinct()
+    val stopRefs = journey.stopRefs
     val results = stopRefs.map { ref ->
         async {
             ref to try {

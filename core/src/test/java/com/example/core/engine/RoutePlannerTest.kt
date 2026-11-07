@@ -248,6 +248,60 @@ class RoutePlannerTest {
     }
 
     @Test
+    fun `dominance - partir plus tard pour la meme arrivee`() {
+        // L1 fréquent (08:00, 08:10, 08:20) mais une seule correspondance L2 utile (08:56).
+        val data = mutableMapOf(
+            A to mutableListOf(dep(A, L1, "t1", "08:00"), dep(A, L1, "t2", "08:10"), dep(A, L1, "t3", "08:20")),
+            B to mutableListOf(
+                arr(B, L1, "t1", "08:30"), arr(B, L1, "t2", "08:40"), arr(B, L1, "t3", "08:50"),
+                dep(B, L2, "d1", "08:56"), dep(B, L2, "d2", "09:30"),
+            ),
+            C to mutableListOf(arr(C, L2, "d1", "09:01"), arr(C, L2, "d2", "09:35")),
+        )
+        val plan = planner.plan(option, data, now = t("07:50"), maxItineraries = 1)
+        val it = plan.itineraries.single()
+        // t1, t2 et t3 mènent tous au d1 de 08:56 : on part avec t3 (08:20), 20 min plus tard.
+        assertEquals(t("08:20"), it.leaveAt)
+        assertEquals(t("09:01"), it.arrival)
+        assertTrue(plan.problems.isEmpty())
+    }
+
+    @Test
+    fun `dominance - un depart plus tardif qui arrive plus tard ne remplace pas`() {
+        val plan = planner.plan(option, nominal(), now = t("07:50"), maxItineraries = 2)
+        // 08:00 → 08:41 et 08:30 → 09:11 : aucun ne domine l'autre, les deux sont gardés dans l'ordre.
+        assertEquals(listOf(t("08:00"), t("08:30")), plan.itineraries.map { it.leaveAt })
+    }
+
+    @Test
+    fun `premier trajet en metro estime - on part le plus tard possible pour la correspondance`() {
+        // Métro A → B sans aucun temps réel (fréquence 4 min), puis un seul train B → C à 08:40.
+        val metro = Segment.Ride(L2, "M", A, B, "A", "B", typicalRide = Duration.ofMinutes(5), fallbackHeadway = Duration.ofMinutes(4))
+        val train = Segment.Ride(L1, "T", B, C, "B", "C", typicalRide = Duration.ofMinutes(20), transferMargin = Duration.ofMinutes(2))
+        val metroFirst = RouteOption("m", "M + T", listOf(metro, train))
+        val data = mapOf(B to listOf(dep(B, L1, "x", "08:40")), C to listOf(arr(C, L1, "x", "09:00")))
+
+        val it = planner.plan(metroFirst, data, now = t("08:00"), maxItineraries = 1).itineraries.single()
+        val m = it.rideLegs[0]
+        // Sur le quai à 08:28 → métro au plus tard 08:32 → B 08:37 → +2 = prêt 08:39 → train 08:40.
+        // (Sur le quai à 08:32 → B 08:41 : trop tard.)
+        assertTrue(m.departureEstimated)
+        assertEquals(t("08:28"), it.leaveAt)
+        assertEquals(Duration.ofMinutes(4), m.wait) // attente « au plus » une fréquence
+        assertEquals(t("09:00"), it.arrival)
+    }
+
+    @Test
+    fun `pas de problemes affiches quand un itineraire existe`() {
+        val data = nominal()
+        // Le premier départ ne trouve pas de correspondance (L2 annulés jusqu'à 08:46), le second oui.
+        data[B]!!.replaceAll { if (it.lineRef == L2 && it.journeyRef != "d4") it.copy(cancelled = true) else it }
+        val plan = planner.plan(option, data, now = t("07:50"), maxItineraries = 1)
+        assertEquals(1, plan.itineraries.size)
+        assertTrue(plan.problems.isEmpty())
+    }
+
+    @Test
     fun `ignore les departs deja passes`() {
         val plan = planner.plan(option, nominal(), now = t("08:10"))
         assertEquals(t("08:30"), plan.itineraries.first().leaveAt)

@@ -1,0 +1,43 @@
+package com.example.core.source
+
+import com.example.core.model.Journey
+import com.example.core.model.RouteOption
+import com.example.core.model.Segment
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Duration
+import java.time.Instant
+
+class PassagesSnapshotTest {
+
+    private val t0 = Instant.parse("2026-11-09T08:00:00Z")
+    private val maxAge = Duration.ofSeconds(60)
+
+    private fun ride(from: String, to: String) = Segment.Ride("L", "L", from, to, from, to, Duration.ofMinutes(5))
+    private val aller = Journey("aller", "Aller", listOf(RouteOption("a", "a", listOf(ride("A", "B")))))
+    private val retour = Journey("retour", "Retour", listOf(RouteOption("r", "r", listOf(ride("B", "A")))))
+    private val ailleurs = Journey("x", "X", listOf(RouteOption("x", "x", listOf(ride("A", "Z")))))
+
+    private val snapshot = PassagesSnapshot(
+        visitsByStop = mapOf("A" to emptyList()),
+        errors = mapOf("B" to "HTTP 500"),
+        fetchedAt = t0,
+    )
+
+    @Test
+    fun `meme gares dans l'autre sens et instantane recent - reutilisable`() {
+        assertTrue(snapshot.canServe(aller, t0.plusSeconds(30), maxAge))
+        assertTrue(snapshot.canServe(retour, t0.plusSeconds(60), maxAge))
+    }
+
+    @Test
+    fun `instantane trop ancien - non`() {
+        assertFalse(snapshot.canServe(retour, t0.plusSeconds(61), maxAge))
+    }
+
+    @Test
+    fun `arret non interroge - non`() {
+        assertFalse(snapshot.canServe(ailleurs, t0.plusSeconds(10), maxAge))
+    }
+}

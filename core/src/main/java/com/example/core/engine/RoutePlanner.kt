@@ -28,12 +28,17 @@ class RoutePlanner(
     private val horizonSlack: Duration = Duration.ofMinutes(15),
     /** Arrondir l'heure d'arrivée à la minute inférieure avant d'ajouter la marge de correspondance. */
     private val roundArrivalToMinute: Boolean = true,
+    /** Fenêtre d'exploration des départs du premier train (pour trouver le départ le plus tardif utile). */
+    private val searchWindow: Duration = Duration.ofMinutes(90),
+    /** Durée couverte par la série de départs estimés (repli par fréquence). */
+    private val fallbackSpan: Duration = Duration.ofMinutes(120),
 ) {
     private val hhmm = DateTimeFormatter.ofPattern("HH:mm").withZone(zone)
 
     /**
      * @param visitsByStop passages par arrêt interrogé (clé = MonitoringRef).
-     * @param maxItineraries nombre d'itinéraires (départs successifs du premier train) à produire.
+     * @param maxItineraries nombre d'itinéraires à produire, triés par heure de départ. Seuls les itinéraires
+     *   non dominés sont gardés : pour une même arrivée, on part le plus tard possible.
      */
     fun plan(
         option: RouteOption,
@@ -53,19 +58,34 @@ class RoutePlanner(
         val problems = linkedSetOf<String>()
         val itineraries = mutableListOf<Itinerary>()
 
-        val firstLegs = candidateLegs(firstRide, visitsByStop, readyAt = now + walkBefore)
+        val earliestBoarding = now + walkBefore
+        val firstLegs = candidateLegs(firstRide, visitsByStop, readyAt = earliestBoarding)
+            .takeWhile { it.departure <= earliestBoarding + searchWindow }
         for (firstLeg in firstLegs) {
-            if (itineraries.size >= maxItineraries) break
             when (val r = continueFrom(option, firstRideIndex, firstLeg, walkBefore, visitsByStop)) {
-                is Step.Done -> itineraries += r.itinerary
+                is Step.Done -> addIfNotDominated(itineraries, r.itinerary)
                 is Step.Failed -> problems += r.reason
             }
         }
-        if (itineraries.isEmpty() && problems.isEmpty()) {
+        if (itineraries.isNotEmpty()) {
+            // Les échecs de départs écartés n'intéressent pas l'utilisateur s'il existe un itinéraire.
+            return OptionPlan(option, itineraries.sortedBy { it.leaveAt }.take(maxItineraries), emptyList())
+        }
+        if (problems.isEmpty()) {
             problems += "Aucun départ ${firstRide.lineLabel} trouvé à ${firstRide.boardLabel} " +
                 "vers ${firstRide.alightLabel} après ${hhmm.format(now + walkBefore)}."
         }
-        return OptionPlan(option, itineraries, problems.toList())
+        return OptionPlan(option, emptyList(), problems.toList())
+    }
+
+    /**
+     * Dominance : un itinéraire qui part plus tôt (ou en même temps) et arrive plus tard (ou en même temps)
+     * qu'un autre est inutile. Mieux vaut attendre chez soi que sur un quai de correspondance.
+     */
+    private fun addIfNotDominated(kept: MutableList<Itinerary>, candidate: Itinerary) {
+        if (kept.any { it.leaveAt >= candidate.leaveAt && it.arrival <= candidate.arrival }) return
+        kept.removeAll { it.leaveAt <= candidate.leaveAt && it.arrival >= candidate.arrival }
+        kept += candidate
     }
 
     private sealed interface Step {
@@ -81,10 +101,13 @@ class RoutePlanner(
         walkBefore: Duration,
         visitsByStop: Map<String, List<Visit>>,
     ): Step {
-        val leaveAt = firstLeg.departure - walkBefore
+        // Départ temps réel : on arrive sur le quai pile au départ, sans attente.
+        // Départ estimé (fréquence) : il faut être sur le quai à readyAt, l'attente est « au plus » une fréquence.
+        val onPlatform = if (firstLeg.departureEstimated) firstLeg.readyAt else firstLeg.departure
+        val leaveAt = onPlatform - walkBefore
         val legs = mutableListOf<Leg>()
 
-        // Marches avant le premier train, recalées pour arriver pile au départ.
+        // Marches avant le premier train, recalées pour arriver sur le quai à l'heure.
         var t = leaveAt
         for (seg in option.segments.take(firstRideIndex)) {
             if (seg is Segment.Walk) {
@@ -92,8 +115,7 @@ class RoutePlanner(
                 t += seg.duration
             }
         }
-        // On part de chez soi pour arriver pile au départ : pas d'attente avant le premier train.
-        legs += firstLeg.copy(readyAt = firstLeg.departure)
+        legs += firstLeg.copy(readyAt = onPlatform)
         t = firstLeg.arrival
         var previousWasRide = true
 
@@ -212,20 +234,28 @@ class RoutePlanner(
             .distinct()
             .sorted()
         val headway = observedWorstHeadway(knownDepartures) ?: defaultHeadway
-        val estimatedDeparture = maxOf(readyAt, knownDepartures.lastOrNull() ?: readyAt) + headway
-        val fallbackLeg = Leg.RideLeg(
-            segment = ride,
-            journeyRef = null,
-            destinationName = null,
-            readyAt = readyAt,
-            departure = estimatedDeparture,
-            arrival = estimatedDeparture + ride.typicalRide,
-            arrivalSource = ArrivalSource.ESTIMATED,
-            transfer = transfer,
-            departureEstimated = true,
-            estimatedHeadway = headway,
-        )
-        return realLegs + sequenceOf(fallbackLeg)
+        // Série de départs estimés, un par fréquence : « sur le quai à X → parti au plus tard à X + fréquence ».
+        // La série permet aussi de partir plus tard (voir la dominance dans plan()). Bornée à fallbackSpan.
+        val start = maxOf(readyAt, knownDepartures.lastOrNull() ?: readyAt)
+        val fallbackLegs = generateSequence(start) { it + headway }
+            .takeWhile { it < start + fallbackSpan }
+            .mapIndexed { k, onPlatform ->
+                val departure = onPlatform + headway
+                Leg.RideLeg(
+                    segment = ride,
+                    journeyRef = null,
+                    destinationName = null,
+                    // k = 0 : l'heure où l'on est réellement prêt ; ensuite, l'heure où il faut être sur le quai.
+                    readyAt = if (k == 0) readyAt else onPlatform,
+                    departure = departure,
+                    arrival = departure + ride.typicalRide,
+                    arrivalSource = ArrivalSource.ESTIMATED,
+                    transfer = transfer,
+                    departureEstimated = true,
+                    estimatedHeadway = headway,
+                )
+            }
+        return realLegs + fallbackLegs
     }
 
     /**

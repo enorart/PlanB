@@ -294,6 +294,12 @@ Pour une option (`RoutePlanner.plan`) :
    - **Rester à bord** : si le train du trajet précédent dessert aussi l'arrêt de descente suivant
      (même `journeyRef`, arrêt confirmé en temps réel), on reste dedans : pas de correspondance. 
    - C'est utile pour les cas d'un train qui ne s'arrete pas à l'arret et qui demande de reprendre un autre train de la meme ligne.
+   - **Partir le plus tard possible** : pour chaque option, seuls les itinéraires non dominés sont gardés
+     (un itinéraire qui part plus tôt et arrive au même moment ou plus tard est écarté). Les départs du
+     premier train sont explorés sur `searchWindow` (90 min). Mieux vaut attendre chez soi que sur un quai.
+   - Premier trajet en départ estimé (métro au-delà du temps réel) : il faut être sur le quai à `readyAt`
+     (« attente au plus une fréquence ») ; une série de départs estimés (un par fréquence, sur `fallbackSpan`)
+     permet de partir plus tard si la correspondance suivante le permet.
 4. Statut de l'option : `OK` (meilleur itinéraire en temps réel), `DEGRADED` (au moins une arrivée estimée),
    `IMPOSSIBLE` (aucun itinéraire, avec la raison dans `problems`).
 
@@ -305,6 +311,14 @@ Choix de la meilleure option :
   en trajet : mieux vaut attendre chez soi qu'en correspondance ; **choix actuel**) ou `EARLIEST_ARRIVAL` (arriver le plus tôt) ;
 - à 1 minute près, départage par : moins de correspondances, puis temps réel plutôt qu'estimé ;
 - `rank` classe les options de la meilleure à la moins bonne, les options impossibles en dernier.
+
+Trajets Aller et Retour :
+
+- `HardcodedJourneys.ALL = listOf(ALLER, RETOUR)` ; l'écran de debug a un sélecteur Aller / Retour.
+- Au Retour, les options partent de gares différentes : chacune a son propre « Partir à ».
+- Les deux trajets utilisent les mêmes gares (une zone d'arrêt couvre les deux sens) : basculer réutilise
+  les données si elles ont moins de 60 s (`PassagesSnapshot.canServe`), sans nouvel appel API.
+  Le bouton Rafraîchir interroge toujours l'API.
 
 ### API PRIM
 

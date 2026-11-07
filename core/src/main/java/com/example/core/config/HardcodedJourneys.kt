@@ -150,5 +150,119 @@ object HardcodedJourneys {
         options = listOf(ALLER_H_RER_D, ALLER_H_RER_C_M14, ALLER_H_EPINAY_H),
     )
 
-    val ALL: List<Journey> = listOf(ALLER)
+    // ------------------------------------------------------------------------------------------
+    // Retour : mêmes options en sens inverse. Départs de gares différentes, arrivée commune à Taverny :
+    // chaque option a son propre « Partir à ».
+    // symétriques avec l'Aller.
+    // ------------------------------------------------------------------------------------------
+
+    private const val TAVERNY_TO_HOME = "Gare de Taverny → Domicile"
+    private const val WORK_TO_STADE_DE_FRANCE = "Travail → Stade de France"
+    private const val WORK_TO_PLEYEL = "Travail → Saint-Denis Pleyel"
+    private const val WORK_TO_SAINT_DENIS = "Travail → Saint-Denis"
+
+    val RETOUR_RER_D_H = RouteOption(
+        id = "retour-rerd-h",
+        name = "RER D + H",
+        segments = listOf(
+            Segment.Walk(Duration.ofMinutes(15), WORK_TO_STADE_DE_FRANCE),
+            Segment.Ride(
+                lineRef = Lines.RER_D,
+                lineLabel = "RER D",
+                boardStopRef = Stops.STADE_DE_FRANCE,
+                alightStopRef = Stops.GARE_DU_NORD,
+                boardLabel = "Stade de France",
+                alightLabel = "Gare du Nord",
+                typicalRide = Duration.ofMinutes(5),
+            ),
+            Segment.Ride(
+                lineRef = Lines.H,
+                lineLabel = "H",
+                boardStopRef = Stops.GARE_DU_NORD,
+                alightStopRef = Stops.TAVERNY,
+                boardLabel = "Gare du Nord",
+                alightLabel = "Taverny",
+                typicalRide = Duration.ofMinutes(31),
+                transferMargin = Duration.ofMinutes(4),
+            ),
+            Segment.Walk(Duration.ofMinutes(8), TAVERNY_TO_HOME),
+        ),
+    )
+
+    val RETOUR_M14_RER_C_H = RouteOption(
+        id = "retour-m14-rerc-h",
+        name = "M14 + RER C + H",
+        segments = listOf(
+            Segment.Walk(Duration.ofMinutes(5), WORK_TO_PLEYEL),
+            Segment.Ride(
+                lineRef = Lines.M14,
+                lineLabel = "M14",
+                boardStopRef = Stops.SAINT_DENIS_PLEYEL_M14,
+                alightStopRef = Stops.SAINT_OUEN_M14,
+                boardLabel = "Saint-Denis Pleyel",
+                alightLabel = "Saint-Ouen",
+                typicalRide = Duration.ofMinutes(4),
+                // Pas de filtre de direction : Pleyel est le terminus, tous les départs vont vers le sud.
+                fallbackHeadway = Duration.ofMinutes(4),
+            ),
+            Segment.Ride(
+                lineRef = Lines.RER_C,
+                lineLabel = "RER C",
+                boardStopRef = Stops.SAINT_OUEN_RER,
+                alightStopRef = Stops.ERMONT_EAUBONNE,
+                boardLabel = "Saint-Ouen",
+                alightLabel = "Ermont-Eaubonne",
+                typicalRide = Duration.ofMinutes(15),
+                transferMargin = Duration.ofMinutes(4),
+            ),
+            Segment.Ride(
+                lineRef = Lines.H,
+                lineLabel = "H",
+                boardStopRef = Stops.ERMONT_EAUBONNE,
+                alightStopRef = Stops.TAVERNY,
+                boardLabel = "Ermont-Eaubonne",
+                alightLabel = "Taverny",
+                typicalRide = Duration.ofMinutes(11),
+                transferMargin = Duration.ofMinutes(2),
+            ),
+            Segment.Walk(Duration.ofMinutes(8), TAVERNY_TO_HOME),
+        ),
+    )
+
+    /** H jusqu'à Épinay-Villetaneuse, puis un H qui s'arrête à Taverny (ou rester à bord s'il y va). */
+    val RETOUR_H_EPINAY_H = RouteOption(
+        id = "retour-h-epinay-h",
+        name = "H + H",
+        segments = listOf(
+            Segment.Walk(Duration.ofMinutes(20), WORK_TO_SAINT_DENIS),
+            Segment.Ride(
+                lineRef = Lines.H,
+                lineLabel = "H",
+                boardStopRef = Stops.SAINT_DENIS,
+                alightStopRef = Stops.EPINAY_VILLETANEUSE,
+                boardLabel = "Saint-Denis",
+                alightLabel = "Épinay-Villetaneuse",
+                typicalRide = Duration.ofMinutes(3),
+            ),
+            Segment.Ride(
+                lineRef = Lines.H,
+                lineLabel = "H",
+                boardStopRef = Stops.EPINAY_VILLETANEUSE,
+                alightStopRef = Stops.TAVERNY,
+                boardLabel = "Épinay-Villetaneuse",
+                alightLabel = "Taverny",
+                typicalRide = Duration.ofMinutes(20),
+                transferMargin = Duration.ofMinutes(2),
+            ),
+            Segment.Walk(Duration.ofMinutes(8), TAVERNY_TO_HOME),
+        ),
+    )
+
+    val RETOUR = Journey(
+        id = "retour",
+        name = "Retour",
+        options = listOf(RETOUR_RER_D_H, RETOUR_M14_RER_C_H, RETOUR_H_EPINAY_H),
+    )
+
+    val ALL: List<Journey> = listOf(ALLER, RETOUR)
 }

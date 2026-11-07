@@ -7,7 +7,10 @@ data class Journey(
     val id: String,
     val name: String,
     val options: List<RouteOption>,
-)
+) {
+    /** Arrêts à interroger pour toutes les options (dédoublonnés). */
+    val stopRefs: Set<String> get() = options.flatMap { it.stopRefs }.toSet()
+}
 
 /** Une façon de faire le déplacement : une suite ordonnée de segments. */
 data class RouteOption(
