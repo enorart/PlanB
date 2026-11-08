@@ -167,13 +167,11 @@ private fun ProposalCard(
                 Text(proposal.option.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             }
             val duration = Duration.between(proposal.departure, proposal.arrival)
+            OptionDetails(proposal.option)
             Text(
-                "Exemple : ${HHMM.format(proposal.departure)} → ${HHMM.format(proposal.arrival)} · ${duration.pretty()} · " +
-                    "${proposal.transfers} correspondance${if (proposal.transfers > 1) "s" else ""}",
-                style = MaterialTheme.typography.bodyMedium,
+                "Exemple : ${HHMM.format(proposal.departure)} → ${HHMM.format(proposal.arrival)} · ${duration.pretty()}",
+                style = MaterialTheme.typography.bodySmall,
             )
-            Text(proposal.option.summary(), style = MaterialTheme.typography.bodySmall)
-            Text("${proposal.option.stopRefs.size} gares à interroger", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -206,7 +204,7 @@ private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
             !showLines -> TextButton(
                 onClick = { showLines = true; vm.loadLines() },
                 enabled = !state.busy || lines != null,
-            ) { Text(if (lines == null) "Exclure des lignes précises (1 appel)" else "Exclure des lignes précises") }
+            ) { Text("Exclure des lignes précises") }
             lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
             else -> {
                 lines.groupBy { it.mode }.forEach { (mode, modeLines) ->

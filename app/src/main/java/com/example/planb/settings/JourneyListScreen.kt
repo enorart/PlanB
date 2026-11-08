@@ -26,12 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.example.core.config.JourneyRole
 import com.example.core.config.byRole
 import com.example.core.config.refreshCost
-import com.example.core.config.refreshesPerDay
 import com.example.core.model.Journey
 import com.example.core.model.RouteOption
-import com.example.core.model.Segment
-import com.example.planb.debug.pretty
-import java.time.Duration
 
 /** « Mes trajets » : l'Aller et le Retour, coût en appels par rafraîchissement, options. */
 @Composable
@@ -47,13 +43,6 @@ fun JourneyListScreen(
     var deleting by remember { mutableStateOf<Journey?>(null) }
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Text(
-                "Deux trajets : l'Aller et le Retour. « Rafraîchir » n'interroge que les gares du trajet affiché ; " +
-                    "passer de l'un à l'autre dans la minute qui suit ne coûte aucun appel s'ils utilisent les mêmes gares.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
         if (journeys == null) {
             item { Text("Chargement des trajets…") }
             return@LazyColumn
@@ -117,7 +106,7 @@ private fun JourneyCard(
                             .padding(vertical = 4.dp),
                     ) {
                         Text(option.name, style = MaterialTheme.typography.titleMedium)
-                        Text(option.summary(), style = MaterialTheme.typography.bodySmall)
+                        OptionDetails(option)
                     }
                     TextButton(onClick = { onEditOption(option) }) { Text("Régler") }
                     TextButton(onClick = { onDeleteOption(option) }) { Text("✕") }
@@ -132,21 +121,12 @@ private fun JourneyCard(
     }
 }
 
-/** « 9 gares interrogées par rafraîchissement · environ 111 rafraîchissements par jour ». */
+/** « 7 gares interrogées quand ce trajet est rafraîchi (quota 1 000) ». */
 internal fun costText(journey: Journey): String {
     val cost = journey.refreshCost
     if (cost == 0) return "Aucune gare à interroger."
-    return "$cost gare${if (cost > 1) "s" else ""} interrogée${if (cost > 1) "s" else ""} quand ce trajet est rafraîchi · " +
-        "environ ${journey.refreshesPerDay()} rafraîchissements par jour (quota 1 000)"
+    return "$cost gare${if (cost > 1) "s" else ""} interrogée${if (cost > 1) "s" else ""} quand ce trajet est rafraîchi " +
+        "(quota $DEFAULT_DAILY_QUOTA_TEXT)"
 }
 
-/** Résumé d'une option : marches, correspondances et trajets. */
-internal fun RouteOption.summary(): String {
-    val walk = segments.filterIsInstance<Segment.Walk>().fold(Duration.ZERO) { a, w -> a + w.duration }
-    val rides = segments.filterIsInstance<Segment.Ride>()
-    if (rides.isEmpty()) return "Marche ${walk.pretty()}"
-    val ride = rides.fold(Duration.ZERO) { a, r -> a + r.typicalRide }
-    val margins = rides.drop(1).fold(Duration.ZERO) { a, r -> a + r.transferMargin }
-    return "${rides.first().boardLabel} → ${rides.last().alightLabel} · marche ${walk.pretty()} · " +
-        "trajet ≈ ${ride.pretty()}" + if (rides.size > 1) " · correspondances ${margins.pretty()}" else ""
-}
+private const val DEFAULT_DAILY_QUOTA_TEXT = "1 000"
