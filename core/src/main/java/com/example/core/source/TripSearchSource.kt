@@ -1,7 +1,9 @@
 package com.example.core.source
 
 import com.example.core.model.ApiQuota
+import com.example.core.model.LineStop
 import com.example.core.model.Place
+import com.example.core.model.RideCheck
 import com.example.core.model.SearchFilters
 import com.example.core.model.TransitLine
 import com.example.core.model.TripProposal
@@ -28,6 +30,15 @@ interface TripSearchSource {
 
     /** Lignes que l'on peut exclure (train, RER, métro, tram), triées par famille puis par libellé. 1 appel. */
     suspend fun listLines(): List<TransitLine>
+
+    /** Gares d'une ligne ([lineRef] au format Plan B), triées par nom, une par zone d'arrêt. 1 appel. */
+    suspend fun lineStops(lineRef: String): List<LineStop>
+
+    /**
+     * Vérifie qu'un train de [lineRef] va de [board] à [alight] sans changement, au départ de [at] ou après. 1 appel.
+     * Ne lève pas d'exception pour « aucun train » ([RideCheck.Impossible]), seulement pour les erreurs réseau / API.
+     */
+    suspend fun checkRide(lineRef: String, board: LineStop, alight: LineStop, at: Instant): RideCheck
 
     /** Quota lu dans la dernière réponse reçue, null avant le premier appel. */
     val lastQuota: ApiQuota?

@@ -86,6 +86,9 @@ internal data class SectionDto(
     @SerialName("to") val to: NavitiaPlaceDto? = null,
     @SerialName("display_informations") val displayInformations: DisplayInformationsDto? = null,
     @SerialName("links") val links: List<LinkDto> = emptyList(),
+    /** Heure locale (Europe/Paris), format 20261109T080540. */
+    @SerialName("departure_date_time") val departureDateTime: String? = null,
+    @SerialName("arrival_date_time") val arrivalDateTime: String? = null,
 )
 
 @Serializable
@@ -116,5 +119,20 @@ internal data class NavitiaLineDto(
 @Serializable
 internal data class LinesResponseDto(
     @SerialName("lines") val lines: List<NavitiaLineDto> = emptyList(),
+    @SerialName("error") val error: NavitiaErrorDto? = null,
+)
+
+/** Arrêt d'une ligne (`lines/{id}/stop_points`) : un par quai pour le métro, d'où le regroupement par code. */
+@Serializable
+internal data class StopPointDto(
+    @SerialName("id") val id: String? = null,
+    @SerialName("name") val name: String? = null,
+    @SerialName("codes") val codes: List<CodeDto> = emptyList(),
+    @SerialName("stop_area") val stopArea: EmbeddedDto? = null,
+)
+
+@Serializable
+internal data class StopPointsResponseDto(
+    @SerialName("stop_points") val stopPoints: List<StopPointDto> = emptyList(),
     @SerialName("error") val error: NavitiaErrorDto? = null,
 )

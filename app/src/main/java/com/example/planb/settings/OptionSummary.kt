@@ -8,7 +8,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
-import com.example.planb.debug.pretty
+import com.example.planb.ui.count
+import com.example.planb.ui.pretty
 import java.time.Duration
 
 // Résumé d'une option (propositions et « Mes trajets ») : où l'on monte, où l'on change, où l'on descend.
@@ -42,8 +43,7 @@ internal fun RouteOption.summary(): String {
 
 /** « 5 gares à interroger » : coût en appels stop-monitoring à chaque rafraîchissement. */
 internal fun RouteOption.stopCountText(): String {
-    val n = stopRefs.size
-    return "$n gare${if (n > 1) "s" else ""} à interroger"
+    return "${count(stopRefs.size, "gare")} à interroger"
 }
 
 /** Détail d'une option : gares, puis marche et correspondances, puis le coût en appels (autre couleur : API). */

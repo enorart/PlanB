@@ -23,8 +23,10 @@ data class PassagesSnapshot(
      * Ex. : Aller et Retour utilisent les mêmes gares → basculer de l'un à l'autre ne rappelle pas l'API.
      */
     fun canServe(journey: Journey, now: Instant, maxAge: Duration): Boolean =
-        Duration.between(fetchedAt, now) <= maxAge &&
-            journey.stopRefs.all { it in visitsByStop || it in errors }
+        Duration.between(fetchedAt, now) <= maxAge && covers(journey)
+
+    /** Tous les arrêts de [journey] ont été interrogés (succès ou erreur). */
+    fun covers(journey: Journey): Boolean = journey.stopRefs.all { it in visitsByStop || it in errors }
 }
 
 /**

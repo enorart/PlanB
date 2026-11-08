@@ -29,16 +29,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.planb.debug.DebugScreen
+import com.example.planb.home.HomeScreen
 import com.example.core.config.JourneyRole
-import com.example.planb.debug.DebugViewModel
+import com.example.planb.home.HomeViewModel
 import com.example.planb.settings.JourneyListScreen
 import com.example.planb.settings.NewJourneyScreen
 import com.example.planb.settings.NewJourneyViewModel
 import com.example.planb.settings.OptionEditorScreen
+import com.example.planb.settings.OptionEditorViewModel
 import com.example.planb.settings.SettingsViewModel
 import com.example.planb.settings.addOptionsRequest
 import com.example.planb.settings.createRequest
+import com.example.planb.ui.createLabel
 import com.example.planb.ui.theme.PlanBTheme
 import kotlinx.coroutines.launch
 
@@ -119,17 +121,16 @@ private fun Screen.title(): String = when (this) {
     Screen.Journeys -> "Mes trajets"
     is Screen.NewJourney -> when {
         request.addToExisting -> "Ajouter une option (${request.role.label})"
-        request.role == JourneyRole.OUTBOUND -> "Créer l'aller"
-        else -> "Créer le retour"
+        else -> request.role.createLabel
     }
-    is Screen.EditOption -> "Régler l'option"
+    is Screen.EditOption -> if (optionId == null) "Nouvelle option" else "Modifier l'option"
 }
 
 @Composable
 private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier: Modifier) {
-    val vm: DebugViewModel = viewModel(factory = viewModelFactory { initializer { DebugViewModel(container) } })
+    val vm: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(container) } })
     val state by vm.state.collectAsState()
-    DebugScreen(
+    HomeScreen(
         state,
         onRefresh = vm::refresh,
         onSelectJourney = vm::selectJourney,
@@ -150,6 +151,7 @@ private fun JourneysRoute(container: AppContainer, navigator: AppNavigator, modi
         journeys = journeys,
         onCreate = { role -> navigator.navigate(Screen.NewJourney(createRequest(role, journeys.orEmpty()))) },
         onAddOptions = { role, j -> navigator.navigate(Screen.NewJourney(addOptionsRequest(role, j))) },
+        onCreateOption = { j -> navigator.navigate(Screen.EditOption(j.id, null)) },
         onEditOption = { j, o -> navigator.navigate(Screen.EditOption(j.id, o.id)) },
         onDeleteOption = { j, o -> vm.deleteOption(j.id, o.id) },
         onDeleteJourney = { vm.deleteJourney(it.id) },
@@ -176,17 +178,17 @@ private fun NewJourneyRoute(container: AppContainer, navigator: AppNavigator, sc
 
 @Composable
 private fun EditOptionRoute(container: AppContainer, navigator: AppNavigator, screen: Screen.EditOption, modifier: Modifier) {
-    val vm = settingsViewModel(container)
-    val journeys by vm.journeys.collectAsState()
-    val option = journeys?.firstOrNull { it.id == screen.journeyId }?.options?.firstOrNull { it.id == screen.optionId }
-    if (option == null) {
-        Text("Option introuvable.", modifier = modifier.padding(16.dp))
-        return
-    }
-    OptionEditorScreen(
-        option,
-        onSave = { vm.updateOption(screen.journeyId, it); navigator.back() },
-        onCancel = { navigator.back() },
-        modifier = modifier,
+    val vm: OptionEditorViewModel = viewModel(
+        key = "edit-option-${screen.token}",
+        factory = viewModelFactory {
+            initializer {
+                OptionEditorViewModel(container.tripSearch, container.journeyStore, container.clock, screen.journeyId, screen.optionId)
+            }
+        },
     )
+    val state by vm.state.collectAsState()
+    LaunchedEffect(state.saved) {
+        if (state.saved) navigator.back()
+    }
+    OptionEditorScreen(state, vm, onCancel = { navigator.back() }, modifier = modifier)
 }

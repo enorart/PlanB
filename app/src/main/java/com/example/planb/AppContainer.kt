@@ -7,6 +7,7 @@ import com.example.core.config.JourneyStore
 import com.example.core.engine.OptionSelector
 import com.example.core.engine.RoutePlanner
 import com.example.core.engine.SelectionCriterion
+import com.example.core.source.CachingTripSearch
 import com.example.core.source.JourneyRepository
 import com.example.core.source.PassagesSource
 import com.example.core.source.TripSearchSource
@@ -33,9 +34,10 @@ class AppContainer(context: Context, apiKey: String) {
 
     /**
      * Calculateur d'itinéraires Navitia, pour proposer des options à la configuration (écrans de l'étape 3).
-     * Créé à la demande : aucun appel tant que l'utilisateur ne lance pas de recherche.
+     * Créé à la demande : aucun appel tant que l'utilisateur ne lance pas de recherche. Les lignes et leurs gares
+     * sont gardées en mémoire tant que l'application est ouverte (quota Navitia).
      */
-    val tripSearch: TripSearchSource by lazy { NavitiaClient(apiKey) }
+    val tripSearch: TripSearchSource by lazy { CachingTripSearch(NavitiaClient(apiKey)) }
     val planner = RoutePlanner()
 
     /**

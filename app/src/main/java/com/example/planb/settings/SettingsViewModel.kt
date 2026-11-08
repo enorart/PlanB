@@ -6,8 +6,8 @@ import com.example.core.config.JourneyRole
 import com.example.core.config.JourneyStore
 import com.example.core.config.byRole
 import com.example.core.config.signature
+import com.example.core.config.withoutOption
 import com.example.core.model.Journey
-import com.example.core.model.RouteOption
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -26,11 +26,7 @@ class SettingsViewModel(private val store: JourneyStore) : ViewModel() {
     }
 
     fun deleteOption(journeyId: String, optionId: String) =
-        edit(journeyId) { j -> j.copy(options = j.options.filter { it.id != optionId }) }
-
-    /** Remplace une option par sa version modifiée (même identifiant). */
-    fun updateOption(journeyId: String, option: RouteOption) =
-        edit(journeyId) { j -> j.copy(options = j.options.map { if (it.id == option.id) option else it }) }
+        edit(journeyId) { it.withoutOption(optionId) }
 
     private fun edit(journeyId: String, change: (Journey) -> Journey) {
         viewModelScope.launch {

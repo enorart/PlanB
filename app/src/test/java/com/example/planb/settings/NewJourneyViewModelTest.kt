@@ -5,7 +5,9 @@ import com.example.core.config.JourneyStore
 import com.example.core.model.ApiQuota
 import com.example.core.model.Journey
 import com.example.core.model.JourneyPlace
+import com.example.core.model.LineStop
 import com.example.core.model.Place
+import com.example.core.model.RideCheck
 import com.example.core.model.RouteOption
 import com.example.core.model.SearchFilters
 import com.example.core.model.Segment
@@ -72,6 +74,9 @@ class NewJourneyViewModelTest {
             return results(filters)
         }
         override suspend fun listLines(): List<TransitLine> { lineCalls++; return lines }
+        override suspend fun lineStops(lineRef: String): List<LineStop> = emptyList()
+        override suspend fun checkRide(lineRef: String, board: LineStop, alight: LineStop, at: Instant): RideCheck =
+            RideCheck.Impossible("non utilisé")
     }
 
     private class MemoryRepository(var stored: List<Journey> = emptyList()) : JourneyRepository {
@@ -118,6 +123,29 @@ class NewJourneyViewModelTest {
         assertTrue(vm.state.value.selectedIds.isEmpty())
         assertFalse(vm.state.value.canSave)
         assertEquals(999, vm.state.value.quota?.remainingToday)
+    }
+
+    @Test
+    fun `meme recherche - bouton desactive jusqu'a un changement de filtre, de lieu ou d'heure`() {
+        search.results = { listOf(proposal("a", "H", "D")) }
+        val vm = vm().withPlaces()
+        vm.generate()
+        assertTrue(vm.state.value.sameAsLastSearch)
+        assertFalse(vm.state.value.canGenerate)
+        vm.generate()
+        assertEquals(1, search.searches.size)   // aucun appel pour rien
+
+        vm.toggleMode(TransitMode.TRAM)
+        assertTrue(vm.state.value.canGenerate)
+        vm.toggleMode(TransitMode.TRAM)   // filtre rétabli : c'est de nouveau la même recherche
+        assertFalse(vm.state.value.canGenerate)
+
+        vm.setTime(LocalTime.of(9, 0))
+        assertTrue(vm.state.value.canGenerate)
+        vm.generate()
+        vm.selectPlace(End.DESTINATION, home)
+        assertTrue(vm.state.value.canGenerate)
+        assertEquals(2, search.searches.size)
     }
 
     @Test

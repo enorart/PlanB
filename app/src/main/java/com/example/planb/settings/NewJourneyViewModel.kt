@@ -14,7 +14,6 @@ import com.example.core.model.Journey
 import com.example.core.model.JourneyPlace
 import com.example.core.model.Place
 import com.example.core.model.SearchFilters
-import com.example.core.model.Segment
 import com.example.core.model.TransitLine
 import com.example.core.model.TransitMode
 import com.example.core.model.TripProposal
@@ -27,7 +26,6 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalTime
 import java.time.ZoneId
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Ce que l'écran de propositions doit produire : créer l'Aller ou le Retour, ou ajouter des options à un trajet
@@ -38,18 +36,15 @@ data class JourneyRequest(
     val addToExisting: Boolean = false,
     val origin: Place? = null,
     val destination: Place? = null,
-    val time: LocalTime = defaultTime(role),
+    val time: LocalTime = role.usualTime,
     /** Signatures des options déjà présentes dans le trajet : masquées des propositions. */
     val knownSignatures: Set<String> = emptySet(),
-) {
-    companion object {
-        /** Heure habituelle par défaut : 8 h à l'Aller, 18 h au Retour. */
-        fun defaultTime(role: JourneyRole): LocalTime =
-            if (role == JourneyRole.OUTBOUND) LocalTime.of(8, 0) else LocalTime.of(18, 0)
-    }
-}
+)
 
 enum class End { ORIGIN, DESTINATION }
+
+/** Paramètres d'une recherche de propositions : la même recherche renvoie toujours les mêmes propositions. */
+data class SearchKey(val from: Place, val to: Place, val time: LocalTime, val filters: SearchFilters)
 
 /** Saisie d'un lieu : texte, résultats de la recherche, lieu retenu. */
 data class PlaceField(
@@ -76,9 +71,23 @@ data class NewJourneyState(
     val error: String? = null,
     val quota: ApiQuota? = null,
     val saved: Boolean = false,
+    /** Paramètres de la dernière recherche réussie (null avant la première). */
+    val lastSearch: SearchKey? = null,
 ) {
     fun field(end: End) = if (end == End.ORIGIN) origin else destination
-    val canGenerate: Boolean get() = !busy && origin.selected != null && destination.selected != null
+
+    /** Paramètres de la recherche telle qu'elle serait lancée maintenant (null tant qu'un lieu manque). */
+    val searchKey: SearchKey?
+        get() {
+            val from = origin.selected ?: return null
+            val to = destination.selected ?: return null
+            return SearchKey(from, to, time, filters)
+        }
+
+    /** Rien n'a changé (lieux, heure, filtres) depuis la dernière recherche : la relancer coûterait un appel pour rien. */
+    val sameAsLastSearch: Boolean get() = lastSearch != null && searchKey == lastSearch
+
+    val canGenerate: Boolean get() = !busy && searchKey != null && !sameAsLastSearch
     val canSave: Boolean get() = !busy && selectedIds.isNotEmpty()
 }
 
@@ -128,11 +137,11 @@ class NewJourneyViewModel(
     /** Génère des propositions (1 appel) et les ajoute à celles déjà affichées. */
     fun generate() {
         val s = _state.value
-        val from = s.origin.selected ?: return
-        val to = s.destination.selected ?: return
+        if (!s.canGenerate) return
+        val key = s.searchKey ?: return
         call {
-            val at = nextWeekday(s.time, clock.instant(), zone)
-            val found = tripSearch.findOptions(from, to, at, s.filters)
+            val at = nextWeekday(key.time, clock.instant(), zone)
+            val found = tripSearch.findOptions(key.from, key.to, at, key.filters)
             // En mode ajout, les options déjà présentes dans le trajet ne sont pas reproposées.
             val fresh = found.filter { it.option.signature !in s.request.knownSignatures }
             _state.update { current ->
@@ -140,9 +149,9 @@ class NewJourneyViewModel(
                 val added = fresh.filter { it.option.id !in known }
                 val first = current.proposals.isEmpty()
                 current.copy(
-                    proposals = current.proposals + added,
+                    lastSearch = key,
                     // Rien n'est coché d'office : l'utilisateur choisit ses options.
-                    selectedIds = current.selectedIds,
+                    proposals = current.proposals + added,
                     error = when {
                         added.isNotEmpty() -> null
                         found.isNotEmpty() && fresh.isEmpty() -> "Toutes les propositions trouvées sont déjà dans ce trajet."
@@ -220,15 +229,8 @@ class NewJourneyViewModel(
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(error = e.message ?: "Erreur inconnue") }
-            } finally {
-                _state.update { it.copy(busy = false, quota = tripSearch.lastQuota ?: it.quota) }
-            }
+            val error = apiErrorOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
         }
     }
 

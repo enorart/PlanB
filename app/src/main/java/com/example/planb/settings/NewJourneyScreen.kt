@@ -43,13 +43,11 @@ import com.example.core.model.SearchFilters
 import com.example.core.model.TransitLine
 import com.example.core.model.TransitMode
 import com.example.core.model.TripProposal
-import com.example.planb.debug.pretty
+import com.example.planb.ui.count
+import com.example.planb.ui.hhmm
+import com.example.planb.ui.pretty
 import java.time.Duration
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Europe/Paris"))
 
 /** Création de l'Aller ou du Retour, ou ajout d'options : départ, arrivée, heure, propositions, choix. */
 @Composable
@@ -88,6 +86,13 @@ fun NewJourneyScreen(
                 }
                 if (state.busy) CircularProgressIndicator(Modifier.size(24.dp))
             }
+            if (state.sameAsLastSearch && !state.busy) {
+                Text(
+                    "Change un lieu, l'heure ou un filtre pour chercher d'autres propositions.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
         state.error?.let { error ->
             item { Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }
@@ -102,8 +107,8 @@ fun NewJourneyScreen(
         if (state.proposals.isNotEmpty()) {
             item {
                 Button(onClick = vm::save, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
-                    val count = "${state.selectedIds.size} option${if (state.selectedIds.size > 1) "s" else ""}"
-                    Text(if (state.request.addToExisting) "Ajouter $count" else "Enregistrer $count")
+                    val options = count(state.selectedIds.size, "option")
+                    Text(if (state.request.addToExisting) "Ajouter $options" else "Enregistrer $options")
                 }
                 Text(
                     "Les temps de marche et de correspondance se règlent ensuite dans « Mes trajets ».",
@@ -169,7 +174,7 @@ private fun ProposalCard(
             val duration = Duration.between(proposal.departure, proposal.arrival)
             OptionDetails(proposal.option)
             Text(
-                "Exemple : ${HHMM.format(proposal.departure)} → ${HHMM.format(proposal.arrival)} · ${duration.pretty()}",
+                "Exemple : ${proposal.departure.hhmm()} → ${proposal.arrival.hhmm()} · ${duration.pretty()}",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -207,21 +212,13 @@ private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
             ) { Text("Exclure des lignes précises") }
             lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
             else -> {
-                lines.groupBy { it.mode }.forEach { (mode, modeLines) ->
-                    val wholeMode = mode in filters.excludedModes
-                    Text(mode.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        modeLines.forEach { line ->
-                            val excluded = wholeMode || line.refs.all { it in filters.excludedLineRefs }
-                            FilterChip(
-                                selected = excluded,
-                                enabled = !wholeMode,
-                                onClick = { vm.toggleLine(line) },
-                                label = { Text(if (excluded) "✕ ${line.label}" else line.label) },
-                            )
-                        }
-                    }
-                }
+                LineChips(
+                    lines,
+                    selected = { line -> line.mode in filters.excludedModes || line.refs.all { it in filters.excludedLineRefs } },
+                    enabled = { line -> line.mode !in filters.excludedModes },
+                    label = { line, excluded -> if (excluded) "✕ ${line.label}" else line.label },
+                    onClick = vm::toggleLine,
+                )
                 TextButton(onClick = { showLines = false }) { Text("Masquer les lignes") }
             }
         }

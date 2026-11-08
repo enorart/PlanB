@@ -28,6 +28,9 @@ import com.example.core.config.byRole
 import com.example.core.config.refreshCost
 import com.example.core.model.Journey
 import com.example.core.model.RouteOption
+import com.example.planb.ui.count
+import com.example.planb.ui.createLabel
+import com.example.planb.ui.plural
 
 /** « Mes trajets » : l'Aller et le Retour, coût en appels par rafraîchissement, options. */
 @Composable
@@ -35,6 +38,7 @@ fun JourneyListScreen(
     journeys: List<Journey>?,
     onCreate: (JourneyRole) -> Unit,
     onAddOptions: (JourneyRole, Journey) -> Unit,
+    onCreateOption: (Journey) -> Unit,
     onEditOption: (Journey, RouteOption) -> Unit,
     onDeleteOption: (Journey, RouteOption) -> Unit,
     onDeleteJourney: (Journey) -> Unit,
@@ -52,12 +56,13 @@ fun JourneyListScreen(
             item(key = role.id) {
                 if (journey == null) {
                     Button(onClick = { onCreate(role) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (role == JourneyRole.OUTBOUND) "Créer l'aller" else "Créer le retour")
+                        Text(role.createLabel)
                     }
                 } else {
                     JourneyCard(
                         journey,
                         onAddOptions = { onAddOptions(role, journey) },
+                        onCreateOption = { onCreateOption(journey) },
                         onEditOption = { onEditOption(journey, it) },
                         onDeleteOption = { onDeleteOption(journey, it) },
                         onDelete = { deleting = journey },
@@ -82,6 +87,7 @@ fun JourneyListScreen(
 private fun JourneyCard(
     journey: Journey,
     onAddOptions: () -> Unit,
+    onCreateOption: () -> Unit,
     onEditOption: (RouteOption) -> Unit,
     onDeleteOption: (RouteOption) -> Unit,
     onDelete: () -> Unit,
@@ -108,15 +114,16 @@ private fun JourneyCard(
                         Text(option.name, style = MaterialTheme.typography.titleMedium)
                         OptionDetails(option)
                     }
-                    TextButton(onClick = { onEditOption(option) }) { Text("Régler") }
+                    TextButton(onClick = { onEditOption(option) }) { Text("Modifier") }
                     TextButton(onClick = { onDeleteOption(option) }) { Text("✕") }
                 }
             }
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onAddOptions) { Text("Ajouter une option") }
-                OutlinedButton(onClick = onDelete) { Text("Supprimer") }
+                OutlinedButton(onClick = onCreateOption) { Text("Créer à la main") }
             }
+            OutlinedButton(onClick = onDelete) { Text("Supprimer le trajet") }
         }
     }
 }
@@ -125,7 +132,7 @@ private fun JourneyCard(
 internal fun costText(journey: Journey): String {
     val cost = journey.refreshCost
     if (cost == 0) return "Aucune gare à interroger."
-    return "$cost gare${if (cost > 1) "s" else ""} interrogée${if (cost > 1) "s" else ""} quand ce trajet est rafraîchi " +
+    return "${count(cost, "gare")} ${plural(cost, "interrogée")} quand ce trajet est rafraîchi " +
         "(quota $DEFAULT_DAILY_QUOTA_TEXT)"
 }
 

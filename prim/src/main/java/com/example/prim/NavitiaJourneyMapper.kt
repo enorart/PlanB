@@ -1,7 +1,9 @@
 package com.example.prim
 
-import com.example.core.config.signature
+import com.example.core.config.stableId
+import com.example.core.model.LineStop
 import com.example.core.model.Place
+import com.example.core.model.RideCheck
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.core.model.TransitLine
@@ -12,8 +14,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.UUID
 
 /**
  * Convertit les réponses Navitia en objets de :core. Fonction pure, sans réseau.
@@ -33,11 +33,54 @@ object NavitiaJourneyMapper {
         isLenient = true
         coerceInputValues = true
     }
-    private val navitiaDateTime = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
 
     internal fun parseJourneys(body: String): JourneysResponseDto = json.decodeFromString(JourneysResponseDto.serializer(), body)
     internal fun parsePlaces(body: String): PlacesResponseDto = json.decodeFromString(PlacesResponseDto.serializer(), body)
     internal fun parseLines(body: String): LinesResponseDto = json.decodeFromString(LinesResponseDto.serializer(), body)
+    internal fun parseStopPoints(body: String): StopPointsResponseDto =
+        json.decodeFromString(StopPointsResponseDto.serializer(), body)
+
+    /**
+     * Gares d'une ligne, une par zone d'arrêt (le métro a un `stop_point` par quai, même code), triées par nom.
+     * Le calculateur est interrogé avec la zone Navitia (`stop_area`), qui couvre les quais des deux sens :
+     * vérifié le 08/11/2026 sur le M14 (Saint-Ouen ↔ Saint-Denis - Pleyel) et la H.
+     */
+    internal fun toLineStops(response: StopPointsResponseDto): List<LineStop> = response.stopPoints
+        .mapNotNull { dto ->
+            LineStop(
+                name = dto.name ?: return@mapNotNull null,
+                stopRef = NavitiaIds.stopAreaRef(dto.codes) ?: return@mapNotNull null,
+                searchId = dto.stopArea?.id ?: dto.id ?: return@mapNotNull null,
+            )
+        }
+        .distinctBy { it.stopRef }
+        .sortedBy { it.name.lowercase() }
+
+    /**
+     * Résultat de la vérification d'un trajet (`journeys` limité à une ligne, sans changement) : le premier itinéraire
+     * fait d'une seule section en transport sur cette ligne donne le trajet, construit comme pour les propositions.
+     */
+    internal fun toRideCheck(
+        response: JourneysResponseDto,
+        lineRef: String,
+        board: LineStop,
+        alight: LineStop,
+        zone: ZoneId = ZoneId.of("Europe/Paris"),
+    ): RideCheck {
+        for (journey in response.journeys) {
+            val sections = journey.sections.filter { it.type == "public_transport" }
+            val section = sections.singleOrNull() ?: continue
+            val ride = toRide(section) ?: continue
+            if (ride.lineRef != lineRef) continue
+            val departure = section.departureDateTime?.toInstant(zone) ?: continue
+            val arrival = section.arrivalDateTime?.toInstant(zone) ?: continue
+            return RideCheck.Ok(ride, departure, arrival)
+        }
+        return impossibleRide(board, alight)
+    }
+
+    internal fun impossibleRide(board: LineStop, alight: LineStop) =
+        RideCheck.Impossible("Aucun train de cette ligne ne va de ${board.name} à ${alight.name} sans changement.")
 
     /** Modes physiques Navitia de chaque famille (les autres modes : navettes, funiculaire… ne sont pas filtrables). */
     internal val PHYSICAL_MODES: Map<TransitMode, List<String>> = mapOf(
@@ -55,8 +98,7 @@ object NavitiaJourneyMapper {
         .mapNotNull { dto ->
             val physical = dto.physicalModes.firstNotNullOfOrNull { it.id?.removePrefix("physical_mode:") } ?: return@mapNotNull null
             val mode = PHYSICAL_MODES.entries.firstOrNull { physical in it.value }?.key ?: return@mapNotNull null
-            val id = dto.id ?: return@mapNotNull null
-            val ref = "STIF:Line::${id.removePrefix("line:IDFM:").takeIf { it != id } ?: return@mapNotNull null}:"
+            val ref = dto.id?.let(NavitiaIds::primLineRef) ?: return@mapNotNull null
             val code = dto.code ?: dto.name ?: return@mapNotNull null
             TransitLine(lineLabel(physical, null, code), mode, setOf(ref), dto.color?.takeIf { it.isNotBlank() })
         }
@@ -132,14 +174,9 @@ object NavitiaJourneyMapper {
             segments += Segment.Walk(pendingWalk.ceilToMinute(), "${rides.last().alightLabel} → $toLabel")
         }
 
-        // Identifiant stable dérivé de l'enchaînement : la même proposition garde le même id d'une recherche à l'autre.
-        val signature = RouteOption("", "", segments).signature
+        val option = RouteOption("", rides.joinToString(" + ") { it.lineLabel }, segments)
         return TripProposal(
-            option = RouteOption(
-                id = UUID.nameUUIDFromBytes(signature.toByteArray(Charsets.UTF_8)).toString(),
-                name = rides.joinToString(" + ") { it.lineLabel },
-                segments = segments,
-            ),
+            option = option.copy(id = option.stableId()),
             departure = journey.departureDateTime?.toInstant(zone) ?: return null,
             arrival = journey.arrivalDateTime?.toInstant(zone) ?: return null,
             transfers = journey.nbTransfers,
@@ -151,10 +188,9 @@ object NavitiaJourneyMapper {
         val from = section.from?.stopPoint ?: return null
         val to = section.to?.stopPoint ?: return null
         if (from.id == null || from.id == to.id) return null
-        val boardRef = from.stopAreaRef() ?: return null
-        val alightRef = to.stopAreaRef() ?: return null
-        val lineId = section.links.firstOrNull { it.type == "line" }?.id ?: return null
-        val lineRef = "STIF:Line::${lineId.removePrefix("line:IDFM:").takeIf { it != lineId } ?: return null}:"
+        val boardRef = NavitiaIds.stopAreaRef(from.codes) ?: return null
+        val alightRef = NavitiaIds.stopAreaRef(to.codes) ?: return null
+        val lineRef = section.links.firstOrNull { it.type == "line" }?.id?.let(NavitiaIds::primLineRef) ?: return null
         val mode = section.links.firstOrNull { it.type == "physical_mode" }?.id?.removePrefix("physical_mode:")
         if (mode in EXCLUDED_MODES) return null   // bus : pas encore pris en charge, itinéraire écarté
         val info = section.displayInformations
@@ -174,12 +210,6 @@ object NavitiaJourneyMapper {
         )
     }
 
-    /** "monomodalStopPlace:43206" → "STIF:StopArea:SP:43206:". */
-    private fun EmbeddedDto.stopAreaRef(): String? =
-        codes.firstOrNull { it.type == "netex_monomodal_stopplace" }?.value
-            ?.removePrefix("monomodalStopPlace:")?.takeIf { it.isNotBlank() }
-            ?.let { "STIF:StopArea:SP:$it:" }
-
     /** Libellé court : « H », « RER D », « M14 », « T8 », « Bus 153 ». */
     private fun lineLabel(mode: String?, commercialMode: String?, code: String): String = when (mode) {
         "RapidTransit" -> "RER $code"
@@ -194,7 +224,7 @@ object NavitiaJourneyMapper {
     private fun String.withoutCommune(): String = substringBefore(" (").trim()
 
     private fun String.toInstant(zone: ZoneId): Instant? =
-        runCatching { LocalDateTime.parse(this, navitiaDateTime).atZone(zone).toInstant() }.getOrNull()
+        runCatching { LocalDateTime.parse(this, NavitiaIds.DATETIME).atZone(zone).toInstant() }.getOrNull()
 
     private fun Duration.ceilToMinute(): Duration {
         val minutes = (seconds + 59) / 60

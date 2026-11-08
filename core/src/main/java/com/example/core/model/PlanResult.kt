@@ -76,7 +76,6 @@ data class Itinerary(
         get() = legs.any { it is Leg.RideLeg && (it.arrivalSource == ArrivalSource.ESTIMATED || it.departureEstimated) }
 
     val rideLegs: List<Leg.RideLeg> get() = legs.filterIsInstance<Leg.RideLeg>()
-    val rideCount: Int get() = rideLegs.size
 
     /** Nombre de changements de véhicule (rester à bord n'en est pas un). */
     val changeCount: Int get() = rideLegs.drop(1).count { !it.staysOnBoard }

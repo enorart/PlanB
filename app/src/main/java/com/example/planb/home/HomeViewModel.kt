@@ -1,4 +1,4 @@
-package com.example.planb.debug
+package com.example.planb.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 
-data class DebugUiState(
+data class HomeUiState(
     /** Déplacements configurés (chargés depuis le stockage local). Vide pendant le chargement. */
     val journeys: List<Journey> = emptyList(),
     /** Déplacement affiché ; null tant que le stockage n'est pas lu, ou si aucun trajet n'est configuré. */
@@ -34,10 +34,10 @@ data class DebugUiState(
     val fetchedAt: Instant? = null,
 )
 
-class DebugViewModel(private val container: AppContainer) : ViewModel() {
+class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
-    private val _state = MutableStateFlow(DebugUiState())
-    val state: StateFlow<DebugUiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(HomeUiState())
+    val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
     /** Dernières données reçues : réutilisées tant qu'elles sont récentes (pas d'appel API inutile). */
     private var snapshot: PassagesSnapshot? = null
@@ -77,7 +77,7 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
             snapshot = fresh
             // Le déplacement affiché a pu changer pendant l'appel (sélection, modification dans les Paramètres).
             val current = _state.value.journey ?: journey
-            if (current.stopRefs.all { it in fresh.visitsByStop || it in fresh.errors }) {
+            if (fresh.covers(current)) {
                 compute(current, fresh)
             } else {
                 _state.update { it.copy(loading = false) }

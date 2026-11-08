@@ -19,6 +19,8 @@ class JourneyRolesTest {
         assertNull(listOf(aller).byRole(JourneyRole.RETURN))
         assertEquals(JourneyRole.RETURN, JourneyRole.of(retour))
         assertEquals(JourneyRole.RETURN, JourneyRole.OUTBOUND.opposite)
+        assertEquals(java.time.LocalTime.of(8, 0), JourneyRole.OUTBOUND.usualTime)
+        assertEquals(java.time.LocalTime.of(18, 0), JourneyRole.RETURN.usualTime)
     }
 
     @Test
