@@ -1,17 +1,41 @@
 package com.example.planb
 
 import android.app.Application
+import android.content.Context
+import com.example.core.config.FileJourneyRepository
+import com.example.core.config.JourneyStore
 import com.example.core.engine.OptionSelector
 import com.example.core.engine.RoutePlanner
 import com.example.core.engine.SelectionCriterion
+import com.example.core.source.JourneyRepository
 import com.example.core.source.PassagesSource
+import com.example.core.source.TripSearchSource
+import com.example.prim.NavitiaClient
 import com.example.prim.PrimClient
+import java.io.File
 import java.time.Clock
 
 /** Injection de dépendances manuelle. */
-class AppContainer(apiKey: String) {
+class AppContainer(context: Context, apiKey: String) {
     val clock: Clock = Clock.systemUTC()
+
+    /**
+     * Déplacements de l'utilisateur, stockés dans un fichier JSON privé de l'app.
+     * Au premier lancement : trajets de l'asset debug s'il existe, sinon aucun (version release).
+     */
+    val journeyRepository: JourneyRepository =
+        FileJourneyRepository(File(context.filesDir, "journeys.json"), clock) { DefaultJourneys.load(context) }
+
+    /** État partagé des trajets : l'écran principal se met à jour dès qu'un trajet est modifié dans les Paramètres. */
+    val journeyStore = JourneyStore(journeyRepository)
+
     val passagesSource: PassagesSource = PrimClient(apiKey)
+
+    /**
+     * Calculateur d'itinéraires Navitia, pour proposer des options à la configuration (écrans de l'étape 3).
+     * Créé à la demande : aucun appel tant que l'utilisateur ne lance pas de recherche.
+     */
+    val tripSearch: TripSearchSource by lazy { NavitiaClient(apiKey) }
     val planner = RoutePlanner()
 
     /**
@@ -22,5 +46,5 @@ class AppContainer(apiKey: String) {
 }
 
 class PlanBApplication : Application() {
-    val container: AppContainer by lazy { AppContainer(BuildConfig.PRIM_API_KEY) }
+    val container: AppContainer by lazy { AppContainer(this, BuildConfig.PRIM_API_KEY) }
 }

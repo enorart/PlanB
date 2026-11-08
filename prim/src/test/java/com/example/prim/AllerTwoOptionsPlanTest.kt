@@ -1,7 +1,5 @@
 package com.example.prim
 
-import com.example.core.config.HardcodedJourneys.Lines
-import com.example.core.config.HardcodedJourneys.Stops
 import com.example.core.engine.OptionSelector
 import com.example.core.engine.RoutePlanner
 import com.example.core.model.ArrivalSource
@@ -17,7 +15,7 @@ import java.time.Instant
 /**
  * Bout en bout sur un instantané réel des 7 arrêts (07/11/2026 16:42 UTC, samedi) :
  * option A (H + RER D) contre option B (H + RER C + M14), puis choix de la meilleure.
- * Options figées ici, indépendantes des réglages personnels de HardcodedJourneys.
+ * Options figées ici, indépendantes des trajets configurés par l'utilisateur.
  */
 class AllerTwoOptionsPlanTest {
 

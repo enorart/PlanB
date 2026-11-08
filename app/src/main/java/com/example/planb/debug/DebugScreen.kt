@@ -121,15 +121,32 @@ fun DebugScreen(
     state: DebugUiState,
     onRefresh: () -> Unit,
     onSelectJourney: (Journey) -> Unit,
+    onConfigure: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         modifier = modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val journey = state.journey
+        if (journey == null) {
+            item {
+                if (state.journeysLoaded) {
+                    Text("Aucun trajet paramétré", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "Indique ton départ et ton arrivée : l'application te propose des options, " +
+                            "puis te dit chaque jour laquelle prendre et quand partir.",
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    Button(onClick = onConfigure) { Text("Créer l'aller") }
+                } else {
+                    Text("Chargement des trajets…")
+                }
+            }
+            return@LazyColumn
+        }
         item {
-            Text("Plan B — ${state.journey.name}", style = MaterialTheme.typography.headlineMedium)
-            JourneySelector(state.journeys, state.journey, onSelectJourney)
+            if (state.journeys.size > 1) JourneySelector(state.journeys, journey, onSelectJourney)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
                 Spacer(Modifier.width(12.dp))
@@ -154,14 +171,14 @@ fun DebugScreen(
     }
 }
 
-/** Sélecteur Aller / Retour (un bouton par trajet configuré). */
+/** Bascule Aller / Retour (affichée quand les deux trajets existent). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect: (Journey) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         journeys.forEachIndexed { index, journey ->
             SegmentedButton(
-                selected = journey == selected,
+                selected = journey.id == selected.id,
                 onClick = { onSelect(journey) },
                 shape = SegmentedButtonDefaults.itemShape(index, journeys.size),
             ) { Text(journey.name) }

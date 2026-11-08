@@ -22,17 +22,28 @@ La valeur est dans la **comparaison d'options personnelles** et le conseil **« 
 
 Inclus :
 - Modèle de données générique : déplacement → options → segments.
-- Configuration **en dur** (objet Kotlin) des trajets Aller et Retour de l'utilisateur,
-  mais exprimée dans le modèle générique (aucune logique spécifique à ces trajets dans le moteur).
+- Trajets stockés localement (fichier JSON versionné), exprimés dans le modèle générique
+  (aucune logique spécifique à un trajet dans le moteur).
 - Client API PRIM « Prochains passages — requête unitaire » (stop-monitoring).
 - Moteur de calcul d'itinéraires (enchaînement des segments, choix de la meilleure option).
-- Un écran Compose de debug : choix Aller/Retour, bouton « Rafraîchir », liste des options
-  avec heure de départ conseillée, heure d'arrivée, détail par segment, erreurs éventuelles.
+- Écran principal « Prochains départs » : choix du déplacement, bouton « Rafraîchir », options avec heure
+  de départ conseillée, arrivée, détail par segment ; « Aucun trajet paramétré » s'il n'y en a pas.
+- Menu burger → « Mes trajets » : **deux déplacements au plus, Aller et Retour** (`JourneyRole`, id `aller` /
+  `retour`, créés via `withJourney` ; pas de migration des données de dev), création (départ → arrivée →
+  filtres « sans trains / RER / métros / trams » et lignes exclues → propositions Navitia, aucune cochée d'office
+  → choix des options), « Ajouter une option » (options déjà présentes masquées, par
+  `RouteOption.signature`), coût en appels par rafraîchissement, réglage des marches / marges / fréquence.
+  Navigation sans bibliothèque (`AppNavigator`).
 
 Exclus de la v1 (ne pas implémenter sans demande explicite) :
 - Widget, AlarmManager, WorkManager, foreground service (→ v2).
-- Base de données Room, écran de configuration des trajets (→ plus tard).
-- Calculateur d'itinéraires PRIM / Navitia, geofencing, serveur intermédiaire.
+- Room (le stockage reste un fichier JSON versionné, `FileJourneyRepository`).
+- Bus (exclus des propositions Navitia pour l'instant).
+- Prochaine étape (détail dans `PROGRESS.md`) :
+  **option créée à la main** (gares, lignes, changements) avec vérification de faisabilité (Navitia
+     `allowed_id[]`, puis stop-monitoring). Couvre le changement d'arrêt de correspondance.
+- Geofencing, serveur intermédiaire.
+- Navitia sert uniquement à configurer les options (`NavitiaClient`, `TripSearchSource`), jamais au rafraîchissement.
 
 ## 3. Stack technique
 
@@ -53,10 +64,11 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
          model/      Journey, RouteOption, Segment, Visit, résultats de calcul
          engine/     RoutePlanner (moteur d'enchaînement), sélection de la meilleure option
          source/     interface PassagesSource
-         config/     HardcodedJourneys (trajets de l'utilisateur, v1)
+         config/     JourneyConfigCodec (JSON versionné), FileJourneyRepository (stockage local)
 :prim   (module Kotlin/JVM pur)
          PrimClient (Ktor), DTO SIRI Lite, mapping DTO → model de :core
          implémente PassagesSource
+         NavitiaClient + NavitiaJourneyMapper (itinéraire → RouteOption), implémente TripSearchSource
 :app    (module Android)
          AppContainer, écran Compose de debug, ViewModel, lecture de la clé API
 ```
@@ -67,6 +79,9 @@ Règles :
 - `:core` et `:prim` doivent compiler et se tester sans émulateur (`./gradlew :core:test :prim:test`).
 - Interroger les API **par arrêt, pas par option** : collecter l'ensemble des arrêts nécessaires
   au déplacement actif, dédoublonner, un appel par arrêt (en parallèle), puis lancer le moteur.
+- « Rafraîchir » ne concerne **que le déplacement affiché**. En changeant de déplacement, l'instantané est réutilisé
+  s'il a moins de 60 s et couvre toutes ses gares (`PassagesSnapshot.canServe`) ; sinon ce déplacement est
+  rafraîchi. Aucun rafraîchissement en arrière-plan en v1.
 
 ## 5. Modèle de données (esquisse)
 
@@ -148,7 +163,8 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 - Authentification : en-tête HTTP `apikey: <clé>`. Activer `Accept-Encoding: gzip`.
 - Requête unitaire (stop-monitoring) :
   `GET https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=<id>`
-  (paramètre optionnel `LineRef`). Format SIRI Lite en JSON. Quota large (de l'ordre de 1 000 000/jour **[À VÉRIFIER]**).
+  (paramètre optionnel `LineRef`). Format SIRI Lite en JSON. **Quota mesuré : 1 000 requêtes/jour** (en-têtes `x-ratelimit-limit-day` / `x-ratelimit-remaining-day`, 07/11/2026).
+  Chaque rafraîchissement coûte 1 appel par arrêt : ~110 rafraîchissements/jour pour 9 gares. Économiser les appels.
   Code 429 = quota atteint.
 - **Gares SNCF (Transilien H, RER C, RER D)** : depuis le 13/03/2025, les prochains passages SNCF
   ne sont disponibles que par **zone d'arrêt (ZdA)**, trouvable dans le référentiel des arrêts IDFM.
@@ -170,6 +186,13 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   numéro de train / nom de mission, ou envisager l'API « requête ligne » (estimated-timetable par `LineRef`)
   qui donne tous les arrêts d'une circulation en une réponse.
 - Ne PAS utiliser la « requête globale » (quota très faible, réponse énorme).
+- **Navitia (calculateur d'itinéraires)** : `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/`, même
+  en-tête `apikey`, **quota séparé de 1 000 requêtes/jour**. Utile pour la configuration des options (étapes 2-3),
+  pas pour le rafraîchissement temps réel. Correspondance des identifiants Navitia → SIRI (vérifiée) :
+  le code `netex_monomodal_stopplace` (`monomodalStopPlace:N`) de chaque `stop_point` → `STIF:StopArea:SP:N:`,
+  pour tous les modes (gares, quais de métro, tram, bus) ; `line:IDFM:C0xxxx` → `STIF:Line::C0xxxx:`.
+  Attention : `stop_area:IDFM:N` de Navitia est une zone de correspondance (zdcid), pas une zone d'arrêt.
+  Implémenté dans `:prim` (`NavitiaClient`, `NavitiaJourneyMapper`) ; fixtures dans `fixtures/navitia/`.
 
 ## 8. Clé API
 
@@ -177,10 +200,14 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   puis passée au `PrimClient`. `local.properties` ne doit **jamais** être commité.
 - Ne jamais écrire la clé dans le code, les tests, les fixtures ou les logs.
 
-## 9. Configuration en dur (v1)
+## 9. Trajets de l'utilisateur
 
-Dans `:core/config/HardcodedJourneys.kt`. Les identifiants et durées sont à compléter par l'utilisateur
-(laisser des `TODO` explicites plutôt que d'inventer des identifiants).
+**Aucun trajet n'est écrit en dur dans le code.** Les déplacements sont lus depuis le stockage local
+(`files/journeys.json`, format `JourneyConfigCodec`). Au premier lancement :
+- version **debug** : initialisation avec l'asset `app/src/debug/assets/default_journeys.json` (trajets du développeur) ;
+- version **release** : aucun trajet ; l'utilisateur les crée via le menu burger → « Mes trajets ».
+Pour modifier les trajets de debug : éditer `default_journeys.json` (puis effacer les données de l'app pour
+réinitialiser), ou directement `files/journeys.json` sur l'appareil. Trajets du développeur (dans l'asset) :
 
 ```
 Aller :
@@ -218,7 +245,8 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 ## 13. Feuille de route
 
 - v0 : premier appel stop-monitoring sur une gare, réponse affichée. *(validation de l'accès)*
-- **v1 : modèle + moteur + config en dur + écran de debug.** ← en cours
+- **v1 : modèle + moteur + trajets paramétrables (Navitia) + écrans.** ← en cours
+  (reste : option créée à la main)
 - v2 : widget (RemoteViews + `Chronometer` en décompte), plages horaires (AlarmManager),
   mode manuel temporaire (foreground service), rafraîchissement adaptatif, cache par arrêt (30–60 s).
 - v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.

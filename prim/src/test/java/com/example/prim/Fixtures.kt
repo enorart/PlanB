@@ -1,6 +1,5 @@
 package com.example.prim
 
-import com.example.core.config.HardcodedJourneys.Stops
 import com.example.core.model.Visit
 
 /** Vraies réponses PRIM enregistrées le 07/11/2026 vers 15:06 UTC (samedi), clé retirée. */

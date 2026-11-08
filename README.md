@@ -74,6 +74,10 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | StopMonitoringParserTest| Parsing de réponses PRIM    |
 | prim | PrimClientTest | En-tête `apikey`, paramètre `MonitoringRef`, erreurs|
 | prim | AllerFixturesPlanTest | Bout en bout : itinéraires attendus |
+| prim | NavitiaJourneyMapperTest | Itinéraire Navitia → option : identifiants, marges, doublons, bout en bout avec le moteur |
+| prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution) |
+| core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options |
+| app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia |
 
 Les réponses réelles de l'API utilisées par les tests sont dans `prim/src/test/resources/fixtures/`.
 
@@ -96,15 +100,17 @@ flowchart TB
         direction TB
         PC[PrimClient<br/>Ktor + OkHttp] --> SMP[StopMonitoringParser]
         SMP --> DTO[SiriDto<br/>kotlinx.serialization]
+        NC[NavitiaClient] --> NJM[NavitiaJourneyMapper<br/>itinéraire → RouteOption]
     end
 
     subgraph core[":core  (Kotlin/JVM pur, sans Android)"]
         direction TB
         PS[[PassagesSource<br/>interface]]
+        TS[[TripSearchSource<br/>interface]]
         SNAP[fetchSnapshot<br/>appels parallèles par arrêt]
         RP[RoutePlanner<br/>moteur, fonction pure]
         MOD[model<br/>Journey, RouteOption, Segment,<br/>Visit, Itinerary, OptionPlan]
-        CFG[HardcodedJourneys<br/>trajets de l'utilisateur]
+        CFG[JourneyRepository<br/>trajets stockés en JSON]
         SNAP --> PS
         RP --> MOD
         CFG --> MOD
@@ -116,7 +122,78 @@ flowchart TB
     VM --> CFG
     PC -. implémente .-> PS
     PC --> API[(API PRIM<br/>stop-monitoring)]
+    AC --> NC
+    NC -. implémente .-> TS
+    NC --> NAV[(API PRIM<br/>Navitia)]
 ```
+
+### Écrans et navigation
+
+Un menu burger donne accès à deux écrans de premier niveau. La navigation est une simple pile d'écrans
+(`AppNavigator`), sans bibliothèque, et le bouton retour d'Android la dépile.
+
+```mermaid
+flowchart LR
+    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
+    H -- Créer l'aller --> N
+    L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]
+    L -- Ajouter une option --> N
+    L -- Régler --> E[Réglage d'une option<br/>marches, marges, fréquence]
+    N -- Enregistrer --> L
+    E -- Enregistrer --> L
+```
+
+L'application gère **deux déplacements au plus : l'Aller et le Retour** (`JourneyRole`, porté par l'id `aller` /
+`retour` ; format JSON inchangé). Créer un trajet d'un rôle déjà présent le remplace (`withJourney`).
+« Ajouter une option » réutilise l'écran de propositions : les options dont l'enchaînement (ligne, montée, descente)
+est déjà présent sont masquées (`RouteOption.signature`), et les lieux saisis complètent un trajet qui n'en avait pas.
+
+Tous les écrans partagent le même état des trajets (`JourneyStore`) : une marge modifiée dans « Mes trajets »
+est enregistrée dans le fichier et recalculée sur l'écran principal, sans appel API si les gares n'ont pas changé.
+
+Coût en appels :
+- prochains passages : 1 appel par gare et par rafraîchissement (ex. 9 gares, soit environ 111 rafraîchissements
+  par jour) ;
+- Navitia : 1 appel par recherche de lieu ou de propositions, et 1 appel pour la liste des lignes à exclure
+  (à la demande, une fois par écran). Changer un filtre ne coûte rien. Le quota restant est affiché pendant la création.
+
+### Recherche d'options (Navitia, pour la configuration)
+
+Navitia ne sert qu'à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais
+lors d'un rafraîchissement. Les options produites utilisent les identifiants de stop-monitoring, et le moteur
+les calcule ensuite en temps réel comme les autres.
+
+```mermaid
+sequenceDiagram
+    participant U as Utilisateur (étape 3)
+    participant N as NavitiaClient
+    participant API as Navitia (PRIM)
+    participant M as NavitiaJourneyMapper
+    U->>N: searchPlaces("Taverny")
+    N->>API: GET places?q=Taverny
+    API-->>N: lieux (gares, adresses, POI)
+    U->>N: findOptions(départ, arrivée, lundi 8 h, lignes exclues)
+    N->>API: GET journeys (horaire théorique, sans tracés)
+    API-->>N: itinéraires
+    N->>M: conversion
+    M-->>U: TripProposal (RouteOption + horaires d'exemple)
+    Note over U: personnalisation puis enregistrement<br/>via JourneyRepository
+```
+
+Règles de conversion (`NavitiaJourneyMapper`) :
+
+| Navitia | Plan B |
+|---|---|
+| Code `netex_monomodal_stopplace` du `stop_point` (`monomodalStopPlace:480289`) | Arrêt `STIF:StopArea:SP:480289:` (gares, métro, tram, bus) |
+| `line:IDFM:C01737` | `STIF:Line::C01737:` |
+| Marche initiale / finale | `Walk`, arrondie à la minute supérieure |
+| Section `public_transport` | `Ride`, `typicalRide` = durée de la section |
+| Marche de correspondance (`transfer`) | `transferMargin`, arrondie à la minute supérieure, 2 min minimum ; `stay_in` → 0 |
+| Métro, tram, bus | `directionFilter` = direction sans la commune ; `fallbackHeadway` 5 / 8 / 15 min |
+| Itinéraire à pied seulement, section absurde (durée ≤ 0), arrêt sans zone d'arrêt | Écarté |
+| Filtre « Sans trains / RER / métros / trams » | `forbidden_uris[]=physical_mode:LocalTrain` et `Train` / `RapidTransit` / `Metro` / `Tramway` |
+| Ligne exclue (`STIF:Line::C01728:`) | `forbidden_uris[]=line:IDFM:C01728` |
+| Même enchaînement (ligne, montée, descente) plusieurs fois | Un seul exemplaire |
 
 ### Flux d'un rafraîchissement
 
@@ -155,8 +232,8 @@ sequenceDiagram
   (pour les appels parallèles de `fetchSnapshot`).
 - **Le moteur est une fonction pure** : entrée = option + passages + instant courant, sortie = résultat.
   Le temps courant est toujours passé en paramètre (via `java.time.Clock` dans l'application)
-- **La source de données est une interface** (`PassagesSource`). `PrimClient` en est une implémentation ;
-  une autre source peut la remplacer sans toucher au moteur.
+- **Les sources de données sont des interfaces** (`PassagesSource`, `TripSearchSource`). `PrimClient` et
+  `NavitiaClient` en sont des implémentations ; une autre source (autre ville) peut les remplacer sans toucher au moteur.
 - **Interrogation par arrêt, pas par option** : les arrêts de toutes les options d'un déplacement sont
   dédoublonnés et interrogés une seule fois chacun, en parallèle.
 - **Un arrêt en échec n'empêche pas les autres** : l'erreur est reportée dans `PassagesSnapshot.errors`.
@@ -261,6 +338,21 @@ Paramètres importants d'un `Ride` :
 | `transferMargin` | Temps de correspondance avant ce segment (marche entre quais) : dépend de la vitesse de marche |
 | `directionFilter` | Optionnel : sous-chaîne de la destination, utile seulement quand l'arrêt de descente n'a pas de données |
 
+### Stockage local des trajets
+
+Les déplacements (Aller, Retour…) et leurs options sont stockés dans un **fichier JSON privé de l'app**
+(`files/journeys.json`), via l'interface `JourneyRepository` (`core/.../source/JourneyRepository.kt`).
+
+- Implémentation : `FileJourneyRepository` (`core/.../config/`). Au premier lancement, le fichier est initialisé
+  avec l'asset `default_journeys.json` s'il existe (versions debug uniquement, `app/src/debug/assets/`).
+- Format : `JourneyConfigCodec`, `{"version": 1, "journeys": [...]}`. Les noms de champs sont figés par
+  `@SerialName` (`duration_s`, `line_ref`, `board_stop_ref`…), les durées sont en secondes.
+- **Faire évoluer le format** : ajouter un champ avec une valeur par défaut ne demande rien. Pour tout autre
+  changement, incrémenter `CURRENT_VERSION` et ajouter une migration JSON → JSON dans `JourneyConfigCodec`.
+  Le fichier de référence `core/src/test/resources/journeys_v1.json` garantit que les données déjà enregistrées
+  restent lisibles : ne jamais le modifier.
+- Voir le fichier sur l'émulateur : `adb shell run-as com.example.planb cat files/journeys.json`.
+
 ## Backend
 ### Algorithme
 
@@ -312,14 +404,6 @@ Choix de la meilleure option :
 - à 1 minute près, départage par : moins de correspondances, puis temps réel plutôt qu'estimé ;
 - `rank` classe les options de la meilleure à la moins bonne, les options impossibles en dernier.
 
-Trajets Aller et Retour :
-
-- `HardcodedJourneys.ALL = listOf(ALLER, RETOUR)` ; l'écran de debug a un sélecteur Aller / Retour.
-- Au Retour, les options partent de gares différentes : chacune a son propre « Partir à ».
-- Les deux trajets utilisent les mêmes gares (une zone d'arrêt couvre les deux sens) : basculer réutilise
-  les données si elles ont moins de 60 s (`PassagesSnapshot.canServe`), sans nouvel appel API.
-  Le bouton Rafraîchir interroge toujours l'API.
-
 ### API PRIM
 
 - Endpoint utilisé : `GET https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=<id>`,
@@ -328,6 +412,14 @@ Trajets Aller et Retour :
   Les identifiants de quai (`STIF:StopPoint:Q:<id>:`) renvoient 0 passage pour ces gares.
 - Les identifiants de zone d'arrêt se trouvent dans le jeu de données ouvert `zones-d-arrets`
 - Codes d'erreur gérés : 401/403 (clé refusée), 429 (quota atteint).
+
+Quotas PRIM :   
+
+| API | Quota | Usage dans l'app |
+|---|---|---|
+| Prochains passages (stop-monitoring) | 1 000 requêtes/jour | 1 appel par arrêt et par rafraîchissement |
+| Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options |
+
 
 ---
 ## Author

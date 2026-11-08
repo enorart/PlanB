@@ -1,22 +1,42 @@
 package com.example.core.model
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.time.Duration
 
+// Modèle persistant (fichier JSON, voir config/JourneyConfigCodec). Les @SerialName figent les noms
+// des champs dans le fichier : renommer une propriété Kotlin ne casse pas les données enregistrées.
+// Toute modification incompatible du format demande une migration (JourneyConfigCodec).
+
 /** Un déplacement récurrent ("Aller", "Retour") et ses options de trajet. */
+@Serializable
 data class Journey(
-    val id: String,
-    val name: String,
-    val options: List<RouteOption>,
+    @SerialName("id") val id: String,
+    @SerialName("name") val name: String,
+    @SerialName("options") val options: List<RouteOption>,
+    /** Lieu de départ choisi à la création (null pour un trajet saisi à la main) : sert à « Créer le retour ». */
+    @SerialName("origin") val origin: JourneyPlace? = null,
+    /** Lieu d'arrivée choisi à la création. */
+    @SerialName("destination") val destination: JourneyPlace? = null,
 ) {
     /** Arrêts à interroger pour toutes les options (dédoublonnés). */
     val stopRefs: Set<String> get() = options.flatMap { it.stopRefs }.toSet()
 }
 
+/** Lieu (adresse, gare…) d'un déplacement, mémorisé pour relancer une recherche. */
+@Serializable
+data class JourneyPlace(
+    @SerialName("name") val name: String,
+    @SerialName("lon") val lon: Double,
+    @SerialName("lat") val lat: Double,
+)
+
 /** Une façon de faire le déplacement : une suite ordonnée de segments. */
+@Serializable
 data class RouteOption(
-    val id: String,
-    val name: String,
-    val segments: List<Segment>,
+    @SerialName("id") val id: String,
+    @SerialName("name") val name: String,
+    @SerialName("segments") val segments: List<Segment>,
 ) {
     /** Arrêts à interroger pour cette option (montée et descente de chaque Ride). */
     val stopRefs: Set<String>
@@ -25,31 +45,41 @@ data class RouteOption(
             .toSet()
 }
 
+/** Segment d'une option. Dans le fichier, le champ "type" vaut "walk" ou "ride". */
+@Serializable
 sealed interface Segment {
 
-    data class Walk(val duration: Duration, val label: String) : Segment
+    @Serializable
+    @SerialName("walk")
+    data class Walk(
+        @SerialName("duration_s") @Serializable(with = DurationSecondsSerializer::class) val duration: Duration,
+        @SerialName("label") val label: String,
+    ) : Segment
 
+    @Serializable
+    @SerialName("ride")
     data class Ride(
         /** Identifiant ligne PRIM, ex. "STIF:Line::C01737:". */
-        val lineRef: String,
+        @SerialName("line_ref") val lineRef: String,
         /** Libellé affiché, ex. "H", "RER D". */
-        val lineLabel: String,
+        @SerialName("line_label") val lineLabel: String,
         /** MonitoringRef de l'arrêt de montée (zone d'arrêt pour les gares SNCF). */
-        val boardStopRef: String,
+        @SerialName("board_stop_ref") val boardStopRef: String,
         /** MonitoringRef de l'arrêt de descente. */
-        val alightStopRef: String,
-        val boardLabel: String,
-        val alightLabel: String,
+        @SerialName("alight_stop_ref") val alightStopRef: String,
+        @SerialName("board_label") val boardLabel: String,
+        @SerialName("alight_label") val alightLabel: String,
         /** Durée théorique, utilisée en repli si l'arrivée n'est pas trouvée en temps réel. */
-        val typicalRide: Duration,
+        @SerialName("typical_ride_s") @Serializable(with = DurationSecondsSerializer::class) val typicalRide: Duration,
         /** Marge avant CE segment quand on arrive d'un autre Ride (correspondance). */
+        @SerialName("transfer_margin_s") @Serializable(with = DurationSecondsSerializer::class)
         val transferMargin: Duration = Duration.ZERO,
         /**
          * Filtre optionnel : sous-chaîne attendue dans la destination du train.
          * Inutile quand l'arrêt de descente a des données (le sens est déduit du rapprochement
          * des trains), mais permet d'accepter une arrivée estimée quand elles manquent.
          */
-        val directionFilter: String? = null,
+        @SerialName("direction_filter") val directionFilter: String? = null,
         /**
          * Active le repli par fréquence, pour les lignes dont le temps réel ne couvre que quelques minutes
          * (métro : ~4 passages par quai). Si aucun passage connu ne convient, le départ est estimé
@@ -58,6 +88,7 @@ sealed interface Segment {
          * Cette valeur n'est utilisée que si la mesure est impossible (moins de 2 départs connus).
          * Null = pas de repli (le segment est impossible sans donnée temps réel).
          */
+        @SerialName("fallback_headway_s") @Serializable(with = DurationSecondsSerializer::class)
         val fallbackHeadway: Duration? = null,
     ) : Segment
 }

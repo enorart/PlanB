@@ -1,7 +1,5 @@
 package com.example.prim
 
-import com.example.core.config.HardcodedJourneys.Lines
-import com.example.core.config.HardcodedJourneys.Stops
 import com.example.core.engine.RoutePlanner
 import com.example.core.model.PlanStatus
 import com.example.core.model.RouteOption
