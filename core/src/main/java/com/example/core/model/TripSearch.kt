@@ -53,6 +53,26 @@ data class SearchFilters(
     val isEmpty: Boolean get() = excludedModes.isEmpty() && excludedLineRefs.isEmpty()
 }
 
+/**
+ * Gare (ou station) desservie par une ligne, pour composer une option à la main.
+ * [stopRef] : zone d'arrêt de stop-monitoring ("STIF:StopArea:SP:43078:") ; [searchId] : identifiant à donner au
+ * calculateur pour vérifier un trajet (zone Navitia, qui couvre les quais des deux sens).
+ */
+data class LineStop(
+    val name: String,
+    val stopRef: String,
+    val searchId: String,
+)
+
+/** Résultat de la vérification d'un trajet sur une seule ligne, sans changement. */
+sealed interface RideCheck {
+    /** Trajet possible : [ride] est prêt à être enregistré (durée, libellés, filtre de direction) ; horaires d'exemple. */
+    data class Ok(val ride: Segment.Ride, val departure: Instant, val arrival: Instant) : RideCheck
+
+    /** Aucun train de cette ligne ne va de la gare de montée à la gare de descente. */
+    data class Impossible(val reason: String) : RideCheck
+}
+
 /** Quota d'appels lu dans les en-têtes de la dernière réponse (null si absent). */
 data class ApiQuota(
     val remainingToday: Int?,

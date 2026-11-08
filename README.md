@@ -78,6 +78,7 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution) |
 | core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options |
 | app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia |
+| app | OptionEditorViewModelTest | Option créée à la main (H + H), train impossible, modification sans appel, doublon |
 
 Les réponses réelles de l'API utilisées par les tests sont dans `prim/src/test/resources/fixtures/`.
 
@@ -138,7 +139,8 @@ flowchart LR
     H -- Créer l'aller --> N
     L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]
     L -- Ajouter une option --> N
-    L -- Régler --> E[Réglage d'une option<br/>marches, marges, fréquence]
+    L -- Créer à la main / Modifier --> E
+    E[Éditeur d'option<br/>trains, marches, marges,<br/>vérification Navitia]
     N -- Enregistrer --> L
     E -- Enregistrer --> L
 ```
@@ -147,6 +149,13 @@ L'application gère **deux déplacements au plus : l'Aller et le Retour** (`Jour
 `retour` ; format JSON inchangé). Créer un trajet d'un rôle déjà présent le remplace (`withJourney`).
 « Ajouter une option » réutilise l'écran de propositions : les options dont l'enchaînement (ligne, montée, descente)
 est déjà présent sont masquées (`RouteOption.signature`), et les lieux saisis complètent un trajet qui n'en avait pas.
+
+**Éditeur d'option** (« Créer à la main », « Modifier ») : un train = une ligne, une gare de montée, une gare de
+descente. Chaque train ajouté ou modifié est vérifié par 1 appel Navitia (`checkRide` : `journeys` limité à la ligne,
+sans changement, entre les zones `stop_area`), qui fournit aussi la durée, les libellés et le filtre de direction.
+La vérification se fait train par train : un calcul sur le trajet entier choisirait ses propres gares de
+correspondance (ex. Saint-Leu-la-Forêt au lieu d'Épinay). Un train impossible bloque l'enregistrement ; changer une
+marge ou une marche ne coûte aucun appel.
 
 Tous les écrans partagent le même état des trajets (`JourneyStore`) : une marge modifiée dans « Mes trajets »
 est enregistrée dans le fichier et recalculée sur l'écran principal, sans appel API si les gares n'ont pas changé.

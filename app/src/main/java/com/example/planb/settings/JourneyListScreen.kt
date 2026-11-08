@@ -35,6 +35,7 @@ fun JourneyListScreen(
     journeys: List<Journey>?,
     onCreate: (JourneyRole) -> Unit,
     onAddOptions: (JourneyRole, Journey) -> Unit,
+    onCreateOption: (Journey) -> Unit,
     onEditOption: (Journey, RouteOption) -> Unit,
     onDeleteOption: (Journey, RouteOption) -> Unit,
     onDeleteJourney: (Journey) -> Unit,
@@ -58,6 +59,7 @@ fun JourneyListScreen(
                     JourneyCard(
                         journey,
                         onAddOptions = { onAddOptions(role, journey) },
+                        onCreateOption = { onCreateOption(journey) },
                         onEditOption = { onEditOption(journey, it) },
                         onDeleteOption = { onDeleteOption(journey, it) },
                         onDelete = { deleting = journey },
@@ -82,6 +84,7 @@ fun JourneyListScreen(
 private fun JourneyCard(
     journey: Journey,
     onAddOptions: () -> Unit,
+    onCreateOption: () -> Unit,
     onEditOption: (RouteOption) -> Unit,
     onDeleteOption: (RouteOption) -> Unit,
     onDelete: () -> Unit,
@@ -108,15 +111,16 @@ private fun JourneyCard(
                         Text(option.name, style = MaterialTheme.typography.titleMedium)
                         OptionDetails(option)
                     }
-                    TextButton(onClick = { onEditOption(option) }) { Text("Régler") }
+                    TextButton(onClick = { onEditOption(option) }) { Text("Modifier") }
                     TextButton(onClick = { onDeleteOption(option) }) { Text("✕") }
                 }
             }
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onAddOptions) { Text("Ajouter une option") }
-                OutlinedButton(onClick = onDelete) { Text("Supprimer") }
+                OutlinedButton(onClick = onCreateOption) { Text("Créer à la main") }
             }
+            OutlinedButton(onClick = onDelete) { Text("Supprimer le trajet") }
         }
     }
 }

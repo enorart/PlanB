@@ -21,8 +21,13 @@ sealed interface Screen {
         /** Jeton unique par ouverture : chaque visite a son propre formulaire (ViewModel). */
         val token: Long = nextToken++,
     ) : Screen
-    /** Réglage d'une option (marches, correspondances, fréquence). */
-    data class EditOption(val journeyId: String, val optionId: String) : Screen
+    /** Éditeur d'une option : segments, réglages, vérification ([optionId] null = nouvelle option, créée à la main). */
+    data class EditOption(
+        val journeyId: String,
+        val optionId: String?,
+        /** Jeton unique par ouverture : chaque visite a son propre brouillon (ViewModel). */
+        val token: Long = nextToken++,
+    ) : Screen
 
     /** Écran de premier niveau (accessible depuis le menu burger). */
     val isRoot: Boolean get() = this == Home || this == Journeys

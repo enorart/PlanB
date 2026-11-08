@@ -39,9 +39,9 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
 - Widget, AlarmManager, WorkManager, foreground service (→ v2).
 - Room (le stockage reste un fichier JSON versionné, `FileJourneyRepository`).
 - Bus (exclus des propositions Navitia pour l'instant).
-- Prochaine étape (détail dans `PROGRESS.md`) :
-  **option créée à la main** (gares, lignes, changements) avec vérification de faisabilité (Navitia
-     `allowed_id[]`, puis stop-monitoring). Couvre le changement d'arrêt de correspondance.
+- Éditeur de segments (fait, session 10) : option créée à la main ou modifiée (`OptionEditorViewModel`), chaque train
+  vérifié par 1 appel Navitia (`checkRide` : une ligne, `max_nb_transfers=0`, zones `stop_area`), enregistrement
+  bloqué si un train est impossible. Prochaines pistes dans `PROGRESS.md`.
 - Geofencing, serveur intermédiaire.
 - Navitia sert uniquement à configurer les options (`NavitiaClient`, `TripSearchSource`), jamais au rafraîchissement.
 
@@ -246,7 +246,7 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 
 - v0 : premier appel stop-monitoring sur une gare, réponse affichée. *(validation de l'accès)*
 - **v1 : modèle + moteur + trajets paramétrables (Navitia) + écrans.** ← en cours
-  (reste : option créée à la main)
+  (reste : fixture de semaine, usage réel)
 - v2 : widget (RemoteViews + `Chronometer` en décompte), plages horaires (AlarmManager),
   mode manuel temporaire (foreground service), rafraîchissement adaptatif, cache par arrêt (30–60 s).
 - v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.

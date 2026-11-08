@@ -72,6 +72,41 @@ class JourneyEditingTest {
         assertEquals(journey.origin, updated.origin)
     }
 
+    private fun h(from: String, to: String) = Segment.Ride("L:H", "H", "S:$from", "S:$to", from, to, min(10))
+
+    @Test
+    fun `retirer le T8 de H + H + T8 - il reste H + H, marches fusionnees et libelles a jour`() {
+        val t8 = Segment.Ride("L:T8", "T8", "S:SDG", "S:PDP", "Saint-Denis - Gare", "Porte de Paris", min(6), transferMargin = min(4))
+        val option = RouteOption(
+            "x", "H + H + T8",
+            listOf(Segment.Walk(min(8), "Domicile → Taverny"), h("Taverny", "Épinay"), h("Épinay", "Saint-Denis"), t8, Segment.Walk(min(3), "Porte de Paris → Travail")),
+        )
+        val edited = option.withoutSegment(3).withSegment(3, Segment.Walk(min(15), "")).normalized("Domicile", "Travail")
+        assertEquals("H + H", edited.autoName())
+        assertEquals(4, edited.segments.size)
+        assertEquals(Segment.Walk(min(8), "Domicile → Taverny"), edited.segments.first())
+        assertEquals(Segment.Walk(min(15), "Saint-Denis → Travail"), edited.segments.last())
+    }
+
+    @Test
+    fun `option vide puis trajets ajoutes - marches au debut et a la fin`() {
+        val empty = RouteOption("n", "", emptyList()).normalized()
+        assertEquals(listOf(Segment.Walk(Duration.ZERO, ""), Segment.Walk(Duration.ZERO, "")), empty.segments)
+        val built = empty.withRideAdded(h("Taverny", "Épinay")).withRideAdded(h("Épinay", "Saint-Denis")).normalized(null, "Travail")
+        assertEquals(listOf("Walk", "Ride", "Ride", "Walk"), built.segments.map { it::class.simpleName })
+        assertEquals("Départ → Taverny", (built.segments.first() as Segment.Walk).label)
+        assertEquals("Saint-Denis → Travail", (built.segments.last() as Segment.Walk).label)
+    }
+
+    @Test
+    fun `retirer le seul trajet entre deux marches - une seule marche, durees additionnees`() {
+        val option = RouteOption("x", "H", listOf(Segment.Walk(min(5), "a"), h("A", "B"), Segment.Walk(min(7), "b")))
+        val edited = option.withoutSegment(1).normalized()
+        assertEquals(min(12), (edited.segments.first() as Segment.Walk).duration)
+        assertEquals(2, edited.segments.size)   // marche fusionnée + marche finale vide
+        assertEquals("Option", edited.autoName())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `segment du mauvais type - erreur`() {
         option.withWalk(1, min(3))

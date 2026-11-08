@@ -5,7 +5,9 @@ import com.example.core.config.JourneyStore
 import com.example.core.model.ApiQuota
 import com.example.core.model.Journey
 import com.example.core.model.JourneyPlace
+import com.example.core.model.LineStop
 import com.example.core.model.Place
+import com.example.core.model.RideCheck
 import com.example.core.model.RouteOption
 import com.example.core.model.SearchFilters
 import com.example.core.model.Segment
@@ -72,6 +74,9 @@ class NewJourneyViewModelTest {
             return results(filters)
         }
         override suspend fun listLines(): List<TransitLine> { lineCalls++; return lines }
+        override suspend fun lineStops(lineRef: String): List<LineStop> = emptyList()
+        override suspend fun checkRide(lineRef: String, board: LineStop, alight: LineStop, at: Instant): RideCheck =
+            RideCheck.Impossible("non utilisé")
     }
 
     private class MemoryRepository(var stored: List<Journey> = emptyList()) : JourneyRepository {

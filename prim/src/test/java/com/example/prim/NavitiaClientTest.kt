@@ -1,7 +1,9 @@
 package com.example.prim
 
 import com.example.core.model.ApiQuota
+import com.example.core.model.LineStop
 import com.example.core.model.Place
+import com.example.core.model.RideCheck
 import com.example.core.model.SearchFilters
 import com.example.core.model.TransitMode
 import io.ktor.client.HttpClient
@@ -114,6 +116,79 @@ class NavitiaClientTest {
         // Mêmes identifiants que les options : la ligne H est celle de la configuration.
         assertEquals(setOf("STIF:Line::C01737:"), lines.single { it.label == "H" }.refs)
         assertEquals(listOf(TransitMode.TRAIN, TransitMode.RER, TransitMode.METRO, TransitMode.TRAM), lines.map { it.mode }.distinct())
+    }
+
+    @Test
+    fun `gares d'une ligne - une par zone d'arret, zone Navitia pour la recherche`() = runTest {
+        var seen: HttpRequestData? = null
+        // Vraies réponses (08/11/2026) : H = 50 gares ; M14 = 42 arrêts, 2 quais par station.
+        val h = client(HttpStatusCode.OK, Fixtures.read("navitia/stop_points_ligne-H.json")) { seen = it }
+            .lineStops("STIF:Line::C01737:")
+        assertTrue(seen!!.url.encodedPath.endsWith("/lines/line:IDFM:C01737/stop_points"))
+        assertEquals("1", seen!!.url.parameters["depth"])
+        assertEquals(50, h.size)
+        assertEquals(LineStop("Épinay - Villetaneuse", "STIF:StopArea:SP:43078:", "stop_area:IDFM:65227"), h.single { it.name.startsWith("Épinay") })
+        assertEquals("Auvers-sur-Oise", h.first().name)   // triées par nom
+
+        val m14 = client(HttpStatusCode.OK, Fixtures.read("navitia/stop_points_ligne-M14.json")).lineStops("STIF:Line::C01384:")
+        assertEquals(21, m14.size)   // une entrée par station, pas par quai
+        assertEquals("STIF:StopArea:SP:480289:", m14.single { it.name == "Saint-Ouen" }.stopRef)
+    }
+
+    private val taverny = LineStop("Taverny", "STIF:StopArea:SP:43206:", "stop_area:IDFM:66557")
+    private val epinay = LineStop("Épinay - Villetaneuse", "STIF:StopArea:SP:43078:", "stop_area:IDFM:65227")
+    private val saintDenis = LineStop("Saint-Denis", "STIF:StopArea:SP:412743:", "stop_area:IDFM:72323")
+
+    @Test
+    fun `verification d'un trajet - une ligne, sans changement, trajet pret a enregistrer`() = runTest {
+        var seen: HttpRequestData? = null
+        val check = client(HttpStatusCode.OK, Fixtures.read("navitia/journeys_segment_taverny_epinay_H.json")) { seen = it }
+            .checkRide("STIF:Line::C01737:", taverny, epinay, monday8h)
+        val params = seen!!.url.parameters
+        assertEquals("stop_area:IDFM:66557", params["from"])
+        assertEquals("stop_area:IDFM:65227", params["to"])
+        assertEquals(listOf("line:IDFM:C01737"), params.getAll("allowed_id[]"))
+        assertEquals("0", params["max_nb_transfers"])
+        assertEquals("none", params["direct_path"])
+        assertEquals("base_schedule", params["data_freshness"])
+
+        val ok = check as RideCheck.Ok
+        assertEquals(Instant.parse("2026-11-09T07:05:40Z"), ok.departure)   // 08:05:40 à Paris
+        assertEquals(Instant.parse("2026-11-09T07:27:00Z"), ok.arrival)
+        assertEquals("H", ok.ride.lineLabel)
+        assertEquals("STIF:StopArea:SP:43206:", ok.ride.boardStopRef)
+        assertEquals("STIF:StopArea:SP:43078:", ok.ride.alightStopRef)
+        assertEquals(java.time.Duration.ofSeconds(1280), ok.ride.typicalRide)
+        assertNull(ok.ride.directionFilter)   // train : sens déduit du temps réel
+    }
+
+    @Test
+    fun `H + H via Epinay - le second H trouve a l'heure de la correspondance`() = runTest {
+        // Arrivée à Épinay 08:27 ; segment 2 cherché à partir de 08:28 (vraie réponse).
+        val check = client(HttpStatusCode.OK, Fixtures.read("navitia/journeys_segment_epinay_saint-denis_H_0828.json"))
+            .checkRide("STIF:Line::C01737:", epinay, saintDenis, Instant.parse("2026-11-09T07:28:00Z")) as RideCheck.Ok
+        assertEquals(Instant.parse("2026-11-09T07:33:30Z"), check.departure)
+        assertEquals(Instant.parse("2026-11-09T07:36:20Z"), check.arrival)
+    }
+
+    @Test
+    fun `verification d'un trajet metro - filtre de direction et frequence de secours`() = runTest {
+        val saintOuen = LineStop("Saint-Ouen", "STIF:StopArea:SP:480289:", "stop_area:IDFM:72126")
+        val pleyel = LineStop("Saint-Denis - Pleyel", "STIF:StopArea:SP:490775:", "stop_area:IDFM:490784")
+        val ok = client(HttpStatusCode.OK, Fixtures.read("navitia/journeys_segment_saint-ouen_pleyel_M14.json"))
+            .checkRide("STIF:Line::C01384:", saintOuen, pleyel, monday8h) as RideCheck.Ok
+        assertEquals("M14", ok.ride.lineLabel)
+        assertEquals("Saint-Denis - Pleyel", ok.ride.directionFilter)
+        assertEquals(java.time.Duration.ofMinutes(5), ok.ride.fallbackHeadway)
+    }
+
+    @Test
+    fun `verification d'un trajet - ligne qui ne dessert pas la gare, impossible sans exception`() = runTest {
+        val gareDuNord = LineStop("Gare du Nord", "STIF:StopArea:SP:462394:", "stop_area:IDFM:71410")
+        val check = client(HttpStatusCode.NotFound, Fixtures.read("navitia/journeys_segment_taverny_gare-du-nord_RER-D_no-solution.json"))
+            .checkRide("STIF:Line::C01728:", taverny, gareDuNord, monday8h)
+        assertTrue(check is RideCheck.Impossible)
+        assertTrue((check as RideCheck.Impossible).reason.contains("Taverny"))
     }
 
     @Test

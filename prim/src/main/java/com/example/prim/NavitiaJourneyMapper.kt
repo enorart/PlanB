@@ -1,7 +1,9 @@
 package com.example.prim
 
 import com.example.core.config.signature
+import com.example.core.model.LineStop
 import com.example.core.model.Place
+import com.example.core.model.RideCheck
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.core.model.TransitLine
@@ -38,6 +40,49 @@ object NavitiaJourneyMapper {
     internal fun parseJourneys(body: String): JourneysResponseDto = json.decodeFromString(JourneysResponseDto.serializer(), body)
     internal fun parsePlaces(body: String): PlacesResponseDto = json.decodeFromString(PlacesResponseDto.serializer(), body)
     internal fun parseLines(body: String): LinesResponseDto = json.decodeFromString(LinesResponseDto.serializer(), body)
+    internal fun parseStopPoints(body: String): StopPointsResponseDto =
+        json.decodeFromString(StopPointsResponseDto.serializer(), body)
+
+    /**
+     * Gares d'une ligne, une par zone d'arrêt (le métro a un `stop_point` par quai, même code), triées par nom.
+     * Le calculateur est interrogé avec la zone Navitia (`stop_area`), qui couvre les quais des deux sens :
+     * vérifié le 08/11/2026 sur le M14 (Saint-Ouen ↔ Saint-Denis - Pleyel) et la H.
+     */
+    internal fun toLineStops(response: StopPointsResponseDto): List<LineStop> = response.stopPoints
+        .mapNotNull { dto ->
+            val code = dto.codes.firstOrNull { it.type == "netex_monomodal_stopplace" }?.value
+                ?.removePrefix("monomodalStopPlace:")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            LineStop(
+                name = dto.name ?: return@mapNotNull null,
+                stopRef = "STIF:StopArea:SP:$code:",
+                searchId = dto.stopArea?.id ?: dto.id ?: return@mapNotNull null,
+            )
+        }
+        .distinctBy { it.stopRef }
+        .sortedBy { it.name.lowercase() }
+
+    /**
+     * Résultat de la vérification d'un trajet (`journeys` limité à une ligne, sans changement) : le premier itinéraire
+     * fait d'une seule section en transport sur cette ligne donne le trajet, construit comme pour les propositions.
+     */
+    internal fun toRideCheck(
+        response: JourneysResponseDto,
+        lineRef: String,
+        board: LineStop,
+        alight: LineStop,
+        zone: ZoneId = ZoneId.of("Europe/Paris"),
+    ): RideCheck {
+        for (journey in response.journeys) {
+            val sections = journey.sections.filter { it.type == "public_transport" }
+            val section = sections.singleOrNull() ?: continue
+            val ride = toRide(section) ?: continue
+            if (ride.lineRef != lineRef) continue
+            val departure = section.departureDateTime?.toInstant(zone) ?: continue
+            val arrival = section.arrivalDateTime?.toInstant(zone) ?: continue
+            return RideCheck.Ok(ride, departure, arrival)
+        }
+        return RideCheck.Impossible("Aucun train de cette ligne ne va de ${board.name} à ${alight.name} sans changement.")
+    }
 
     /** Modes physiques Navitia de chaque famille (les autres modes : navettes, funiculaire… ne sont pas filtrables). */
     internal val PHYSICAL_MODES: Map<TransitMode, List<String>> = mapOf(

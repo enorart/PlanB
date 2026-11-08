@@ -207,21 +207,13 @@ private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
             ) { Text("Exclure des lignes précises") }
             lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
             else -> {
-                lines.groupBy { it.mode }.forEach { (mode, modeLines) ->
-                    val wholeMode = mode in filters.excludedModes
-                    Text(mode.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        modeLines.forEach { line ->
-                            val excluded = wholeMode || line.refs.all { it in filters.excludedLineRefs }
-                            FilterChip(
-                                selected = excluded,
-                                enabled = !wholeMode,
-                                onClick = { vm.toggleLine(line) },
-                                label = { Text(if (excluded) "✕ ${line.label}" else line.label) },
-                            )
-                        }
-                    }
-                }
+                LineChips(
+                    lines,
+                    selected = { line -> line.mode in filters.excludedModes || line.refs.all { it in filters.excludedLineRefs } },
+                    enabled = { line -> line.mode !in filters.excludedModes },
+                    label = { line, excluded -> if (excluded) "✕ ${line.label}" else line.label },
+                    onClick = vm::toggleLine,
+                )
                 TextButton(onClick = { showLines = false }) { Text("Masquer les lignes") }
             }
         }

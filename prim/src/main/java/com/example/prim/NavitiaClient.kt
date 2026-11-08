@@ -1,7 +1,9 @@
 package com.example.prim
 
 import com.example.core.model.ApiQuota
+import com.example.core.model.LineStop
 import com.example.core.model.Place
+import com.example.core.model.RideCheck
 import com.example.core.model.SearchFilters
 import com.example.core.model.TransitLine
 import com.example.core.model.TripProposal
@@ -81,6 +83,41 @@ class NavitiaClient(
         }
         val body = read(response, allowNotFound = false)
         return decode { NavitiaJourneyMapper.toLines(NavitiaJourneyMapper.parseLines(body)) }
+    }
+
+    override suspend fun lineStops(lineRef: String): List<LineStop> {
+        val line = lineRef.toNavitiaLine() ?: throw PrimException("Ligne inconnue : $lineRef")
+        val response = httpClient.primGet("$baseUrl/lines/$line/stop_points", apiKey) {
+            parameter("count", 200)
+            parameter("depth", 1)   // nécessaire pour les codes et la zone de chaque arrêt
+        }
+        val body = read(response, allowNotFound = false)
+        return decode { NavitiaJourneyMapper.toLineStops(NavitiaJourneyMapper.parseStopPoints(body)) }
+    }
+
+    override suspend fun checkRide(lineRef: String, board: LineStop, alight: LineStop, at: Instant): RideCheck {
+        val line = lineRef.toNavitiaLine() ?: throw PrimException("Ligne inconnue : $lineRef")
+        val response = httpClient.primGet("$baseUrl/journeys", apiKey) {
+            parameter("from", board.searchId)
+            parameter("to", alight.searchId)
+            parameter("datetime", DATETIME.format(at.atZone(zone)))
+            parameter("data_freshness", "base_schedule")
+            parameter("disable_geojson", true)
+            // Une seule ligne, aucun changement, pas d'itinéraire à pied : le train dessert-il les deux gares dans ce sens ?
+            parameter("allowed_id[]", line)
+            parameter("max_nb_transfers", 0)
+            parameter("direct_path", "none")
+        }
+        val body = read(response, allowNotFound = true)
+        val parsed = decode { NavitiaJourneyMapper.parseJourneys(body) }
+        val error = parsed.error
+        return when {
+            error != null && error.id in NO_RESULT_ERRORS ->
+                RideCheck.Impossible("Aucun train de cette ligne ne va de ${board.name} à ${alight.name} sans changement.")
+            error != null -> throw PrimException("Erreur Navitia : ${error.id ?: "inconnue"}")
+            response.status.value == 404 -> throw PrimException("Erreur PRIM (HTTP 404)")
+            else -> NavitiaJourneyMapper.toRideCheck(parsed, lineRef, board, alight, zone)
+        }
     }
 
     /** Familles exclues → modes physiques ; lignes exclues → lignes Navitia (bus toujours exclus à part). */
