@@ -77,7 +77,7 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
             snapshot = fresh
             // Le déplacement affiché a pu changer pendant l'appel (sélection, modification dans les Paramètres).
             val current = _state.value.journey ?: journey
-            if (current.stopRefs.all { it in fresh.visitsByStop || it in fresh.errors }) {
+            if (fresh.covers(current)) {
                 compute(current, fresh)
             } else {
                 _state.update { it.copy(loading = false) }

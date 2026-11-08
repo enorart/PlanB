@@ -32,12 +32,12 @@ import androidx.compose.ui.unit.dp
 import com.example.core.config.isTransfer
 import com.example.core.model.LineStop
 import com.example.core.model.Segment
-import com.example.planb.debug.pretty
+import com.example.planb.ui.count
+import com.example.planb.ui.hhmm
+import com.example.planb.ui.minutesCeil
+import com.example.planb.ui.pretty
 import java.time.Duration
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
-private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Europe/Paris"))
 private val OK_GREEN = Color(0xFF2E7D32)
 
 /**
@@ -96,7 +96,7 @@ fun OptionEditorScreen(
         if (state.rides.isNotEmpty() && state.picker == null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(onClick = { vm.verify(all = true) }, enabled = !state.busy) {
-                    Text("Vérifier l'enchaînement (${state.rides.size} appel${if (state.rides.size > 1) "s" else ""})")
+                    Text("Vérifier l'enchaînement (${count(state.rides.size, "appel")})")
                 }
                 if (state.busy) CircularProgressIndicator(Modifier.size(24.dp))
             }
@@ -144,7 +144,7 @@ private fun RideCard(
                 RideStatus.Trusted -> Unit
                 RideStatus.Unchecked -> Text("À vérifier", style = MaterialTheme.typography.bodySmall)
                 is RideStatus.Ok -> Text(
-                    "✓ Vérifié · exemple ${HHMM.format(status.departure)} → ${HHMM.format(status.arrival)}",
+                    "✓ Vérifié · exemple ${status.departure.hhmm()} → ${status.arrival.hhmm()}",
                     color = OK_GREEN, style = MaterialTheme.typography.bodySmall,
                 )
                 is RideStatus.Impossible -> Text(status.reason, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -167,7 +167,7 @@ private fun RideCard(
             }
             if (!ride.typicalRide.isZero) {
                 Text(
-                    "Durée habituelle : ${ride.typicalRide.toMinutesCeil()} min (utilisée seulement si le temps réel manque)",
+                    "Durée habituelle : ${ride.typicalRide.minutesCeil()} min (utilisée seulement si le temps réel manque)",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -251,7 +251,7 @@ internal fun exampleText(state: OptionEditorState): String? {
         val ride = item.segment as? Segment.Ride ?: return@mapNotNull null
         val ok = item.status as? RideStatus.Ok ?: return null   // exemple complet seulement si tout est vérifié
         val wait = ok.wait?.takeIf { !it.isZero }?.let { "attente ${it.pretty()} · " }.orEmpty()
-        "$wait${ride.lineLabel} ${HHMM.format(ok.departure)} ${ride.boardLabel} → ${HHMM.format(ok.arrival)} ${ride.alightLabel}"
+        "$wait${ride.lineLabel} ${ok.departure.hhmm()} ${ride.boardLabel} → ${ok.arrival.hhmm()} ${ride.alightLabel}"
     }
     return if (parts.isEmpty()) null else "Exemple (prochain jour de semaine) : " + parts.joinToString(" · ")
 }
@@ -259,7 +259,7 @@ internal fun exampleText(state: OptionEditorState): String? {
 /** Compteur en minutes : « − 4 min + ». */
 @Composable
 private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) -> Unit, min: Long = 0) {
-    val minutes = value.toMinutesCeil()
+    val minutes = value.minutesCeil()
     Column {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,9 +269,6 @@ private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) 
         }
     }
 }
-
-/** Minutes arrondies au supérieur (les durées éditées sont toujours des minutes entières). */
-private fun Duration.toMinutesCeil(): Long = (seconds + 59) / 60
 
 /** Recherche insensible à la casse et aux accents (« epinay » trouve « Épinay - Villetaneuse »). */
 private fun String.normalizedForSearch(): String =

@@ -44,6 +44,7 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
   bloqué si un train est impossible. Prochaines pistes dans `PROGRESS.md`.
 - Geofencing, serveur intermédiaire.
 - Navitia sert uniquement à configurer les options (`NavitiaClient`, `TripSearchSource`), jamais au rafraîchissement.
+  Lignes et gares par ligne gardées en mémoire pour la session (`CachingTripSearch`).
 
 ## 3. Stack technique
 

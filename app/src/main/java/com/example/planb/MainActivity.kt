@@ -40,6 +40,7 @@ import com.example.planb.settings.OptionEditorViewModel
 import com.example.planb.settings.SettingsViewModel
 import com.example.planb.settings.addOptionsRequest
 import com.example.planb.settings.createRequest
+import com.example.planb.ui.createLabel
 import com.example.planb.ui.theme.PlanBTheme
 import kotlinx.coroutines.launch
 
@@ -120,8 +121,7 @@ private fun Screen.title(): String = when (this) {
     Screen.Journeys -> "Mes trajets"
     is Screen.NewJourney -> when {
         request.addToExisting -> "Ajouter une option (${request.role.label})"
-        request.role == JourneyRole.OUTBOUND -> "Créer l'aller"
-        else -> "Créer le retour"
+        else -> request.role.createLabel
     }
     is Screen.EditOption -> if (optionId == null) "Nouvelle option" else "Modifier l'option"
 }

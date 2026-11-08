@@ -8,20 +8,12 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.UUID
 
 // Modifications d'options et calculs d'affichage des Paramètres. Fonctions pures, testées dans :core.
 
-/** Quota journalier de stop-monitoring (mesuré, voir CLAUDE.md). */
-const val DEFAULT_DAILY_QUOTA = 1000
-
 /** Nombre d'appels stop-monitoring par rafraîchissement : un par gare, toutes options confondues. */
 val Journey.refreshCost: Int get() = stopRefs.size
-
-/** Nombre de rafraîchissements possibles par jour avec ce seul déplacement. */
-fun Journey.refreshesPerDay(dailyQuota: Int = DEFAULT_DAILY_QUOTA): Int =
-    if (refreshCost == 0) 0 else dailyQuota / refreshCost
-
-fun RouteOption.renamed(name: String): RouteOption = copy(name = name.trim().ifEmpty { this.name })
 
 /**
  * Enchaînement d'une option (ligne, montée, descente de chaque trajet) : deux options de même signature
@@ -30,6 +22,16 @@ fun RouteOption.renamed(name: String): RouteOption = copy(name = name.trim().ifE
 val RouteOption.signature: String
     get() = segments.filterIsInstance<Segment.Ride>()
         .joinToString(">") { "${it.lineRef}|${it.boardStopRef}|${it.alightStopRef}" }
+
+/** Identifiant stable dérivé de l'enchaînement : la même option garde le même id d'une recherche à l'autre. */
+fun RouteOption.stableId(): String = UUID.nameUUIDFromBytes(signature.toByteArray(Charsets.UTF_8)).toString()
+
+/** Remplace l'option de même identifiant, sinon l'ajoute à la fin. */
+fun Journey.withOption(option: RouteOption): Journey =
+    if (options.any { it.id == option.id }) copy(options = options.map { if (it.id == option.id) option else it })
+    else copy(options = options + option)
+
+fun Journey.withoutOption(optionId: String): Journey = copy(options = options.filter { it.id != optionId })
 
 /** Ajoute à la fin les options dont l'enchaînement n'est pas déjà présent. */
 fun Journey.withAddedOptions(added: List<RouteOption>): Journey {

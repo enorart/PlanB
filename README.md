@@ -77,6 +77,7 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | NavitiaJourneyMapperTest | Itinéraire Navitia → option : identifiants, marges, doublons, bout en bout avec le moteur |
 | prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution) |
 | core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options |
+| core | CachingTripSearchTest | Lignes et gares appelées une fois, recherches jamais en cache, échec non mémorisé |
 | app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia |
 | app | OptionEditorViewModelTest | Option créée à la main (H + H), train impossible, modification sans appel, doublon |
 
@@ -84,7 +85,7 @@ Les réponses réelles de l'API utilisées par les tests sont dans `prim/src/tes
 
 ## Architecture
 
-Trois modules Gradle, dépendance à sens unique : l'application dépend de `:prim`, qui dépend de `:core`.
+Trois modules Gradle : l'application dépend de `:prim`, qui dépend de `:core`.
 Le cœur métier ne connaît ni Android ni le réseau.
 
 ```mermaid
@@ -108,6 +109,7 @@ flowchart TB
         direction TB
         PS[[PassagesSource<br/>interface]]
         TS[[TripSearchSource<br/>interface]]
+        CTS[CachingTripSearch<br/>lignes et gares en mémoire] --> TS
         SNAP[fetchSnapshot<br/>appels parallèles par arrêt]
         RP[RoutePlanner<br/>moteur, fonction pure]
         MOD[model<br/>Journey, RouteOption, Segment,<br/>Visit, Itinerary, OptionPlan]
@@ -127,126 +129,6 @@ flowchart TB
     NC -. implémente .-> TS
     NC --> NAV[(API PRIM<br/>Navitia)]
 ```
-
-### Écrans et navigation
-
-Un menu burger donne accès à deux écrans de premier niveau. La navigation est une simple pile d'écrans
-(`AppNavigator`), sans bibliothèque, et le bouton retour d'Android la dépile.
-
-```mermaid
-flowchart LR
-    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
-    H -- Créer l'aller --> N
-    L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]
-    L -- Ajouter une option --> N
-    L -- Créer à la main / Modifier --> E
-    E[Éditeur d'option<br/>trains, marches, marges,<br/>vérification Navitia]
-    N -- Enregistrer --> L
-    E -- Enregistrer --> L
-```
-
-L'application gère **deux déplacements au plus : l'Aller et le Retour** (`JourneyRole`, porté par l'id `aller` /
-`retour` ; format JSON inchangé). Créer un trajet d'un rôle déjà présent le remplace (`withJourney`).
-« Ajouter une option » réutilise l'écran de propositions : les options dont l'enchaînement (ligne, montée, descente)
-est déjà présent sont masquées (`RouteOption.signature`), et les lieux saisis complètent un trajet qui n'en avait pas.
-
-**Éditeur d'option** (« Créer à la main », « Modifier ») : un train = une ligne, une gare de montée, une gare de
-descente. Chaque train ajouté ou modifié est vérifié par 1 appel Navitia (`checkRide` : `journeys` limité à la ligne,
-sans changement, entre les zones `stop_area`), qui fournit aussi la durée, les libellés et le filtre de direction.
-La vérification se fait train par train : un calcul sur le trajet entier choisirait ses propres gares de
-correspondance (ex. Saint-Leu-la-Forêt au lieu d'Épinay). Un train impossible bloque l'enregistrement ; changer une
-marge ou une marche ne coûte aucun appel.
-
-Tous les écrans partagent le même état des trajets (`JourneyStore`) : une marge modifiée dans « Mes trajets »
-est enregistrée dans le fichier et recalculée sur l'écran principal, sans appel API si les gares n'ont pas changé.
-
-Coût en appels :
-- prochains passages : 1 appel par gare et par rafraîchissement (ex. 9 gares, soit environ 111 rafraîchissements
-  par jour) ;
-- Navitia : 1 appel par recherche de lieu ou de propositions, et 1 appel pour la liste des lignes à exclure
-  (à la demande, une fois par écran). Changer un filtre ne coûte rien. Le quota restant est affiché pendant la création.
-
-### Recherche d'options (Navitia, pour la configuration)
-
-Navitia ne sert qu'à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais
-lors d'un rafraîchissement. Les options produites utilisent les identifiants de stop-monitoring, et le moteur
-les calcule ensuite en temps réel comme les autres.
-
-```mermaid
-sequenceDiagram
-    participant U as Utilisateur (étape 3)
-    participant N as NavitiaClient
-    participant API as Navitia (PRIM)
-    participant M as NavitiaJourneyMapper
-    U->>N: searchPlaces("Taverny")
-    N->>API: GET places?q=Taverny
-    API-->>N: lieux (gares, adresses, POI)
-    U->>N: findOptions(départ, arrivée, lundi 8 h, lignes exclues)
-    N->>API: GET journeys (horaire théorique, sans tracés)
-    API-->>N: itinéraires
-    N->>M: conversion
-    M-->>U: TripProposal (RouteOption + horaires d'exemple)
-    Note over U: personnalisation puis enregistrement<br/>via JourneyRepository
-```
-
-Règles de conversion (`NavitiaJourneyMapper`) :
-
-| Navitia | Plan B |
-|---|---|
-| Code `netex_monomodal_stopplace` du `stop_point` (`monomodalStopPlace:480289`) | Arrêt `STIF:StopArea:SP:480289:` (gares, métro, tram, bus) |
-| `line:IDFM:C01737` | `STIF:Line::C01737:` |
-| Marche initiale / finale | `Walk`, arrondie à la minute supérieure |
-| Section `public_transport` | `Ride`, `typicalRide` = durée de la section |
-| Marche de correspondance (`transfer`) | `transferMargin`, arrondie à la minute supérieure, 2 min minimum ; `stay_in` → 0 |
-| Métro, tram, bus | `directionFilter` = direction sans la commune ; `fallbackHeadway` 5 / 8 / 15 min |
-| Itinéraire à pied seulement, section absurde (durée ≤ 0), arrêt sans zone d'arrêt | Écarté |
-| Filtre « Sans trains / RER / métros / trams » | `forbidden_uris[]=physical_mode:LocalTrain` et `Train` / `RapidTransit` / `Metro` / `Tramway` |
-| Ligne exclue (`STIF:Line::C01728:`) | `forbidden_uris[]=line:IDFM:C01728` |
-| Même enchaînement (ligne, montée, descente) plusieurs fois | Un seul exemplaire |
-
-### Flux d'un rafraîchissement
-
-
-```mermaid
-sequenceDiagram
-    participant UI as DebugScreen
-    participant VM as DebugViewModel
-    participant S as fetchSnapshot
-    participant P as PrimClient
-    participant API as API PRIM
-    participant E as RoutePlanner
-
-    UI->>VM: refresh()
-    VM->>S: fetchSnapshot(journey, clock)
-    Note over S: arrêts dédoublonnés :<br/>Taverny, Gare du Nord, Stade de France
-    par un appel par arrêt, en parallèle
-        S->>P: nextVisits(Taverny)
-        P->>API: GET stop-monitoring?MonitoringRef=...
-        API-->>P: JSON SIRI Lite
-    and
-        S->>P: nextVisits(Gare du Nord)
-    and
-        S->>P: nextVisits(Stade de France)
-    end
-    P-->>S: List<Visit> (ou erreur par arrêt)
-    S-->>VM: PassagesSnapshot
-    VM->>E: plan(option, visitsByStop, now)
-    E-->>VM: OptionPlan (itinéraires + problèmes)
-    VM-->>UI: DebugUiState
-```
-
-### Principes de conception
-
-- **`:core` est indépendant** : aucune dépendance Android ni réseau. Il ne dépend que de `kotlinx-coroutines-core`
-  (pour les appels parallèles de `fetchSnapshot`).
-- **Le moteur est une fonction pure** : entrée = option + passages + instant courant, sortie = résultat.
-  Le temps courant est toujours passé en paramètre (via `java.time.Clock` dans l'application)
-- **Les sources de données sont des interfaces** (`PassagesSource`, `TripSearchSource`). `PrimClient` et
-  `NavitiaClient` en sont des implémentations ; une autre source (autre ville) peut les remplacer sans toucher au moteur.
-- **Interrogation par arrêt, pas par option** : les arrêts de toutes les options d'un déplacement sont
-  dédoublonnés et interrogés une seule fois chacun, en parallèle.
-- **Un arrêt en échec n'empêche pas les autres** : l'erreur est reportée dans `PassagesSnapshot.errors`.
-- **Injection de dépendances manuelle** via `AppContainer` (pas de Hilt en v1).
 
 ## Modèle de données
 
@@ -328,26 +210,7 @@ classDiagram
   Chaque itinéraire se décompose en temps de marche, de transport, de correspondance et d'attente,
   dont la somme est toujours égale à la durée totale (`walkTime + rideTime + transferTime + waitTime = duration`).
 
-Chronologie d'un trajet en transport (`RideLeg`) :
-
-```
-arrivée du train précédent --[transfer : marge de correspondance]--> readyAt (sur le quai)
-  --[wait : attente]--> departure --[rideDuration : trajet]--> arrival
-```
-
-Avant le premier train, il n'y a ni correspondance ni attente : l'heure de départ du domicile est calculée
-pour arriver pile au départ.
-
-Paramètres importants d'un `Ride` :
-
-| Champ | Rôle |
-|---|---|
-| `boardStopRef` / `alightStopRef` | Identifiants PRIM des arrêts de montée et de descente |
-| `typicalRide` | Durée théorique, utilisée seulement si l'arrivée n'est pas trouvée en temps réel |
-| `transferMargin` | Temps de correspondance avant ce segment (marche entre quais) : dépend de la vitesse de marche |
-| `directionFilter` | Optionnel : sous-chaîne de la destination, utile seulement quand l'arrêt de descente n'a pas de données |
-
-### Stockage local des trajets
+### Stockage local
 
 Les déplacements (Aller, Retour…) et leurs options sont stockés dans un **fichier JSON privé de l'app**
 (`files/journeys.json`), via l'interface `JourneyRepository` (`core/.../source/JourneyRepository.kt`).
@@ -429,6 +292,80 @@ Quotas PRIM :
 | Prochains passages (stop-monitoring) | 1 000 requêtes/jour | 1 appel par arrêt et par rafraîchissement |
 | Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options |
 
+## Frontend 
+
+### Écrans et navigation
+
+Un menu burger donne accès à deux écrans.
+```mermaid
+flowchart LR
+    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
+    H -- Créer l'aller --> N
+    L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]
+    L -- Ajouter une option --> N
+    L -- Créer à la main / Modifier --> E
+    E[Éditeur d'option<br/>trains, marches, marges,<br/>vérification Navitia]
+    N -- Enregistrer --> L
+    E -- Enregistrer --> L
+```
+
+L'application gère **deux déplacements au plus : l'Aller et le Retour** (`JourneyRole`, porté par l'id `aller` /
+`retour` ; format JSON inchangé). Créer un trajet d'un rôle déjà présent le remplace (`withJourney`).
+« Ajouter une option » réutilise l'écran de propositions : les options dont l'enchaînement (ligne, montée, descente)
+est déjà présent sont masquées (`RouteOption.signature`), et les lieux saisis complètent un trajet qui n'en avait pas.
+
+**Éditeur d'option** (« Créer à la main », « Modifier ») : un train = une ligne, une gare de montée, une gare de
+descente. Chaque train ajouté ou modifié est vérifié par 1 appel Navitia (`checkRide` : `journeys` limité à la ligne,
+sans changement, entre les zones `stop_area`), qui fournit aussi la durée, les libellés et le filtre de direction.
+La vérification se fait train par train : un calcul sur le trajet entier choisirait ses propres gares de
+correspondance (ex. Saint-Leu-la-Forêt au lieu d'Épinay). Un train impossible bloque l'enregistrement ; changer une
+marge ou une marche ne coûte aucun appel.
+
+Tous les écrans partagent le même état des trajets (`JourneyStore`) : une marge modifiée dans « Mes trajets »
+est enregistrée dans le fichier et recalculée sur l'écran principal, sans appel API si les gares n'ont pas changé.
+
+Coût en appels :
+- prochains passages : 1 appel par gare et par rafraîchissement (ex. 9 gares, soit environ 111 rafraîchissements
+  par jour) ;
+- Navitia : 1 appel par recherche de lieu ou de propositions, et 1 appel pour la liste des lignes à exclure
+  (à la demande, une fois par écran). Changer un filtre ne coûte rien. Le quota restant est affiché pendant la création.
+
+### Recherche d'options (Navitia)
+
+Navitia ne sert qu'à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais
+lors d'un rafraîchissement. Les options produites utilisent les identifiants de stop-monitoring, et le moteur calcul en temps réel.
+
+```mermaid
+sequenceDiagram
+    participant U as Utilisateur (étape 3)
+    participant N as NavitiaClient
+    participant API as Navitia (PRIM)
+    participant M as NavitiaJourneyMapper
+    U->>N: searchPlaces("Taverny")
+    N->>API: GET places?q=Taverny
+    API-->>N: lieux (gares, adresses, POI)
+    U->>N: findOptions(départ, arrivée, lundi 8 h, lignes exclues)
+    N->>API: GET journeys (horaire théorique, sans tracés)
+    API-->>N: itinéraires
+    N->>M: conversion
+    M-->>U: TripProposal (RouteOption + horaires d'exemple)
+    Note over U: personnalisation puis enregistrement<br/>via JourneyRepository
+```
+
+Règles de conversion (`NavitiaJourneyMapper`) :
+
+| Navitia | Moteur de l'application  |
+|---|--------------------------------------------------------------------------------------------|
+| Code `netex_monomodal_stopplace` du `stop_point` (`monomodalStopPlace:480289`) | Arrêt `STIF:StopArea:SP:480289:` (gares, métro, tram, bus)                                 |
+| `line:IDFM:C01737` | `STIF:Line::C01737:`                                                                       |
+| Marche initiale / finale | `Walk`, arrondie à la minute supérieure                                                    |
+| Section `public_transport` | `Ride`, `typicalRide` = durée de la section                                                |
+| Marche de correspondance (`transfer`) | `transferMargin`, arrondie à la minute supérieure, 2 min minimum ; `stay_in` → 0           |
+| Métro, tram, bus | `directionFilter` = direction sans la commune ; `fallbackHeadway` 5 / 8 / 15 min           |
+| Itinéraire à pied seulement, section absurde (durée ≤ 0), arrêt sans zone d'arrêt | Écarté                                                                                     |
+| Filtre « Sans trains / RER / métros / trams » | `forbidden_uris[]=physical_mode:LocalTrain` et `Train` / `RapidTransit` / `Metro` / `Tramway` |
+| Ligne exclue (`STIF:Line::C01728:`) | `forbidden_uris[]=line:IDFM:C01728`                                                        |
+| Même enchaînement (ligne, montée, descente) plusieurs fois | Un seul exemplaire                                                                         |
 
 ---
 ## Author

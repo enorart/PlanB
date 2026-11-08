@@ -43,13 +43,11 @@ import com.example.core.model.SearchFilters
 import com.example.core.model.TransitLine
 import com.example.core.model.TransitMode
 import com.example.core.model.TripProposal
-import com.example.planb.debug.pretty
+import com.example.planb.ui.count
+import com.example.planb.ui.hhmm
+import com.example.planb.ui.pretty
 import java.time.Duration
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Europe/Paris"))
 
 /** Création de l'Aller ou du Retour, ou ajout d'options : départ, arrivée, heure, propositions, choix. */
 @Composable
@@ -102,8 +100,8 @@ fun NewJourneyScreen(
         if (state.proposals.isNotEmpty()) {
             item {
                 Button(onClick = vm::save, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
-                    val count = "${state.selectedIds.size} option${if (state.selectedIds.size > 1) "s" else ""}"
-                    Text(if (state.request.addToExisting) "Ajouter $count" else "Enregistrer $count")
+                    val options = count(state.selectedIds.size, "option")
+                    Text(if (state.request.addToExisting) "Ajouter $options" else "Enregistrer $options")
                 }
                 Text(
                     "Les temps de marche et de correspondance se règlent ensuite dans « Mes trajets ».",
@@ -169,7 +167,7 @@ private fun ProposalCard(
             val duration = Duration.between(proposal.departure, proposal.arrival)
             OptionDetails(proposal.option)
             Text(
-                "Exemple : ${HHMM.format(proposal.departure)} → ${HHMM.format(proposal.arrival)} · ${duration.pretty()}",
+                "Exemple : ${proposal.departure.hhmm()} → ${proposal.arrival.hhmm()} · ${duration.pretty()}",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

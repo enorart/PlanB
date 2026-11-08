@@ -8,7 +8,9 @@ import com.example.core.config.autoName
 import com.example.core.config.nextWeekday
 import com.example.core.config.normalized
 import com.example.core.config.signature
+import com.example.core.config.stableId
 import com.example.core.config.withFallbackHeadway
+import com.example.core.config.withOption
 import com.example.core.config.withRideAdded
 import com.example.core.config.withSegment
 import com.example.core.config.withTransferMargin
@@ -32,8 +34,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.UUID
-import kotlin.coroutines.cancellation.CancellationException
 
 /** État de vérification d'un trajet en transport. */
 sealed interface RideStatus {
@@ -47,7 +47,10 @@ sealed interface RideStatus {
 }
 
 /** Un segment du brouillon et son état de vérification (toujours [RideStatus.Trusted] pour une marche). */
-data class EditorSegment(val segment: Segment, val status: RideStatus = RideStatus.Trusted)
+data class EditorSegment(val segment: Segment, val status: RideStatus = RideStatus.Trusted) {
+    /** Le trajet demande un appel à la prochaine vérification. */
+    val needsCheck: Boolean get() = status is RideStatus.Unchecked || status is RideStatus.Impossible
+}
 
 /** Choix en cours d'un trajet : ligne, puis gare de montée, puis gare de descente. */
 data class RidePicker(
@@ -62,8 +65,6 @@ data class RidePicker(
 
 data class OptionEditorState(
     val loaded: Boolean = false,
-    val isNew: Boolean = true,
-    val journeyName: String = "",
     val segments: List<EditorSegment> = emptyList(),
     val name: String = "",
     /** L'utilisateur a saisi un nom : il n'est plus calculé à partir des lignes. */
@@ -71,7 +72,7 @@ data class OptionEditorState(
     val picker: RidePicker? = null,
     /** Lignes proposées (chargées à la demande, 1 appel). */
     val lines: List<TransitLine>? = null,
-    /** Gares par ligne (clé : première référence de la ligne), 1 appel par ligne. */
+    /** Gares par ligne (clé : première référence de la ligne, celle des trajets), 1 appel par ligne. */
     val stopsByLine: Map<String, List<LineStop>> = emptyMap(),
     val busy: Boolean = false,
     val error: String? = null,
@@ -80,11 +81,8 @@ data class OptionEditorState(
 ) {
     val option: RouteOption get() = RouteOption("", name, segments.map { it.segment })
     val rides: List<Segment.Ride> get() = segments.mapNotNull { it.segment as? Segment.Ride }
-    /** Trajets qui demanderont un appel à la prochaine vérification. */
-    val pendingChecks: Int get() = segments.count { it.status is RideStatus.Unchecked || it.status is RideStatus.Impossible }
     val canSave: Boolean
-        get() = loaded && !busy && picker == null && rides.isNotEmpty() &&
-            segments.all { it.status is RideStatus.Trusted || it.status is RideStatus.Ok }
+        get() = loaded && !busy && picker == null && rides.isNotEmpty() && segments.none { it.needsCheck }
 
     fun stopsOf(line: TransitLine?): List<LineStop>? = line?.let { stopsByLine[it.refs.first()] }
 }
@@ -108,20 +106,15 @@ class OptionEditorViewModel(
 
     private var journey: Journey? = null
 
-    /** Gares déjà vues (choisies ou chargées), pour vérifier un trajet sans recharger sa ligne. */
-    private val knownStops = mutableMapOf<String, LineStop>()
-
     init {
         viewModelScope.launch {
             val found = store.load().firstOrNull { it.id == journeyId }
             journey = found
             val existing = found?.options?.firstOrNull { it.id == optionId }
-            val option = (existing ?: RouteOption("", "", emptyList())).normalized(found?.origin?.name, found?.destination?.name)
+            val option = normalize(existing ?: RouteOption("", "", emptyList()))
             _state.update {
                 it.copy(
                     loaded = found != null,
-                    isNew = existing == null,
-                    journeyName = found?.name.orEmpty(),
                     segments = option.segments.map { s -> EditorSegment(s) },
                     name = existing?.name.orEmpty(),
                     nameEdited = existing != null && existing.name != existing.autoName(),
@@ -146,16 +139,15 @@ class OptionEditorViewModel(
 
     fun startAddRide() {
         _state.update { it.copy(picker = RidePicker(replaceIndex = null), error = null) }
-        loadLines()
+        if (_state.value.lines == null) call { lines() }
     }
 
     fun startEditRide(index: Int) {
         val ride = _state.value.segments.getOrNull(index)?.segment as? Segment.Ride ?: return
         _state.update { it.copy(picker = RidePicker(replaceIndex = index), error = null) }
         call {
-            val lines = _state.value.lines ?: tripSearch.listLines().also { l -> _state.update { it.copy(lines = l) } }
-            val line = lines.firstOrNull { ride.lineRef in it.refs } ?: return@call
-            val stops = stopsFor(line)
+            val line = lines().firstOrNull { ride.lineRef in it.refs } ?: return@call
+            val stops = stopsFor(line.refs.first())
             _state.update {
                 it.copy(
                     picker = it.picker?.copy(
@@ -172,7 +164,7 @@ class OptionEditorViewModel(
     fun pickLine(line: TransitLine) {
         _state.update { it.copy(picker = it.picker?.copy(line = line, board = null, alight = null)) }
         call {
-            val stops = stopsFor(line)
+            val stops = stopsFor(line.refs.first())
             val picker = _state.value.picker ?: return@call
             val previous = previousRide(picker.replaceIndex)
             val board = previous?.let { p -> stops.firstOrNull { it.stopRef == p.alightStopRef || it.name == p.alightLabel } }
@@ -193,7 +185,8 @@ class OptionEditorViewModel(
         val line = picker.line!!
         val board = picker.board!!
         val alight = picker.alight!!
-        val replaced = picker.replaceIndex?.let { s.segments[it].segment as? Segment.Ride }
+        val index = picker.replaceIndex
+        val replaced = index?.let { s.segments[it].segment as? Segment.Ride }
         val ride = Segment.Ride(
             lineRef = line.refs.first(),
             lineLabel = line.label,
@@ -205,11 +198,8 @@ class OptionEditorViewModel(
             transferMargin = replaced?.transferMargin ?: DEFAULT_TRANSFER_MARGIN,
             fallbackHeadway = replaced?.fallbackHeadway,
         )
-        knownStops += listOf(board, alight).associateBy { it.stopRef }
-        val index = picker.replaceIndex
-        val option = if (index != null) s.option.withSegment(index, ride) else s.option.withRideAdded(ride)
         _state.update { it.copy(picker = null) }
-        restructure(markUnchecked = ride) { option }
+        restructure(markUnchecked = ride) { if (index != null) it.withSegment(index, ride) else it.withRideAdded(ride) }
         verify(all = false)
     }
 
@@ -220,48 +210,42 @@ class OptionEditorViewModel(
      * (arrondie à la minute) + marge », le premier à l'heure habituelle du trajet, le prochain jour de semaine.
      * [all] = false : seuls les trajets non vérifiés sont appelés (1 appel chacun).
      */
-    fun verify(all: Boolean) {
-        call {
-            var readyAt: Instant = firstDeparture()
-            var previousArrival: Instant? = null
-            val count = _state.value.segments.size
-            for (i in 0 until count) {
-                val item = _state.value.segments[i]
-                val ride = item.segment as? Segment.Ride ?: continue
-                val at = previousArrival?.let { it.truncatedTo(ChronoUnit.MINUTES) + ride.transferMargin } ?: readyAt
-                val needsCall = all || item.status is RideStatus.Unchecked || item.status is RideStatus.Impossible
-                if (!needsCall) {
-                    previousArrival = (item.status as? RideStatus.Ok)?.arrival
-                    if (previousArrival == null) readyAt = firstDeparture()
-                    continue
-                }
-                val board = stopFor(ride.lineRef, ride.boardStopRef, ride.boardLabel)
-                val alight = stopFor(ride.lineRef, ride.alightStopRef, ride.alightLabel)
-                if (board == null || alight == null) {
-                    setStatus(i, RideStatus.Impossible("Gares introuvables sur cette ligne."))
-                    previousArrival = null
-                    continue
-                }
-                when (val check = tripSearch.checkRide(ride.lineRef, board, alight, at)) {
-                    is RideCheck.Ok -> {
-                        // Le calculateur donne la durée, les libellés et le filtre de direction ; les réglages restent.
-                        val checked = check.ride.copy(
-                            transferMargin = ride.transferMargin,
-                            fallbackHeadway = ride.fallbackHeadway ?: check.ride.fallbackHeadway,
-                        )
-                        val wait = previousArrival?.let { Duration.between(at, check.departure).takeIf { w -> !w.isNegative } }
-                        _state.update { st ->
-                            st.copy(segments = st.segments.toMutableList().also { it[i] = EditorSegment(checked, RideStatus.Ok(check.departure, check.arrival, wait)) })
-                        }
-                        previousArrival = check.arrival
-                    }
-                    is RideCheck.Impossible -> {
-                        setStatus(i, RideStatus.Impossible(check.reason))
-                        previousArrival = null
-                    }
-                }
+    fun verify(all: Boolean) = call {
+        var previousArrival: Instant? = null   // inconnue : on repart de l'heure habituelle
+        for (i in _state.value.segments.indices) {
+            val item = _state.value.segments[i]
+            val ride = item.segment as? Segment.Ride ?: continue
+            previousArrival = if (all || item.needsCheck) check(i, ride, previousArrival)
+            else (item.status as? RideStatus.Ok)?.arrival
+        }
+        _state.update { it.copy(segments = renamedWalks(it.segments)) }
+    }
+
+    /** Vérifie le trajet [index] (1 appel) et renvoie son arrivée d'exemple (null si impossible). */
+    private suspend fun check(index: Int, ride: Segment.Ride, previousArrival: Instant?): Instant? {
+        val at = previousArrival?.let { it.truncatedTo(ChronoUnit.MINUTES) + ride.transferMargin } ?: firstDeparture()
+        val stops = stopsFor(ride.lineRef)
+        val board = stops.find(ride.boardStopRef, ride.boardLabel)
+        val alight = stops.find(ride.alightStopRef, ride.alightLabel)
+        if (board == null || alight == null) {
+            setSegment(index, EditorSegment(ride, RideStatus.Impossible("Gares introuvables sur cette ligne.")))
+            return null
+        }
+        return when (val check = tripSearch.checkRide(ride.lineRef, board, alight, at)) {
+            is RideCheck.Ok -> {
+                // Le calculateur donne la durée, les libellés et le filtre de direction ; les réglages restent.
+                val checked = check.ride.copy(
+                    transferMargin = ride.transferMargin,
+                    fallbackHeadway = ride.fallbackHeadway ?: check.ride.fallbackHeadway,
+                )
+                val wait = previousArrival?.let { Duration.between(at, check.departure).takeIf { w -> !w.isNegative } }
+                setSegment(index, EditorSegment(checked, RideStatus.Ok(check.departure, check.arrival, wait)))
+                check.arrival
             }
-            _state.update { it.copy(segments = renamedWalks(it.segments)) }
+            is RideCheck.Impossible -> {
+                setSegment(index, EditorSegment(ride, RideStatus.Impossible(check.reason)))
+                null
+            }
         }
     }
 
@@ -271,24 +255,15 @@ class OptionEditorViewModel(
         val s = _state.value
         if (!s.canSave) return
         val j = journey ?: return
-        val base = s.option.normalized(j.origin?.name, j.destination?.name)
-        val name = s.name.trim().ifEmpty { base.autoName() }
-        val id = optionId ?: UUID.nameUUIDFromBytes(base.signature.toByteArray(Charsets.UTF_8)).toString()
-        val option = base.copy(id = id, name = name)
-        val duplicate = j.options.any { it.id != optionId && it.signature == option.signature }
-        if (duplicate) {
+        val base = normalize(s.option)
+        val option = base.copy(id = optionId ?: base.stableId(), name = s.name.trim().ifEmpty { base.autoName() })
+        if (j.options.any { it.id != optionId && it.signature == option.signature }) {
             _state.update { it.copy(error = "Une option avec le même enchaînement existe déjà dans ce trajet.") }
             return
         }
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            store.update { list ->
-                list.map { journey ->
-                    if (journey.id != journeyId) journey
-                    else if (optionId == null) journey.copy(options = journey.options + option)
-                    else journey.copy(options = journey.options.map { if (it.id == optionId) option else it })
-                }
-            }
+            store.update { list -> list.map { if (it.id == journeyId) it.withOption(option) else it } }
             _state.update { it.copy(busy = false, saved = true) }
         }
     }
@@ -297,31 +272,17 @@ class OptionEditorViewModel(
 
     // --- Interne ------------------------------------------------------------------------------------------------
 
-    private fun loadLines() {
-        if (_state.value.lines != null) return
-        call {
-            val lines = tripSearch.listLines()
-            _state.update { it.copy(lines = lines) }
-        }
-    }
+    private suspend fun lines(): List<TransitLine> =
+        _state.value.lines ?: tripSearch.listLines().also { l -> _state.update { it.copy(lines = l) } }
 
-    private suspend fun stopsFor(line: TransitLine): List<LineStop> {
-        _state.value.stopsOf(line)?.let { return it }
-        val stops = tripSearch.lineStops(line.refs.first())
-        knownStops += stops.associateBy { it.stopRef }
-        _state.update { it.copy(stopsByLine = it.stopsByLine + (line.refs.first() to stops)) }
-        return stops
-    }
-
-    /** Gare d'un trajet du brouillon : déjà connue, sinon gares de sa ligne chargées (1 appel). */
-    private suspend fun stopFor(lineRef: String, stopRef: String, name: String): LineStop? {
-        knownStops[stopRef]?.let { return it }
-        val stops = _state.value.stopsByLine[lineRef] ?: tripSearch.lineStops(lineRef).also { l ->
-            knownStops += l.associateBy { it.stopRef }
+    /** Gares d'une ligne : déjà chargées, sinon 1 appel. */
+    private suspend fun stopsFor(lineRef: String): List<LineStop> =
+        _state.value.stopsByLine[lineRef] ?: tripSearch.lineStops(lineRef).also { l ->
             _state.update { it.copy(stopsByLine = it.stopsByLine + (lineRef to l)) }
         }
-        return stops.firstOrNull { it.stopRef == stopRef } ?: stops.firstOrNull { it.name == name }
-    }
+
+    private fun List<LineStop>.find(stopRef: String, name: String): LineStop? =
+        firstOrNull { it.stopRef == stopRef } ?: firstOrNull { it.name == name }
 
     private fun previousRide(replaceIndex: Int?): Segment.Ride? {
         val segments = _state.value.segments.map { it.segment }
@@ -331,11 +292,13 @@ class OptionEditorViewModel(
 
     private fun firstDeparture(): Instant {
         val role = journey?.let { JourneyRole.of(it) } ?: JourneyRole.OUTBOUND
-        return nextWeekday(JourneyRequest.defaultTime(role), clock.instant(), zone)
+        return nextWeekday(role.usualTime, clock.instant(), zone)
     }
 
-    private fun setStatus(index: Int, status: RideStatus) = _state.update { st ->
-        st.copy(segments = st.segments.toMutableList().also { it[index] = it[index].copy(status = status) })
+    private fun normalize(option: RouteOption) = option.normalized(journey?.origin?.name, journey?.destination?.name)
+
+    private fun setSegment(index: Int, item: EditorSegment) = _state.update { st ->
+        st.copy(segments = st.segments.toMutableList().also { it[index] = item })
     }
 
     /** Réglage d'un segment existant : la structure et les vérifications ne changent pas. */
@@ -349,47 +312,36 @@ class OptionEditorViewModel(
      * son état de vérification ; [markUnchecked] (le trajet ajouté ou modifié) est à vérifier.
      */
     private fun restructure(markUnchecked: Segment.Ride? = null, change: (RouteOption) -> RouteOption) = _state.update { st ->
-        val j = journey
-        val option = change(st.option).normalized(j?.origin?.name, j?.destination?.name)
+        val option = normalize(change(st.option))
         val previous = st.segments.toMutableList()
         val items = option.segments.map { segment ->
-            if (segment is Segment.Ride && segment != markUnchecked) {
-                val match = previous.indexOfFirst { it.segment == segment }
-                if (match >= 0) previous.removeAt(match).let { EditorSegment(segment, it.status) }
-                else EditorSegment(segment, RideStatus.Unchecked)
-            } else if (segment is Segment.Ride) {
-                EditorSegment(segment, RideStatus.Unchecked)
-            } else {
-                EditorSegment(segment)
+            when {
+                segment !is Segment.Ride -> EditorSegment(segment)
+                segment == markUnchecked -> EditorSegment(segment, RideStatus.Unchecked)
+                else -> {
+                    val match = previous.indexOfFirst { it.segment == segment }
+                    EditorSegment(segment, if (match >= 0) previous.removeAt(match).status else RideStatus.Unchecked)
+                }
             }
         }
-        st.copy(segments = items, name = if (st.nameEdited) st.name else option.autoName().takeIf { option.rides().isNotEmpty() }.orEmpty())
+        val autoName = if (option.segments.none { it is Segment.Ride }) "" else option.autoName()
+        st.copy(segments = items, name = if (st.nameEdited) st.name else autoName)
     }
 
     /** Libellés des marches initiale et finale recalculés (les gares ont pu changer de nom après vérification). */
     private fun renamedWalks(items: List<EditorSegment>): List<EditorSegment> {
-        val j = journey
-        val option = RouteOption("", "", items.map { it.segment }).normalized(j?.origin?.name, j?.destination?.name)
+        val option = normalize(RouteOption("", "", items.map { it.segment }))
         if (option.segments.size != items.size) return items
         return items.mapIndexed { i, item -> item.copy(segment = option.segments[i]) }
     }
-
-    private fun RouteOption.rides() = segments.filterIsInstance<Segment.Ride>()
 
     /** Exécute des appels : un seul à la fois, erreurs affichées, quota mis à jour. */
     private fun call(block: suspend () -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(error = e.message ?: "Erreur inconnue") }
-            } finally {
-                _state.update { it.copy(busy = false, quota = tripSearch.lastQuota ?: it.quota) }
-            }
+            val error = apiErrorOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
         }
     }
 

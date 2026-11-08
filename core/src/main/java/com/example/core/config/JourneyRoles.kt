@@ -1,15 +1,21 @@
 package com.example.core.config
 
 import com.example.core.model.Journey
+import java.time.LocalTime
 
 /**
  * Les deux seuls déplacements de l'application : l'Aller et le Retour.
  * Le rôle est porté par l'identifiant du trajet (format JSON inchangé) : créer un trajet d'un rôle déjà présent
  * le remplace, il ne peut donc jamais y en avoir plus de deux.
  */
-enum class JourneyRole(val id: String, val label: String) {
-    OUTBOUND("aller", "Aller"),
-    RETURN("retour", "Retour");
+enum class JourneyRole(
+    val id: String,
+    val label: String,
+    /** Heure de départ habituelle par défaut (propositions et vérification des trajets). */
+    val usualTime: LocalTime,
+) {
+    OUTBOUND("aller", "Aller", LocalTime.of(8, 0)),
+    RETURN("retour", "Retour", LocalTime.of(18, 0));
 
     val opposite: JourneyRole get() = if (this == OUTBOUND) RETURN else OUTBOUND
 

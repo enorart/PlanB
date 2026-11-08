@@ -14,7 +14,6 @@ import com.example.core.model.Journey
 import com.example.core.model.JourneyPlace
 import com.example.core.model.Place
 import com.example.core.model.SearchFilters
-import com.example.core.model.Segment
 import com.example.core.model.TransitLine
 import com.example.core.model.TransitMode
 import com.example.core.model.TripProposal
@@ -27,7 +26,6 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalTime
 import java.time.ZoneId
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Ce que l'écran de propositions doit produire : créer l'Aller ou le Retour, ou ajouter des options à un trajet
@@ -38,16 +36,10 @@ data class JourneyRequest(
     val addToExisting: Boolean = false,
     val origin: Place? = null,
     val destination: Place? = null,
-    val time: LocalTime = defaultTime(role),
+    val time: LocalTime = role.usualTime,
     /** Signatures des options déjà présentes dans le trajet : masquées des propositions. */
     val knownSignatures: Set<String> = emptySet(),
-) {
-    companion object {
-        /** Heure habituelle par défaut : 8 h à l'Aller, 18 h au Retour. */
-        fun defaultTime(role: JourneyRole): LocalTime =
-            if (role == JourneyRole.OUTBOUND) LocalTime.of(8, 0) else LocalTime.of(18, 0)
-    }
-}
+)
 
 enum class End { ORIGIN, DESTINATION }
 
@@ -140,9 +132,8 @@ class NewJourneyViewModel(
                 val added = fresh.filter { it.option.id !in known }
                 val first = current.proposals.isEmpty()
                 current.copy(
-                    proposals = current.proposals + added,
                     // Rien n'est coché d'office : l'utilisateur choisit ses options.
-                    selectedIds = current.selectedIds,
+                    proposals = current.proposals + added,
                     error = when {
                         added.isNotEmpty() -> null
                         found.isNotEmpty() && fresh.isEmpty() -> "Toutes les propositions trouvées sont déjà dans ce trajet."
@@ -220,15 +211,8 @@ class NewJourneyViewModel(
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(error = e.message ?: "Erreur inconnue") }
-            } finally {
-                _state.update { it.copy(busy = false, quota = tripSearch.lastQuota ?: it.quota) }
-            }
+            val error = apiErrorOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
         }
     }
 

@@ -28,6 +28,9 @@ import com.example.core.config.byRole
 import com.example.core.config.refreshCost
 import com.example.core.model.Journey
 import com.example.core.model.RouteOption
+import com.example.planb.ui.count
+import com.example.planb.ui.createLabel
+import com.example.planb.ui.plural
 
 /** « Mes trajets » : l'Aller et le Retour, coût en appels par rafraîchissement, options. */
 @Composable
@@ -53,7 +56,7 @@ fun JourneyListScreen(
             item(key = role.id) {
                 if (journey == null) {
                     Button(onClick = { onCreate(role) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (role == JourneyRole.OUTBOUND) "Créer l'aller" else "Créer le retour")
+                        Text(role.createLabel)
                     }
                 } else {
                     JourneyCard(
@@ -129,7 +132,7 @@ private fun JourneyCard(
 internal fun costText(journey: Journey): String {
     val cost = journey.refreshCost
     if (cost == 0) return "Aucune gare à interroger."
-    return "$cost gare${if (cost > 1) "s" else ""} interrogée${if (cost > 1) "s" else ""} quand ce trajet est rafraîchi " +
+    return "${count(cost, "gare")} ${plural(cost, "interrogée")} quand ce trajet est rafraîchi " +
         "(quota $DEFAULT_DAILY_QUOTA_TEXT)"
 }
 

@@ -40,22 +40,16 @@ import com.example.core.model.Journey
 import com.example.core.model.Leg
 import com.example.core.model.OptionPlan
 import com.example.core.model.PlanStatus
+import com.example.core.config.JourneyRole
+import com.example.planb.ui.PARIS
+import com.example.planb.ui.createLabel
+import com.example.planb.ui.hhmm
+import com.example.planb.ui.pretty
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val PARIS = ZoneId.of("Europe/Paris")
-private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(PARIS)
 private val HHMMSS = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(PARIS)
-
-private fun Instant.hhmm() = HHMM.format(this)
-
-/** Durée arrondie à la minute : "6 min", "1 h 12 min". */
-internal fun Duration.pretty(): String {
-    val minutes = (seconds + 30) / 60
-    return if (minutes < 60) "$minutes min" else "${minutes / 60} h %02d min".format(minutes % 60)
-}
 
 // ---------------------------------------------------------------------------------------------
 // Chronologie d'un itinéraire : une ligne par étape (marche, correspondance, attente, trajet).
@@ -138,7 +132,7 @@ fun DebugScreen(
                             "puis te dit chaque jour laquelle prendre et quand partir.",
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
-                    Button(onClick = onConfigure) { Text("Créer l'aller") }
+                    Button(onClick = onConfigure) { Text(JourneyRole.OUTBOUND.createLabel) }
                 } else {
                     Text("Chargement des trajets…")
                 }

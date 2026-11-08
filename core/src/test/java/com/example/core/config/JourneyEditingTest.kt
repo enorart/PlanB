@@ -21,8 +21,7 @@ class JourneyEditingTest {
     @Test
     fun `cout - une requete par gare, quota divise`() {
         assertEquals(4, journey.refreshCost)   // S:A, S:B, S:B2, S:C
-        assertEquals(250, journey.refreshesPerDay())
-        assertEquals(0, SampleJourneys.ALL[1].refreshesPerDay())   // aucune option
+        assertEquals(0, SampleJourneys.ALL[1].refreshCost)   // aucune option
     }
 
     @Test
@@ -43,9 +42,20 @@ class JourneyEditingTest {
     }
 
     @Test
-    fun `renommer - un nom vide garde l'ancien`() {
-        assertEquals("Mon option", option.renamed("  Mon option ").name)
-        assertEquals(option.name, option.renamed("  ").name)
+    fun `identifiant stable - meme enchainement, meme id`() {
+        val same = option.copy(id = "autre", name = "Autre").withWalk(0, min(20))
+        assertEquals(option.stableId(), same.stableId())
+        assertTrue(option.stableId() != option.withoutSegment(2).stableId())
+    }
+
+    @Test
+    fun `option remplacee par id, sinon ajoutee, retrait par id`() {
+        val renamed = option.copy(name = "Renommée")
+        assertEquals(listOf(renamed), journey.withOption(renamed).options)
+        val other = option.copy(id = "autre")
+        assertEquals(listOf(option.id, "autre"), journey.withOption(other).options.map { it.id })
+        assertEquals(emptyList<RouteOption>(), journey.withoutOption(option.id).options)
+        assertEquals(journey, journey.withoutOption("inconnue"))
     }
 
     @Test
