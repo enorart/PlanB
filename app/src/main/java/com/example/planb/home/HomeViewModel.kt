@@ -48,6 +48,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             container.journeyStore.journeys.filterNotNull().collect { onJourneysChanged(it) }
         }
+        // Clé enregistrée après coup (onboarding, Paramètres) : le trajet affiché est calculé aussitôt.
+        viewModelScope.launch {
+            var hadKey = container.apiKeyStore.apiKey.value != null
+            container.apiKeyStore.apiKey.collect { key ->
+                if (key != null && !hadKey) _state.value.journey?.let { recomputeOrRefresh(it) }
+                hadKey = key != null
+            }
+        }
     }
 
     private fun onJourneysChanged(journeys: List<Journey>) {
@@ -67,10 +75,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         recomputeOrRefresh(journey)
     }
 
-    /** Bouton « Rafraîchir » : interroge toujours l'API. */
+    /** Bouton « Rafraîchir » : interroge toujours l'API (jamais sans clé PRIM : l'appel échouerait). */
     fun refresh() {
         val journey = _state.value.journey ?: return
-        if (_state.value.loading) return
+        if (_state.value.loading || container.apiKeyStore.apiKey.value == null) return
         _state.update { it.copy(loading = true) }
         viewModelScope.launch {
             val fresh = container.passagesSource.fetchSnapshot(journey, container.clock)

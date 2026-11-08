@@ -35,7 +35,7 @@ class NavitiaClientTest {
         quota: Boolean = true,
         onRequest: (HttpRequestData) -> Unit = {},
     ) = NavitiaClient(
-        apiKey = fakeKey,
+        apiKey = { fakeKey },
         httpClient = HttpClient(MockEngine { request ->
             onRequest(request)
             val headers = buildList {

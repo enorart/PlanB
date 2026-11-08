@@ -1,0 +1,111 @@
+package com.example.planb.preferences
+
+import com.example.prim.KeyCheck
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ApiKeyViewModelTest {
+
+    private class MemoryStore : ApiKeyStore {
+        override val apiKey = MutableStateFlow<String?>(null)
+        override suspend fun save(key: String) { apiKey.value = key }
+        override suspend fun clear() { apiKey.value = null }
+    }
+
+    private val store = MemoryStore()
+    private val checked = mutableListOf<String>()
+    private var answer: KeyCheck = KeyCheck.Valid(quotaReached = false)
+    private var gate: CompletableDeferred<Unit>? = null
+    private fun vm() = ApiKeyViewModel(store) { key -> checked += key; gate?.await(); answer }
+
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `cle acceptee - espaces du copier-coller retires, enregistree, champ vide`() {
+        val vm = vm()
+        vm.setInput("  abc123\n")
+        vm.submit()
+        assertEquals(listOf("abc123"), checked)
+        assertEquals("abc123", store.apiKey.value)
+        assertTrue(vm.state.value.saved)
+        assertEquals("", vm.state.value.input)
+        assertFalse(vm.state.value.isError)
+    }
+
+    @Test
+    fun `cle refusee ou reseau absent - rien n'est enregistre`() {
+        val vm = vm()
+        vm.setInput("mauvaise")
+        answer = KeyCheck.Rejected
+        vm.submit()
+        assertNull(store.apiKey.value)
+        assertTrue(vm.state.value.isError)
+        assertTrue(vm.state.value.message!!.contains("refusée"))
+        assertEquals("mauvaise", vm.state.value.input)   // saisie gardée pour la corriger
+
+        answer = KeyCheck.Unreachable("Erreur réseau : IOException")
+        vm.submit()
+        assertNull(store.apiKey.value)
+        assertTrue(vm.state.value.message!!.contains("connexion"))
+    }
+
+    @Test
+    fun `quota du jour atteint - cle reconnue, enregistree avec un message`() {
+        answer = KeyCheck.Valid(quotaReached = true)
+        val vm = vm()
+        vm.setInput("abc")
+        vm.submit()
+        assertEquals("abc", store.apiKey.value)
+        assertTrue(vm.state.value.message!!.contains("demain"))
+    }
+
+    @Test
+    fun `champ vide ou test en cours - aucun appel en plus`() {
+        val vm = vm()
+        vm.setInput("   ")
+        assertFalse(vm.state.value.canSubmit)
+        vm.submit()
+        assertTrue(checked.isEmpty())
+
+        gate = CompletableDeferred()
+        vm.setInput("abc")
+        vm.submit()
+        vm.submit()
+        assertEquals(1, checked.size)
+        assertTrue(vm.state.value.checking)
+        gate!!.complete(Unit)
+        assertFalse(vm.state.value.checking)
+    }
+
+    @Test
+    fun `suppression de la cle`() {
+        store.apiKey.value = "abc"
+        val vm = vm()
+        vm.setInput("brouillon")
+        vm.deleteKey()
+        assertNull(store.apiKey.value)
+        assertEquals("", vm.state.value.input)
+        assertTrue(checked.isEmpty())   // aucun appel
+    }
+
+    @Test
+    fun `cle normalisee et masquee`() {
+        assertNull(normalizeApiKey(" \n "))
+        assertEquals("a1b2c3", normalizeApiKey(" a1b2\tc3 "))
+        assertEquals("…c3d4", maskedApiKey("a1b2c3d4"))
+    }
+}

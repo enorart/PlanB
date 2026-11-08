@@ -29,15 +29,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.planb.home.HomeScreen
 import com.example.core.config.JourneyRole
+import com.example.planb.home.HomeScreen
 import com.example.planb.home.HomeViewModel
+import com.example.planb.onboarding.OnboardingScreen
+import com.example.planb.preferences.ApiKeyViewModel
+import com.example.planb.preferences.PreferencesScreen
 import com.example.planb.settings.JourneyListScreen
 import com.example.planb.settings.NewJourneyScreen
 import com.example.planb.settings.NewJourneyViewModel
 import com.example.planb.settings.OptionEditorScreen
 import com.example.planb.settings.OptionEditorViewModel
-import com.example.planb.settings.SettingsViewModel
+import com.example.planb.settings.JourneysViewModel
 import com.example.planb.settings.addOptionsRequest
 import com.example.planb.settings.createRequest
 import com.example.planb.ui.createLabel
@@ -50,8 +53,27 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val container = (application as PlanBApplication).container
         setContent {
-            PlanBTheme { PlanBApp(container) }
+            PlanBTheme {
+                // Sans clé PRIM, aucun appel ne peut fonctionner : onboarding à la place de l'application.
+                val apiKey by container.apiKeyStore.apiKey.collectAsState()
+                if (apiKey == null) OnboardingRoute(container) else PlanBApp(container)
+            }
         }
+    }
+}
+
+@Composable
+private fun apiKeyViewModel(container: AppContainer, key: String): ApiKeyViewModel = viewModel(
+    key = key,
+    factory = viewModelFactory { initializer { ApiKeyViewModel(container.apiKeyStore, container.primClient::checkKey) } },
+)
+
+@Composable
+private fun OnboardingRoute(container: AppContainer) {
+    val vm = apiKeyViewModel(container, "onboarding")
+    val state by vm.state.collectAsState()
+    Scaffold(Modifier.fillMaxSize()) { innerPadding ->
+        OnboardingScreen(state, vm, Modifier.padding(innerPadding))
     }
 }
 
@@ -82,8 +104,14 @@ private fun PlanBApp(container: AppContainer) {
                 )
                 NavigationDrawerItem(
                     label = { Text("Mes trajets") },
-                    selected = screen != Screen.Home,
+                    selected = screen != Screen.Home && screen != Screen.Preferences,
                     onClick = { navigator.openRoot(Screen.Journeys); scope.launch { drawerState.close() } },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                NavigationDrawerItem(
+                    label = { Text("Paramètres") },
+                    selected = screen == Screen.Preferences,
+                    onClick = { navigator.openRoot(Screen.Preferences); scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
@@ -109,6 +137,7 @@ private fun PlanBApp(container: AppContainer) {
             when (screen) {
                 Screen.Home -> HomeRoute(container, navigator, modifier)
                 Screen.Journeys -> JourneysRoute(container, navigator, modifier)
+                Screen.Preferences -> PreferencesRoute(container, navigator, modifier)
                 is Screen.NewJourney -> NewJourneyRoute(container, navigator, screen, modifier)
                 is Screen.EditOption -> EditOptionRoute(container, navigator, screen, modifier)
             }
@@ -119,6 +148,7 @@ private fun PlanBApp(container: AppContainer) {
 private fun Screen.title(): String = when (this) {
     Screen.Home -> "Plan B"
     Screen.Journeys -> "Mes trajets"
+    Screen.Preferences -> "Paramètres"
     is Screen.NewJourney -> when {
         request.addToExisting -> "Ajouter une option (${request.role.label})"
         else -> request.role.createLabel
@@ -140,12 +170,30 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
 }
 
 @Composable
-private fun settingsViewModel(container: AppContainer): SettingsViewModel =
-    viewModel(factory = viewModelFactory { initializer { SettingsViewModel(container.journeyStore) } })
+private fun PreferencesRoute(container: AppContainer, navigator: AppNavigator, modifier: Modifier) {
+    val apiKey by container.apiKeyStore.apiKey.collectAsState()
+    val vm = apiKeyViewModel(container, "preferences")
+    val state by vm.state.collectAsState()
+    PreferencesScreen(
+        apiKey = apiKey,
+        state = state,
+        vm = vm,
+        onDeleteKey = {
+            vm.deleteKey()
+            // Une fois une nouvelle clé saisie dans l'onboarding, on repart de l'accueil.
+            navigator.openRoot(Screen.Home)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun journeysViewModel(container: AppContainer): JourneysViewModel =
+    viewModel(factory = viewModelFactory { initializer { JourneysViewModel(container.journeyStore) } })
 
 @Composable
 private fun JourneysRoute(container: AppContainer, navigator: AppNavigator, modifier: Modifier) {
-    val vm = settingsViewModel(container)
+    val vm = journeysViewModel(container)
     val journeys by vm.journeys.collectAsState()
     JourneyListScreen(
         journeys = journeys,

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** « Mes trajets » : Aller et Retour, suppression et réglage des options. Tout passe par [JourneyStore]. */
-class SettingsViewModel(private val store: JourneyStore) : ViewModel() {
+class JourneysViewModel(private val store: JourneyStore) : ViewModel() {
 
     /** Déplacements configurés ; null tant que le stockage n'est pas lu. */
     val journeys: StateFlow<List<Journey>?> = store.journeys

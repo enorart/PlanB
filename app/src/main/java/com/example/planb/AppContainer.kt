@@ -11,14 +11,23 @@ import com.example.core.source.CachingTripSearch
 import com.example.core.source.JourneyRepository
 import com.example.core.source.PassagesSource
 import com.example.core.source.TripSearchSource
+import com.example.planb.preferences.ApiKeyStore
+import com.example.planb.preferences.KeystoreApiKeyStore
+import com.example.prim.ApiKeyProvider
 import com.example.prim.NavitiaClient
 import com.example.prim.PrimClient
 import java.io.File
 import java.time.Clock
 
 /** Injection de dépendances manuelle. */
-class AppContainer(context: Context, apiKey: String) {
+class AppContainer(context: Context) {
     val clock: Clock = Clock.systemUTC()
+
+    /** Clé PRIM de l'utilisateur, chiffrée sur le téléphone (saisie dans l'onboarding ou les Paramètres). */
+    val apiKeyStore: ApiKeyStore = KeystoreApiKeyStore(context)
+
+    /** Relue à chaque appel : sans clé, aucune requête n'est envoyée. */
+    private val apiKey = ApiKeyProvider { apiKeyStore.apiKey.value }
 
     /**
      * Déplacements de l'utilisateur, stockés dans un fichier JSON privé de l'app.
@@ -30,7 +39,8 @@ class AppContainer(context: Context, apiKey: String) {
     /** État partagé des trajets : l'écran principal se met à jour dès qu'un trajet est modifié dans les Paramètres. */
     val journeyStore = JourneyStore(journeyRepository)
 
-    val passagesSource: PassagesSource = PrimClient(apiKey)
+    val primClient = PrimClient(apiKey)
+    val passagesSource: PassagesSource = primClient
 
     /**
      * Calculateur d'itinéraires Navitia, pour proposer des options à la configuration (écrans de l'étape 3).
@@ -48,5 +58,5 @@ class AppContainer(context: Context, apiKey: String) {
 }
 
 class PlanBApplication : Application() {
-    val container: AppContainer by lazy { AppContainer(this, BuildConfig.PRIM_API_KEY) }
+    val container: AppContainer by lazy { AppContainer(this) }
 }

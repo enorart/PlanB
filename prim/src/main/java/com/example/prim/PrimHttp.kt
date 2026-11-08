@@ -11,14 +11,27 @@ import io.ktor.http.isSuccess
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Erreur d'appel PRIM. Le message est affichable et ne contient jamais la clé. */
-class PrimException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class PrimException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** Aucune clé enregistrée : la requête n'a pas été envoyée. */
+class MissingApiKeyException : PrimException("Clé API PRIM manquante : ajoute-la dans Paramètres.")
+
+/**
+ * Fournit la clé PRIM de l'utilisateur au moment de chaque appel (null tant qu'aucune n'est enregistrée).
+ * Relue à chaque requête : une clé remplacée dans les Paramètres sert dès l'appel suivant.
+ */
+fun interface ApiKeyProvider {
+    fun apiKey(): String?
+}
 
 /**
  * GET authentifié vers PRIM (stop-monitoring ou Navitia : même clé, même en-tête).
- * Les erreurs réseau deviennent des [PrimException] ; l'annulation de la coroutine est propagée.
+ * Sans clé, rien n'est envoyé ([MissingApiKeyException]). Les erreurs réseau deviennent des [PrimException] ;
+ * l'annulation de la coroutine est propagée.
  */
-internal suspend fun HttpClient.primGet(url: String, apiKey: String, block: HttpRequestBuilder.() -> Unit): HttpResponse =
-    try {
+internal suspend fun HttpClient.primGet(url: String, keys: ApiKeyProvider, block: HttpRequestBuilder.() -> Unit): HttpResponse {
+    val apiKey = keys.apiKey()?.takeIf { it.isNotBlank() } ?: throw MissingApiKeyException()
+    return try {
         get(url) {
             header("apikey", apiKey)
             header(HttpHeaders.Accept, "application/json")
@@ -29,6 +42,7 @@ internal suspend fun HttpClient.primGet(url: String, apiKey: String, block: Http
     } catch (e: Exception) {
         throw PrimException("Erreur réseau : ${e.javaClass.simpleName}", e)
     }
+}
 
 /** Lève une [PrimException] lisible si le statut HTTP n'est pas un succès (sauf codes [allowed]). */
 internal fun HttpResponse.ensurePrimSuccess(allowed: Set<Int> = emptySet()) {

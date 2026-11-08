@@ -34,24 +34,20 @@ Versions principales (voir `gradle/libs.versions.toml`) :
 
 1. **Cloner le dépôt** puis l'ouvrir dans Android Studio (`File > Open`, choisir le dossier `PlanB`).
 
-2. **Obtenir une clé API PRIM** :
-   - créer un compte sur https://prim.iledefrance-mobilites.fr ;
-   - s'abonner à l'API « Prochains passages - requête unitaire »
-     (https://prim.iledefrance-mobilites.fr/fr/apis/idfm-ivtr-requete_unitaire) ;
-   - générer un jeton dans « Mon jeton d'authentification ».
+2. **Synchroniser Gradle** : `File > Sync Project with Gradle Files`.
 
-3. **Déclarer la clé** dans `local.properties`, à la racine du projet (fichier créé par Android Studio) :
+3. **Clé API PRIM** : elle n'est **pas** dans le projet. Au premier lancement, l'application affiche un onboarding qui
+   explique comment l'obtenir et la demande :
+   - créer un compte sur https://prim.iledefrance-mobilites.fr/fr (« Connexion », puis « S'inscrire ») ;
+   - une fois connecté, « Mes jetons d'authentification », puis « Générer un jeton » ;
+   - copier le jeton et le coller dans l'application, qui le vérifie (1 appel) avant de l'enregistrer.
 
-   ```properties
-   sdk.dir=C\:\\Users\\AppData\\Local\\Android\\Sdk
-   prim.apiKey=VOTRE_CLE_ICI
-   ```
+   La clé reste sur le téléphone, chiffrée (Android Keystore), exclue des sauvegardes Google ; elle n'est envoyée
+   qu'au serveur PRIM. Menu → « Paramètres » pour la remplacer ou la supprimer. Tant qu'aucune clé n'est enregistrée,
+   aucune requête n'est envoyée.
 
-   Ce fichier est ignoré par git : **la clé ne doit jamais être commitée**, ni écrite dans le code,
-   les tests, les fichiers de test ou les logs. Elle est injectée à la compilation dans
-   `BuildConfig.PRIM_API_KEY` (voir `app/build.gradle.kts`).
-
-4. **Synchroniser Gradle** : `File > Sync Project with Gradle Files`.
+   Pour le développeur seulement : `local.properties` (ignoré par git) peut contenir `prim.apiKey=...`, utilisé par
+   les scripts d'enregistrement de fixtures.
 
 ## Lancer l'application
 ### Depuis Android Studio
@@ -95,7 +91,7 @@ flowchart TB
         MA[MainActivity] --> VM[HomeViewModel]
         MA --> DS[HomeScreen<br/>Jetpack Compose]
         VM --> AC[AppContainer<br/>injection manuelle]
-        BC[BuildConfig.PRIM_API_KEY<br/>lu depuis local.properties] --> AC
+        KS[KeystoreApiKeyStore<br/>clé PRIM chiffrée] --> AC
     end
 
     subgraph prim[":prim  (Kotlin/JVM pur)"]
@@ -296,9 +292,14 @@ Quotas PRIM :
 
 ### Écrans et navigation
 
-Un menu burger donne accès à deux écrans.
+Tant qu'aucune clé PRIM n'est enregistrée, l'application affiche l'**onboarding** (bienvenue, puis obtenir et coller
+sa clé) à la place des écrans ci-dessous. Un menu burger donne accès à trois écrans : Prochains départs, Mes trajets,
+Paramètres (clé API : voir sa fin, la remplacer, la supprimer).
 ```mermaid
 flowchart LR
+    O[Onboarding<br/>bienvenue, clé PRIM] -- clé vérifiée --> H
+    P[Paramètres<br/>clé PRIM] -- Supprimer la clé --> O
+    H -- menu --> P
     H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
     H -- Créer l'aller --> N
     L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]

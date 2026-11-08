@@ -71,7 +71,8 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
          implémente PassagesSource
          NavitiaClient + NavitiaJourneyMapper (itinéraire → RouteOption), implémente TripSearchSource
 :app    (module Android)
-         AppContainer, écrans Compose (home/ : Prochains départs, settings/ : Mes trajets), ViewModels, clé API
+         AppContainer, écrans Compose (home/ : Prochains départs, settings/ : Mes trajets,
+         preferences/ : Paramètres et clé API chiffrée, onboarding/ : premier lancement), ViewModels
 ```
 
 Règles :
@@ -197,8 +198,16 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 
 ## 8. Clé API
 
-- v1 (usage perso) : clé dans `local.properties` (`prim.apiKey=...`), exposée via `BuildConfig` dans `:app`,
-  puis passée au `PrimClient`. `local.properties` ne doit **jamais** être commité.
+- **Chaque utilisateur saisit sa propre clé** (compte gratuit PRIM → « Mes jetons d'authentification » → « Générer un
+  jeton ») : onboarding au premier lancement (affiché tant qu'aucune clé n'est enregistrée), puis menu → « Paramètres »
+  (remplacer, supprimer). La clé est testée avant d'être enregistrée (`PrimClient.checkKey`, 1 appel stop-monitoring).
+- Stockage : `KeystoreApiKeyStore`, chiffrée AES-GCM avec une clé de l'Android Keystore, dans
+  `shared_prefs/prim_key.xml`, **exclu des sauvegardes** Google et des transferts (`res/xml/data_extraction_rules.xml`,
+  `backup_rules.xml`). Jamais dans l'APK (plus de `BuildConfig`), ni dans les logs ou messages d'erreur.
+- Aucune requête sans clé : `primGet` lève `MissingApiKeyException` avant toute connexion (`ApiKeyProvider`, relu à
+  chaque appel).
+- `local.properties` (`prim.apiKey=...`) ne sert plus qu'aux scripts du développeur (fixtures, saisie de la clé sur
+  l'émulateur via `adb shell input text`, depuis une variable shell jamais affichée). Il ne doit **jamais** être commité.
 - Ne jamais écrire la clé dans le code, les tests, les fixtures ou les logs.
 
 ## 9. Trajets de l'utilisateur

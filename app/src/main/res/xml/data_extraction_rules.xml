@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+   Sauvegarde Google (Android 12 et plus) et transfert vers un nouveau téléphone.
+   La clé API PRIM (shared_prefs/prim_key.xml, chiffrée par le Keystore) ne quitte jamais le téléphone.
+   Les trajets (files/journeys.json) restent sauvegardés.
+   https://developer.android.com/about/versions/12/backup-restore#xml-changes
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="prim_key.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="prim_key.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>

@@ -22,7 +22,7 @@ import java.util.Locale
  * Sert uniquement à configurer les options : aucun appel automatique.
  */
 class NavitiaClient(
-    private val apiKey: String,
+    private val apiKey: ApiKeyProvider,
     private val httpClient: HttpClient = PrimClient.defaultHttpClient(),
     private val baseUrl: String = "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia",
     private val zone: ZoneId = ZoneId.of("Europe/Paris"),

@@ -1,16 +1,10 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
-// Clé API PRIM lue depuis local.properties (jamais commité) : prim.apiKey=...
-val localProperties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
-}
-val primApiKey: String = localProperties.getProperty("prim.apiKey", "").trim()
+// La clé API PRIM n'est PAS dans l'application : chaque utilisateur saisit la sienne (onboarding, Paramètres),
+// gardée chiffrée sur son téléphone. local.properties (prim.apiKey) ne sert qu'aux scripts du développeur.
 
 android {
     namespace = "com.example.planb"
@@ -26,8 +20,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        buildConfigField("String", "PRIM_API_KEY", "\"$primApiKey\"")
     }
 
     buildTypes {
@@ -44,7 +36,6 @@ android {
     }
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 }
 
