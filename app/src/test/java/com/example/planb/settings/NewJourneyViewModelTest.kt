@@ -126,6 +126,29 @@ class NewJourneyViewModelTest {
     }
 
     @Test
+    fun `meme recherche - bouton desactive jusqu'a un changement de filtre, de lieu ou d'heure`() {
+        search.results = { listOf(proposal("a", "H", "D")) }
+        val vm = vm().withPlaces()
+        vm.generate()
+        assertTrue(vm.state.value.sameAsLastSearch)
+        assertFalse(vm.state.value.canGenerate)
+        vm.generate()
+        assertEquals(1, search.searches.size)   // aucun appel pour rien
+
+        vm.toggleMode(TransitMode.TRAM)
+        assertTrue(vm.state.value.canGenerate)
+        vm.toggleMode(TransitMode.TRAM)   // filtre rétabli : c'est de nouveau la même recherche
+        assertFalse(vm.state.value.canGenerate)
+
+        vm.setTime(LocalTime.of(9, 0))
+        assertTrue(vm.state.value.canGenerate)
+        vm.generate()
+        vm.selectPlace(End.DESTINATION, home)
+        assertTrue(vm.state.value.canGenerate)
+        assertEquals(2, search.searches.size)
+    }
+
+    @Test
     fun `filtres - familles et lignes transmises a la recherche suivante, resultats fusionnes`() {
         search.results = { f ->
             if ("STIF:Line::D:" in f.excludedLineRefs) listOf(proposal("a", "H", "D"), proposal("e", "H", "C")) else listOf(proposal("a", "H", "D"))

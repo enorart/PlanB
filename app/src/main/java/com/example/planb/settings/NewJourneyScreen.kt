@@ -86,6 +86,13 @@ fun NewJourneyScreen(
                 }
                 if (state.busy) CircularProgressIndicator(Modifier.size(24.dp))
             }
+            if (state.sameAsLastSearch && !state.busy) {
+                Text(
+                    "Change un lieu, l'heure ou un filtre pour chercher d'autres propositions.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
         state.error?.let { error ->
             item { Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }

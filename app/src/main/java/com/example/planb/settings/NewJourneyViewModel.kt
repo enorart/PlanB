@@ -43,6 +43,9 @@ data class JourneyRequest(
 
 enum class End { ORIGIN, DESTINATION }
 
+/** Paramètres d'une recherche de propositions : la même recherche renvoie toujours les mêmes propositions. */
+data class SearchKey(val from: Place, val to: Place, val time: LocalTime, val filters: SearchFilters)
+
 /** Saisie d'un lieu : texte, résultats de la recherche, lieu retenu. */
 data class PlaceField(
     val query: String = "",
@@ -68,9 +71,23 @@ data class NewJourneyState(
     val error: String? = null,
     val quota: ApiQuota? = null,
     val saved: Boolean = false,
+    /** Paramètres de la dernière recherche réussie (null avant la première). */
+    val lastSearch: SearchKey? = null,
 ) {
     fun field(end: End) = if (end == End.ORIGIN) origin else destination
-    val canGenerate: Boolean get() = !busy && origin.selected != null && destination.selected != null
+
+    /** Paramètres de la recherche telle qu'elle serait lancée maintenant (null tant qu'un lieu manque). */
+    val searchKey: SearchKey?
+        get() {
+            val from = origin.selected ?: return null
+            val to = destination.selected ?: return null
+            return SearchKey(from, to, time, filters)
+        }
+
+    /** Rien n'a changé (lieux, heure, filtres) depuis la dernière recherche : la relancer coûterait un appel pour rien. */
+    val sameAsLastSearch: Boolean get() = lastSearch != null && searchKey == lastSearch
+
+    val canGenerate: Boolean get() = !busy && searchKey != null && !sameAsLastSearch
     val canSave: Boolean get() = !busy && selectedIds.isNotEmpty()
 }
 
@@ -120,11 +137,11 @@ class NewJourneyViewModel(
     /** Génère des propositions (1 appel) et les ajoute à celles déjà affichées. */
     fun generate() {
         val s = _state.value
-        val from = s.origin.selected ?: return
-        val to = s.destination.selected ?: return
+        if (!s.canGenerate) return
+        val key = s.searchKey ?: return
         call {
-            val at = nextWeekday(s.time, clock.instant(), zone)
-            val found = tripSearch.findOptions(from, to, at, s.filters)
+            val at = nextWeekday(key.time, clock.instant(), zone)
+            val found = tripSearch.findOptions(key.from, key.to, at, key.filters)
             // En mode ajout, les options déjà présentes dans le trajet ne sont pas reproposées.
             val fresh = found.filter { it.option.signature !in s.request.knownSignatures }
             _state.update { current ->
@@ -132,6 +149,7 @@ class NewJourneyViewModel(
                 val added = fresh.filter { it.option.id !in known }
                 val first = current.proposals.isEmpty()
                 current.copy(
+                    lastSearch = key,
                     // Rien n'est coché d'office : l'utilisateur choisit ses options.
                     proposals = current.proposals + added,
                     error = when {
