@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.core.config.JourneyRole
+import com.example.core.config.byRole
 import com.example.core.config.refreshCost
 import com.example.core.config.refreshesPerDay
 import com.example.core.model.Journey
@@ -33,59 +33,51 @@ import com.example.core.model.Segment
 import com.example.planb.debug.pretty
 import java.time.Duration
 
-/** « Mes trajets » : déplacements, coût en appels par rafraîchissement, options. */
+/** « Mes trajets » : l'Aller et le Retour, coût en appels par rafraîchissement, options. */
 @Composable
 fun JourneyListScreen(
     journeys: List<Journey>?,
-    onNewJourney: () -> Unit,
-    onCreateReturn: (Journey) -> Unit,
-    canCreateReturn: (Journey) -> Boolean,
+    onCreate: (JourneyRole) -> Unit,
+    onAddOptions: (JourneyRole, Journey) -> Unit,
     onEditOption: (Journey, RouteOption) -> Unit,
     onDeleteOption: (Journey, RouteOption) -> Unit,
-    onRenameJourney: (Journey, String) -> Unit,
     onDeleteJourney: (Journey) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var renaming by remember { mutableStateOf<Journey?>(null) }
     var deleting by remember { mutableStateOf<Journey?>(null) }
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Button(onClick = onNewJourney, modifier = Modifier.fillMaxWidth()) { Text("Nouveau trajet") }
             Text(
-                "« Rafraîchir » n'interroge que les gares du trajet affiché. Passer à un trajet qui utilise les mêmes " +
-                    "gares dans la minute qui suit ne coûte aucun appel.",
+                "Deux trajets : l'Aller et le Retour. « Rafraîchir » n'interroge que les gares du trajet affiché ; " +
+                    "passer de l'un à l'autre dans la minute qui suit ne coûte aucun appel s'ils utilisent les mêmes gares.",
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 8.dp),
             )
         }
-        when {
-            journeys == null -> item { Text("Chargement des trajets…") }
-            journeys.isEmpty() -> item { Text("Aucun trajet paramétré. Crée ton premier trajet : départ, arrivée, puis choisis tes options.") }
+        if (journeys == null) {
+            item { Text("Chargement des trajets…") }
+            return@LazyColumn
         }
-        items(journeys.orEmpty(), key = { it.id }) { journey ->
-            JourneyCard(
-                journey,
-                canCreateReturn = canCreateReturn(journey),
-                onCreateReturn = { onCreateReturn(journey) },
-                onEditOption = { onEditOption(journey, it) },
-                onDeleteOption = { onDeleteOption(journey, it) },
-                onRename = { renaming = journey },
-                onDelete = { deleting = journey },
-            )
+        JourneyRole.entries.forEach { role ->
+            val journey = journeys.byRole(role)
+            item(key = role.id) {
+                if (journey == null) {
+                    Button(onClick = { onCreate(role) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (role == JourneyRole.OUTBOUND) "Créer l'aller" else "Créer le retour")
+                    }
+                } else {
+                    JourneyCard(
+                        journey,
+                        onAddOptions = { onAddOptions(role, journey) },
+                        onEditOption = { onEditOption(journey, it) },
+                        onDeleteOption = { onDeleteOption(journey, it) },
+                        onDelete = { deleting = journey },
+                    )
+                }
+            }
         }
     }
 
-    renaming?.let { journey ->
-        var name by remember(journey.id) { mutableStateOf(journey.name) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text("Renommer") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { onRenameJourney(journey, name); renaming = null }) { Text("Enregistrer") } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Annuler") } },
-        )
-    }
     deleting?.let { journey ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -100,18 +92,18 @@ fun JourneyListScreen(
 @Composable
 private fun JourneyCard(
     journey: Journey,
-    canCreateReturn: Boolean,
-    onCreateReturn: () -> Unit,
+    onAddOptions: () -> Unit,
     onEditOption: (RouteOption) -> Unit,
     onDeleteOption: (RouteOption) -> Unit,
-    onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(journey.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = onRename) { Text("Renommer") }
+            Text(journey.name, style = MaterialTheme.typography.titleLarge)
+            val origin = journey.origin
+            val destination = journey.destination
+            if (origin != null && destination != null) {
+                Text("${origin.name} → ${destination.name}", style = MaterialTheme.typography.bodyMedium)
             }
             Text(costText(journey), style = MaterialTheme.typography.bodySmall)
             HorizontalDivider()
@@ -133,14 +125,8 @@ private fun JourneyCard(
             }
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onCreateReturn, enabled = canCreateReturn) { Text("Créer le retour") }
+                OutlinedButton(onClick = onAddOptions) { Text("Ajouter une option") }
                 OutlinedButton(onClick = onDelete) { Text("Supprimer") }
-            }
-            if (!canCreateReturn) {
-                Text(
-                    "« Créer le retour » n'est possible que pour un trajet créé depuis la recherche (lieux connus).",
-                    style = MaterialTheme.typography.bodySmall,
-                )
             }
         }
     }

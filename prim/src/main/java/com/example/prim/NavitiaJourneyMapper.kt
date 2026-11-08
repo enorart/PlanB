@@ -1,5 +1,6 @@
 package com.example.prim
 
+import com.example.core.config.signature
 import com.example.core.model.Place
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
@@ -100,7 +101,8 @@ object NavitiaJourneyMapper {
             segments += Segment.Walk(pendingWalk.ceilToMinute(), "${rides.last().alightLabel} → $toLabel")
         }
 
-        val signature = rides.joinToString(">") { "${it.lineRef}|${it.boardStopRef}|${it.alightStopRef}" }
+        // Identifiant stable dérivé de l'enchaînement : la même proposition garde le même id d'une recherche à l'autre.
+        val signature = RouteOption("", "", segments).signature
         return TripProposal(
             option = RouteOption(
                 id = UUID.nameUUIDFromBytes(signature.toByteArray(Charsets.UTF_8)).toString(),

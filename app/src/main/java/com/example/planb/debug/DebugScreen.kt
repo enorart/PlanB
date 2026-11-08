@@ -19,9 +19,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -138,7 +138,7 @@ fun DebugScreen(
                             "puis te dit chaque jour laquelle prendre et quand partir.",
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
-                    Button(onClick = onConfigure) { Text("Paramétrer un trajet") }
+                    Button(onClick = onConfigure) { Text("Créer l'aller") }
                 } else {
                     Text("Chargement des trajets…")
                 }
@@ -171,19 +171,17 @@ fun DebugScreen(
     }
 }
 
-/** Sélecteur de déplacement (une puce par trajet paramétré, défilante s'il y en a beaucoup). */
+/** Bascule Aller / Retour (affichée quand les deux trajets existent). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect: (Journey) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        journeys.forEach { journey ->
-            FilterChip(
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        journeys.forEachIndexed { index, journey ->
+            SegmentedButton(
                 selected = journey.id == selected.id,
                 onClick = { onSelect(journey) },
-                label = { Text(journey.name) },
-            )
+                shape = SegmentedButtonDefaults.itemShape(index, journeys.size),
+            ) { Text(journey.name) }
         }
     }
 }

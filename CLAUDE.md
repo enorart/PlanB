@@ -28,18 +28,18 @@ Inclus :
 - Moteur de calcul d'itinéraires (enchaînement des segments, choix de la meilleure option).
 - Écran principal « Prochains départs » : choix du déplacement, bouton « Rafraîchir », options avec heure
   de départ conseillée, arrivée, détail par segment ; « Aucun trajet paramétré » s'il n'y en a pas.
-- Menu burger → « Mes trajets » : création d'un déplacement (départ → arrivée → propositions Navitia →
-  choix des options), coût en appels par rafraîchissement, réglage des marches / marges / fréquence,
-  « Créer le retour ». Navigation sans bibliothèque (`AppNavigator`).
+- Menu burger → « Mes trajets » : **deux déplacements au plus, Aller et Retour** (`JourneyRole`, id `aller` /
+  `retour`, créés via `withJourney` ; pas de migration des données de dev), création (départ → arrivée →
+  propositions Navitia → choix des options), « Ajouter une option » (options déjà présentes masquées, par
+  `RouteOption.signature`), coût en appels par rafraîchissement, réglage des marches / marges / fréquence.
+  Navigation sans bibliothèque (`AppNavigator`).
 
 Exclus de la v1 (ne pas implémenter sans demande explicite) :
 - Widget, AlarmManager, WorkManager, foreground service (→ v2).
 - Room (le stockage reste un fichier JSON versionné, `FileJourneyRepository`).
 - Bus (exclus des propositions Navitia pour l'instant).
-- Prochaines étapes, à faire dans cet ordre (détail dans `PROGRESS.md`) :
-  1. **2 déplacements maximum : Aller et Retour** (règle d'interface et de `JourneyStore`, format JSON inchangé) ;
-  2. **ajouter une option à un déplacement existant** (réutiliser l'écran de propositions en mode « ajout ») ;
-  3. **option créée à la main** (gares, lignes, changements) avec vérification de faisabilité (Navitia
+- Prochaine étape (détail dans `PROGRESS.md`) :
+  **option créée à la main** (gares, lignes, changements) avec vérification de faisabilité (Navitia
      `allowed_id[]`, puis stop-monitoring). Couvre le changement d'arrêt de correspondance.
 - Geofencing, serveur intermédiaire.
 - Navitia sert uniquement à configurer les options (`NavitiaClient`, `TripSearchSource`), jamais au rafraîchissement.
@@ -245,7 +245,7 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 
 - v0 : premier appel stop-monitoring sur une gare, réponse affichée. *(validation de l'accès)*
 - **v1 : modèle + moteur + trajets paramétrables (Navitia) + écrans.** ← en cours
-  (reste : Aller / Retour uniquement, ajout d'option, option créée à la main)
+  (reste : option créée à la main)
 - v2 : widget (RemoteViews + `Chronometer` en décompte), plages horaires (AlarmManager),
   mode manuel temporaire (foreground service), rafraîchissement adaptatif, cache par arrêt (30–60 s).
 - v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.

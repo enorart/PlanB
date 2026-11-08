@@ -39,7 +39,7 @@ class JourneyConfigCodecTest {
     @Test
     fun `champs optionnels absents - valeurs par defaut`() {
         val text = """
-            {"version": 1, "journeys": [{"id": "j", "name": "J", "options": [{"id": "o", "name": "O", "segments": [
+            {"version": 1, "journeys": [{"id": "aller", "name": "Aller", "options": [{"id": "o", "name": "O", "segments": [
               {"type": "ride", "line_ref": "L", "line_label": "L", "board_stop_ref": "A", "alight_stop_ref": "B",
                "board_label": "A", "alight_label": "B", "typical_ride_s": 300}
             ]}]}]}
@@ -52,8 +52,8 @@ class JourneyConfigCodecTest {
 
     @Test
     fun `champ inconnu (version future compatible) - ignore`() {
-        val text = """{"version": 1, "nouveau": true, "journeys": [{"id": "j", "name": "J", "couleur": "bleu", "options": []}]}"""
-        assertEquals("J", JourneyConfigCodec.decode(text).single().name)
+        val text = """{"version": 1, "nouveau": true, "journeys": [{"id": "aller", "name": "Aller", "couleur": "bleu", "options": []}]}"""
+        assertEquals("Aller", JourneyConfigCodec.decode(text).single().name)
     }
 
     @Test

@@ -17,7 +17,8 @@ class PassagesSnapshotTest {
     private fun ride(from: String, to: String) = Segment.Ride("L", "L", from, to, from, to, Duration.ofMinutes(5))
     private val aller = Journey("aller", "Aller", listOf(RouteOption("a", "a", listOf(ride("A", "B")))))
     private val retour = Journey("retour", "Retour", listOf(RouteOption("r", "r", listOf(ride("B", "A")))))
-    private val ailleurs = Journey("x", "X", listOf(RouteOption("x", "x", listOf(ride("A", "Z")))))
+    /** Retour par une autre gare (Z), non interrogée. */
+    private val retourParZ = Journey("retour", "Retour", listOf(RouteOption("z", "z", listOf(ride("Z", "A")))))
 
     private val snapshot = PassagesSnapshot(
         visitsByStop = mapOf("A" to emptyList()),
@@ -38,6 +39,6 @@ class PassagesSnapshotTest {
 
     @Test
     fun `arret non interroge - non`() {
-        assertFalse(snapshot.canServe(ailleurs, t0.plusSeconds(10), maxAge))
+        assertFalse(snapshot.canServe(retourParZ, t0.plusSeconds(10), maxAge))
     }
 }

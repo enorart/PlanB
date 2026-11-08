@@ -34,7 +34,7 @@ class FileJourneyRepositoryTest {
     @Test
     fun `persistance - une nouvelle instance relit les modifications`() = runBlocking {
         val file = File(tmp.root, "journeys.json")
-        val edited = listOf(Journey("x", "Mon trajet", defaults.first().options.take(1)))
+        val edited = listOf(Journey("aller", "Aller", defaults.first().options.take(1)))
         repo(file).save(edited)
         assertEquals(edited, repo(file).load())
     }

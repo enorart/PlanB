@@ -2,8 +2,13 @@ package com.example.planb.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.config.JourneyRole
 import com.example.core.config.JourneyStore
+import com.example.core.config.byRole
 import com.example.core.config.nextWeekday
+import com.example.core.config.signature
+import com.example.core.config.withAddedOptions
+import com.example.core.config.withJourney
 import com.example.core.model.ApiQuota
 import com.example.core.model.Journey
 import com.example.core.model.JourneyPlace
@@ -19,16 +24,27 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalTime
 import java.time.ZoneId
-import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Préremplissage du formulaire (« Créer le retour » : lieux inversés). */
-data class NewJourneyPrefill(
-    val name: String,
-    val origin: Place,
-    val destination: Place,
-    val time: LocalTime,
-)
+/**
+ * Ce que l'écran de propositions doit produire : créer l'Aller ou le Retour, ou ajouter des options à un trajet
+ * existant ([addToExisting]). Lieux préremplis si connus (sinon saisis par l'utilisateur).
+ */
+data class JourneyRequest(
+    val role: JourneyRole,
+    val addToExisting: Boolean = false,
+    val origin: Place? = null,
+    val destination: Place? = null,
+    val time: LocalTime = defaultTime(role),
+    /** Signatures des options déjà présentes dans le trajet : masquées des propositions. */
+    val knownSignatures: Set<String> = emptySet(),
+) {
+    companion object {
+        /** Heure habituelle par défaut : 8 h à l'Aller, 18 h au Retour. */
+        fun defaultTime(role: JourneyRole): LocalTime =
+            if (role == JourneyRole.OUTBOUND) LocalTime.of(8, 0) else LocalTime.of(18, 0)
+    }
+}
 
 enum class End { ORIGIN, DESTINATION }
 
@@ -40,13 +56,11 @@ data class PlaceField(
 )
 
 data class NewJourneyState(
-    val name: String = "",
-    /** L'utilisateur a saisi un nom : il n'est plus proposé automatiquement. */
-    val nameEdited: Boolean = false,
+    val request: JourneyRequest,
     val origin: PlaceField = PlaceField(),
     val destination: PlaceField = PlaceField(),
     /** Heure habituelle de départ (propositions calculées pour le prochain jour de semaine). */
-    val time: LocalTime = LocalTime.of(8, 0),
+    val time: LocalTime = request.time,
     /** Propositions affichées, cumulées au fil des recherches (sans doublon). */
     val proposals: List<TripProposal> = emptyList(),
     val selectedIds: Set<String> = emptySet(),
@@ -64,30 +78,26 @@ data class NewJourneyState(
 }
 
 /**
- * Création d'un déplacement : départ → arrivée → propositions Navitia → choix des options → enregistrement.
+ * Création de l'Aller ou du Retour, ou ajout d'options à un trajet existant :
+ * départ → arrivée → propositions Navitia → choix des options → enregistrement.
  * Chaque appel à l'API est déclenché par un bouton (quota de 1 000 requêtes par jour).
  */
 class NewJourneyViewModel(
     private val tripSearch: TripSearchSource,
     private val store: JourneyStore,
     private val clock: Clock,
-    prefill: NewJourneyPrefill? = null,
+    request: JourneyRequest,
     private val zone: ZoneId = ZoneId.of("Europe/Paris"),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
-        if (prefill == null) NewJourneyState()
-        else NewJourneyState(
-            name = prefill.name,
-            nameEdited = true,
-            origin = PlaceField(prefill.origin.name, selected = prefill.origin),
-            destination = PlaceField(prefill.destination.name, selected = prefill.destination),
-            time = prefill.time,
+        NewJourneyState(
+            request = request,
+            origin = request.origin?.let { PlaceField(it.name, selected = it) } ?: PlaceField(),
+            destination = request.destination?.let { PlaceField(it.name, selected = it) } ?: PlaceField(),
         ),
     )
     val state: StateFlow<NewJourneyState> = _state.asStateFlow()
-
-    fun setName(name: String) = _state.update { it.copy(name = name, nameEdited = true) }
 
     fun setQuery(end: End, query: String) = updateField(end) { it.copy(query = query) }
 
@@ -107,10 +117,7 @@ class NewJourneyViewModel(
 
     fun selectPlace(end: End, place: Place) {
         updateField(end) { PlaceField(query = place.name, results = emptyList(), selected = place) }
-        _state.update { s ->
-            val name = if (s.nameEdited) s.name else listOfNotNull(s.origin.selected?.name, s.destination.selected?.name).joinToString(" → ")
-            s.copy(name = name).withoutProposals()
-        }
+        _state.update { it.withoutProposals() }
     }
 
     /** Génère des propositions (1 appel) et les ajoute à celles déjà affichées. */
@@ -121,9 +128,11 @@ class NewJourneyViewModel(
         call {
             val at = nextWeekday(s.time, clock.instant(), zone)
             val found = tripSearch.findOptions(from, to, at, s.excludedLines.keys)
+            // En mode ajout, les options déjà présentes dans le trajet ne sont pas reproposées.
+            val fresh = found.filter { it.option.signature !in s.request.knownSignatures }
             _state.update { current ->
                 val known = current.proposals.map { it.option.id }.toSet()
-                val added = found.filter { it.option.id !in known }
+                val added = fresh.filter { it.option.id !in known }
                 val first = current.proposals.isEmpty()
                 current.copy(
                     proposals = current.proposals + added,
@@ -131,6 +140,7 @@ class NewJourneyViewModel(
                     selectedIds = if (first) added.take(3).map { it.option.id }.toSet() else current.selectedIds,
                     error = when {
                         added.isNotEmpty() -> null
+                        found.isNotEmpty() && fresh.isEmpty() -> "Toutes les propositions trouvées sont déjà dans ce trajet."
                         first -> "Aucune proposition en train, RER, métro ou tram à cette heure."
                         else -> "Aucune nouvelle proposition."
                     },
@@ -153,20 +163,32 @@ class NewJourneyViewModel(
         it.copy(selectedIds = if (optionId in it.selectedIds) it.selectedIds - optionId else it.selectedIds + optionId)
     }
 
-    /** Enregistre le déplacement avec les options cochées, dans l'ordre affiché. */
+    /**
+     * Enregistre les options cochées, dans l'ordre affiché : nouveau trajet (remplace un éventuel trajet du même
+     * rôle, il n'y en a donc jamais plus de deux), ou ajout à la fin des options du trajet existant.
+     */
     fun save() {
         val s = _state.value
         if (!s.canSave) return
-        val journey = Journey(
-            id = UUID.randomUUID().toString(),
-            name = s.name.trim().ifEmpty { "Mon trajet" },
-            options = s.proposals.filter { it.option.id in s.selectedIds }.map { it.option },
-            origin = s.origin.selected?.toJourneyPlace(),
-            destination = s.destination.selected?.toJourneyPlace(),
-        )
+        val role = s.request.role
+        val options = s.proposals.filter { it.option.id in s.selectedIds }.map { it.option }
+        val origin = s.origin.selected?.toJourneyPlace()
+        val destination = s.destination.selected?.toJourneyPlace()
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            store.update { it + journey }
+            store.update { journeys ->
+                val existing = journeys.byRole(role)
+                val journey = if (s.request.addToExisting && existing != null) {
+                    // Les lieux saisis complètent un trajet qui n'en avait pas (permet ensuite « Créer le retour »).
+                    existing.withAddedOptions(options).copy(
+                        origin = existing.origin ?: origin,
+                        destination = existing.destination ?: destination,
+                    )
+                } else {
+                    Journey(id = role.id, name = role.label, options = options, origin = origin, destination = destination)
+                }
+                journeys.withJourney(journey)
+            }
             _state.update { it.copy(busy = false, saved = true) }
         }
     }
@@ -204,5 +226,5 @@ class NewJourneyViewModel(
 fun TripProposal.lines(): List<Pair<String, String>> =
     option.segments.filterIsInstance<Segment.Ride>().map { it.lineRef to it.lineLabel }.distinct()
 
-/** Lieu enregistré → lieu de recherche (pour « Créer le retour »). */
+/** Lieu enregistré → lieu de recherche (préremplissage). */
 fun JourneyPlace.toPlace() = Place(id = "", name = name, kind = Place.Kind.OTHER, lon = lon, lat = lat)

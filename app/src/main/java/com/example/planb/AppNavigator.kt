@@ -1,7 +1,7 @@
 package com.example.planb
 
 import androidx.lifecycle.ViewModel
-import com.example.planb.settings.NewJourneyPrefill
+import com.example.planb.settings.JourneyRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,9 +15,9 @@ sealed interface Screen {
     data object Home : Screen
     /** Mes trajets : liste des déplacements et de leurs options. */
     data object Journeys : Screen
-    /** Création d'un déplacement à partir de propositions Navitia ([prefill] : « Créer le retour »). */
+    /** Création de l'Aller ou du Retour, ou ajout d'options, à partir de propositions Navitia. */
     data class NewJourney(
-        val prefill: NewJourneyPrefill? = null,
+        val request: JourneyRequest,
         /** Jeton unique par ouverture : chaque visite a son propre formulaire (ViewModel). */
         val token: Long = nextToken++,
     ) : Screen

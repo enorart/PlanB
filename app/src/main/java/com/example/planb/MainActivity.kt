@@ -30,12 +30,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.planb.debug.DebugScreen
+import com.example.core.config.JourneyRole
 import com.example.planb.debug.DebugViewModel
 import com.example.planb.settings.JourneyListScreen
 import com.example.planb.settings.NewJourneyScreen
 import com.example.planb.settings.NewJourneyViewModel
 import com.example.planb.settings.OptionEditorScreen
 import com.example.planb.settings.SettingsViewModel
+import com.example.planb.settings.addOptionsRequest
+import com.example.planb.settings.createRequest
 import com.example.planb.ui.theme.PlanBTheme
 import kotlinx.coroutines.launch
 
@@ -114,7 +117,11 @@ private fun PlanBApp(container: AppContainer) {
 private fun Screen.title(): String = when (this) {
     Screen.Home -> "Plan B"
     Screen.Journeys -> "Mes trajets"
-    is Screen.NewJourney -> if (prefill != null) "Créer le retour" else "Nouveau trajet"
+    is Screen.NewJourney -> when {
+        request.addToExisting -> "Ajouter une option (${request.role.label})"
+        request.role == JourneyRole.OUTBOUND -> "Créer l'aller"
+        else -> "Créer le retour"
+    }
     is Screen.EditOption -> "Régler l'option"
 }
 
@@ -126,7 +133,7 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
         state,
         onRefresh = vm::refresh,
         onSelectJourney = vm::selectJourney,
-        onConfigure = { navigator.navigate(Screen.NewJourney()) },
+        onConfigure = { navigator.navigate(Screen.NewJourney(createRequest(JourneyRole.OUTBOUND, state.journeys))) },
         modifier = modifier,
     )
 }
@@ -141,12 +148,10 @@ private fun JourneysRoute(container: AppContainer, navigator: AppNavigator, modi
     val journeys by vm.journeys.collectAsState()
     JourneyListScreen(
         journeys = journeys,
-        onNewJourney = { navigator.navigate(Screen.NewJourney()) },
-        onCreateReturn = { j -> vm.returnPrefill(j)?.let { navigator.navigate(Screen.NewJourney(it)) } },
-        canCreateReturn = { vm.returnPrefill(it) != null },
+        onCreate = { role -> navigator.navigate(Screen.NewJourney(createRequest(role, journeys.orEmpty()))) },
+        onAddOptions = { role, j -> navigator.navigate(Screen.NewJourney(addOptionsRequest(role, j))) },
         onEditOption = { j, o -> navigator.navigate(Screen.EditOption(j.id, o.id)) },
         onDeleteOption = { j, o -> vm.deleteOption(j.id, o.id) },
-        onRenameJourney = { j, name -> vm.renameJourney(j.id, name) },
         onDeleteJourney = { vm.deleteJourney(it.id) },
         modifier = modifier,
     )
@@ -158,7 +163,7 @@ private fun NewJourneyRoute(container: AppContainer, navigator: AppNavigator, sc
     val vm: NewJourneyViewModel = viewModel(
         key = "new-journey-${screen.token}",
         factory = viewModelFactory {
-            initializer { NewJourneyViewModel(container.tripSearch, container.journeyStore, container.clock, screen.prefill) }
+            initializer { NewJourneyViewModel(container.tripSearch, container.journeyStore, container.clock, screen.request) }
         },
     )
     val state by vm.state.collectAsState()

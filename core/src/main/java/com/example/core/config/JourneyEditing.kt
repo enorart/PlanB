@@ -23,6 +23,20 @@ fun Journey.refreshesPerDay(dailyQuota: Int = DEFAULT_DAILY_QUOTA): Int =
 
 fun RouteOption.renamed(name: String): RouteOption = copy(name = name.trim().ifEmpty { this.name })
 
+/**
+ * Enchaînement d'une option (ligne, montée, descente de chaque trajet) : deux options de même signature
+ * prennent les mêmes trains, quels que soient leurs identifiants, noms, marches ou marges.
+ */
+val RouteOption.signature: String
+    get() = segments.filterIsInstance<Segment.Ride>()
+        .joinToString(">") { "${it.lineRef}|${it.boardStopRef}|${it.alightStopRef}" }
+
+/** Ajoute à la fin les options dont l'enchaînement n'est pas déjà présent. */
+fun Journey.withAddedOptions(added: List<RouteOption>): Journey {
+    val known = options.map { it.signature }.toMutableSet()
+    return copy(options = options + added.filter { known.add(it.signature) })
+}
+
 /** Durée de la marche du segment [index]. */
 fun RouteOption.withWalk(index: Int, duration: Duration): RouteOption =
     replace<Segment.Walk>(index) { it.copy(duration = duration.atLeastZero()) }

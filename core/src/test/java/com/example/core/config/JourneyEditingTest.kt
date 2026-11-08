@@ -1,5 +1,6 @@
 package com.example.core.config
 
+import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +53,23 @@ class JourneyEditingTest {
         assertFalse(option.isTransfer(1))
         assertTrue(option.isTransfer(2))
         assertFalse(option.isTransfer(3))
+    }
+
+    @Test
+    fun `signature - lignes et arrets des trajets seulement`() {
+        assertEquals("L:TRAIN|S:A|S:B>L:METRO|S:B2|S:C", option.signature)
+        // Autre id, autre nom, autres marches et marges : même enchaînement.
+        val same = option.copy(id = "autre", name = "Autre").withWalk(0, min(20)).withTransferMargin(2, min(9))
+        assertEquals(option.signature, same.signature)
+    }
+
+    @Test
+    fun `ajout d'options - doublons ignores, ajout a la fin`() {
+        val same = option.copy(id = "copie", name = "Copie")
+        val other = RouteOption("train", "Train", listOf(Segment.Ride("L:TRAIN", "T", "S:A", "S:D", "Gare A", "Gare D", min(30))))
+        val updated = journey.withAddedOptions(listOf(same, other, other.copy(id = "train-2")))
+        assertEquals(listOf(option.id, "train"), updated.options.map { it.id })
+        assertEquals(journey.origin, updated.origin)
     }
 
     @Test(expected = IllegalArgumentException::class)

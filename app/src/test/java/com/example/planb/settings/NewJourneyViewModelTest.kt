@@ -1,5 +1,6 @@
 package com.example.planb.settings
 
+import com.example.core.config.JourneyRole
 import com.example.core.config.JourneyStore
 import com.example.core.model.ApiQuota
 import com.example.core.model.Journey
@@ -64,15 +65,15 @@ class NewJourneyViewModelTest {
         }
     }
 
-    private class MemoryRepository : JourneyRepository {
-        var stored: List<Journey> = emptyList()
+    private class MemoryRepository(var stored: List<Journey> = emptyList()) : JourneyRepository {
         override suspend fun load() = stored
         override suspend fun save(journeys: List<Journey>) { stored = journeys }
     }
 
     private val search = FakeSearch()
     private val repo = MemoryRepository()
-    private fun vm(prefill: NewJourneyPrefill? = null) = NewJourneyViewModel(search, JourneyStore(repo), clock, prefill)
+    private fun vm(request: JourneyRequest = JourneyRequest(JourneyRole.OUTBOUND)) =
+        NewJourneyViewModel(search, JourneyStore(repo), clock, request)
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
@@ -83,7 +84,7 @@ class NewJourneyViewModelTest {
     }
 
     @Test
-    fun `recherche de lieu - un appel, resultats proposes, nom automatique`() {
+    fun `recherche de lieu - un appel, resultats proposes`() {
         val vm = vm()
         vm.setQuery(End.ORIGIN, "Taverny")
         vm.searchPlaces(End.ORIGIN)
@@ -91,7 +92,6 @@ class NewJourneyViewModelTest {
         val place = vm.state.value.origin.results.single()
         vm.selectPlace(End.ORIGIN, place)
         vm.selectPlace(End.DESTINATION, work)
-        assertEquals("Taverny → Travail", vm.state.value.name)
         assertTrue(vm.state.value.canGenerate)
         // Nouvelle recherche sur un champ déjà rempli : le lieu choisi reste valable.
         vm.searchPlaces(End.ORIGIN)
@@ -138,7 +138,7 @@ class NewJourneyViewModelTest {
     }
 
     @Test
-    fun `enregistrement - seules les options cochees, avec les lieux`() {
+    fun `creation de l'aller - id et nom de role, options cochees, lieux`() {
         search.results = { listOf(proposal("a", "H", "D"), proposal("b", "H", "C")) }
         val vm = vm().withPlaces()
         vm.generate()
@@ -146,7 +146,8 @@ class NewJourneyViewModelTest {
         vm.save()
         assertTrue(vm.state.value.saved)
         val journey = repo.stored.single()
-        assertEquals("Domicile → Travail", journey.name)
+        assertEquals("aller", journey.id)
+        assertEquals("Aller", journey.name)
         assertEquals(listOf("a"), journey.options.map { it.id })
         assertEquals(JourneyPlace("Domicile", 2.22, 49.02), journey.origin)
         assertEquals(JourneyPlace("Travail", 2.35, 48.92), journey.destination)
@@ -168,7 +169,7 @@ class NewJourneyViewModelTest {
             override suspend fun findOptions(from: Place, to: Place, at: Instant, excludedLineRefs: Set<String>): List<TripProposal> =
                 throw IllegalStateException("Quota PRIM atteint (HTTP 429)")
         }
-        val vm = NewJourneyViewModel(failing, JourneyStore(repo), clock).withPlaces()
+        val vm = NewJourneyViewModel(failing, JourneyStore(repo), clock, JourneyRequest(JourneyRole.OUTBOUND)).withPlaces()
         vm.generate()
         assertEquals("Quota PRIM atteint (HTTP 429)", vm.state.value.error)
         assertFalse(vm.state.value.busy)
@@ -176,18 +177,79 @@ class NewJourneyViewModelTest {
         assertNull(vm.state.value.error)
     }
 
+    private val aller = Journey(
+        "aller", "Aller", listOf(proposal("a", "H", "D").option),
+        JourneyPlace("Domicile", 2.22, 49.02), JourneyPlace("Travail", 2.35, 48.92),
+    )
+
     @Test
-    fun `creer le retour - lieux inverses, nom et heure preremplis`() {
-        val journey = Journey("j", "Aller", emptyList(), JourneyPlace("Domicile", 2.22, 49.02), JourneyPlace("Travail", 2.35, 48.92))
-        val prefill = SettingsViewModel(JourneyStore(repo)).returnPrefill(journey)!!
-        val vm = vm(prefill)
+    fun `creer le retour - lieux inverses depuis l'aller, heure du soir`() {
+        val vm = vm(createRequest(JourneyRole.RETURN, listOf(aller)))
         val s = vm.state.value
-        assertEquals("Retour", s.name)
         assertEquals("Travail", s.origin.selected?.name)
         assertEquals("Domicile", s.destination.selected?.name)
         assertEquals(LocalTime.of(18, 0), s.time)
         assertTrue(s.canGenerate)
-        // Sans lieux connus (trajet saisi à la main), pas de retour automatique.
-        assertNull(SettingsViewModel(JourneyStore(repo)).returnPrefill(journey.copy(origin = null)))
+    }
+
+    @Test
+    fun `creer le retour - aller sans lieux, champs a saisir`() {
+        val vm = vm(createRequest(JourneyRole.RETURN, listOf(aller.copy(origin = null, destination = null))))
+        assertNull(vm.state.value.origin.selected)
+        assertFalse(vm.state.value.canGenerate)
+    }
+
+    @Test
+    fun `enregistrement du retour - apres l'aller, jamais de troisieme trajet`() {
+        repo.stored = listOf(aller)
+        search.results = { listOf(proposal("r", "D", "H")) }
+        val first = vm(createRequest(JourneyRole.RETURN, repo.stored)).apply { generate(); save() }
+        assertTrue(first.state.value.saved)
+        assertEquals(listOf("aller", "retour"), repo.stored.map { it.id })
+        // Recréer le Retour le remplace.
+        search.results = { listOf(proposal("r2", "C")) }
+        vm(createRequest(JourneyRole.RETURN, repo.stored)).apply { generate(); save() }
+        assertEquals(listOf("aller", "retour"), repo.stored.map { it.id })
+        assertEquals(listOf("r2"), repo.stored[1].options.map { it.id })
+    }
+
+    @Test
+    fun `ajout d'options - options connues masquees, ajout a la fin`() {
+        repo.stored = listOf(aller)
+        // « a2 » a un autre identifiant mais le même enchaînement que l'option « a » déjà enregistrée.
+        val a2 = proposal("a", "H", "D").let { it.copy(option = it.option.copy(id = "a2")) }
+        search.results = { listOf(a2, proposal("b", "H", "C")) }
+        val vm = vm(addOptionsRequest(JourneyRole.OUTBOUND, aller))
+        assertTrue(vm.state.value.canGenerate)   // lieux du trajet préremplis
+        vm.generate()
+        assertEquals(listOf("b"), vm.state.value.proposals.map { it.option.id })
+        vm.save()
+        assertEquals(listOf("a", "b"), repo.stored.single().options.map { it.id })
+        assertEquals(aller.origin, repo.stored.single().origin)
+    }
+
+    @Test
+    fun `ajout d'options - tout est deja present, message`() {
+        repo.stored = listOf(aller)
+        search.results = { listOf(proposal("a", "H", "D")) }
+        val vm = vm(addOptionsRequest(JourneyRole.OUTBOUND, aller))
+        vm.generate()
+        assertTrue(vm.state.value.proposals.isEmpty())
+        assertEquals("Toutes les propositions trouvées sont déjà dans ce trajet.", vm.state.value.error)
+    }
+
+    @Test
+    fun `ajout d'options - trajet sans lieux, lieux saisis enregistres`() {
+        val sansLieux = aller.copy(origin = null, destination = null)
+        repo.stored = listOf(sansLieux)
+        search.results = { listOf(proposal("b", "H", "C")) }
+        val vm = vm(addOptionsRequest(JourneyRole.OUTBOUND, sansLieux))
+        assertFalse(vm.state.value.canGenerate)
+        vm.withPlaces().generate()
+        vm.save()
+        val saved = repo.stored.single()
+        assertEquals(listOf("a", "b"), saved.options.map { it.id })
+        assertEquals(JourneyPlace("Domicile", 2.22, 49.02), saved.origin)
+        assertEquals(JourneyPlace("Travail", 2.35, 48.92), saved.destination)
     }
 }

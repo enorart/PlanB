@@ -76,6 +76,8 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | AllerFixturesPlanTest | Bout en bout : itinéraires attendus |
 | prim | NavitiaJourneyMapperTest | Itinéraire Navitia → option : identifiants, marges, doublons, bout en bout avec le moteur |
 | prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution) |
+| core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options |
+| app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia |
 
 Les réponses réelles de l'API utilisées par les tests sont dans `prim/src/test/resources/fixtures/`.
 
@@ -132,14 +134,19 @@ Un menu burger donne accès à deux écrans de premier niveau. La navigation est
 
 ```mermaid
 flowchart LR
-    H[Prochains départs<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>coût en appels par rafraîchissement]
-    H -- Paramétrer un trajet --> N
-    L -- Nouveau trajet --> N[Nouveau trajet<br/>départ, arrivée, heure,<br/>propositions Navitia]
-    L -- Créer le retour --> N
+    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
+    H -- Créer l'aller --> N
+    L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]
+    L -- Ajouter une option --> N
     L -- Régler --> E[Réglage d'une option<br/>marches, marges, fréquence]
     N -- Enregistrer --> L
     E -- Enregistrer --> L
 ```
+
+L'application gère **deux déplacements au plus : l'Aller et le Retour** (`JourneyRole`, porté par l'id `aller` /
+`retour` ; format JSON inchangé). Créer un trajet d'un rôle déjà présent le remplace (`withJourney`).
+« Ajouter une option » réutilise l'écran de propositions : les options dont l'enchaînement (ligne, montée, descente)
+est déjà présent sont masquées (`RouteOption.signature`), et les lieux saisis complètent un trajet qui n'en avait pas.
 
 Tous les écrans partagent le même état des trajets (`JourneyStore`) : une marge modifiée dans « Mes trajets »
 est enregistrée dans le fichier et recalculée sur l'écran principal, sans appel API si les gares n'ont pas changé.
@@ -394,14 +401,6 @@ Choix de la meilleure option :
   en trajet : mieux vaut attendre chez soi qu'en correspondance ; **choix actuel**) ou `EARLIEST_ARRIVAL` (arriver le plus tôt) ;
 - à 1 minute près, départage par : moins de correspondances, puis temps réel plutôt qu'estimé ;
 - `rank` classe les options de la meilleure à la moins bonne, les options impossibles en dernier.
-
-Trajets Aller et Retour :
-
-- Les déplacements (Aller, Retour) viennent du stockage local ; l'écran de debug a un sélecteur Aller / Retour.
-- Au Retour, les options partent de gares différentes : chacune a son propre « Partir à ».
-- Les deux trajets utilisent les mêmes gares (une zone d'arrêt couvre les deux sens) : basculer réutilise
-  les données si elles ont moins de 60 s (`PassagesSnapshot.canServe`), sans nouvel appel API.
-  Le bouton Rafraîchir interroge toujours l'API.
 
 ### API PRIM
 

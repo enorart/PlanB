@@ -49,7 +49,7 @@ import java.time.format.DateTimeFormatter
 
 private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Europe/Paris"))
 
-/** Création d'un déplacement : départ, arrivée, heure, propositions, choix des options. */
+/** Création de l'Aller ou du Retour, ou ajout d'options : départ, arrivée, heure, propositions, choix. */
 @Composable
 fun NewJourneyScreen(
     state: NewJourneyState,
@@ -77,12 +77,6 @@ fun NewJourneyScreen(
                 TextButton(onClick = { pickingTime = true }) { Text("Changer l'heure") }
             }
             Text("Propositions calculées pour le prochain jour de semaine, à cette heure.", style = MaterialTheme.typography.bodySmall)
-        }
-        item {
-            OutlinedTextField(
-                state.name, vm::setName,
-                label = { Text("Nom du trajet") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            )
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -117,7 +111,8 @@ fun NewJourneyScreen(
         if (state.proposals.isNotEmpty()) {
             item {
                 Button(onClick = vm::save, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
-                    Text("Enregistrer ${state.selectedIds.size} option${if (state.selectedIds.size > 1) "s" else ""}")
+                    val count = "${state.selectedIds.size} option${if (state.selectedIds.size > 1) "s" else ""}"
+                    Text(if (state.request.addToExisting) "Ajouter $count" else "Enregistrer $count")
                 }
                 Text(
                     "Les temps de marche et de correspondance se règlent ensuite dans « Mes trajets ».",
