@@ -1,0 +1,4 @@
+<resources>
+    <!-- Nom distinct de la version release, installée à côté sur le même téléphone. -->
+    <string name="app_name">Plan B debug</string>
+</resources>

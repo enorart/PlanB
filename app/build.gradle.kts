@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -6,14 +8,37 @@ plugins {
 // La clé API PRIM n'est PAS dans l'application : chaque utilisateur saisit la sienne (onboarding, Paramètres),
 // gardée chiffrée sur son téléphone. local.properties (prim.apiKey) ne sert qu'aux scripts du développeur.
 
+// Clé de signature de la version release : fichier .jks HORS du dépôt, chemin et mots de passe dans
+// local.properties (jamais commité). Sans ces lignes, la release est construite sans signature.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val releaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .associateWith { localProperties.getProperty("release.$it")?.trim() }
+    .takeIf { values -> values.values.all { !it.isNullOrEmpty() } }
+
 android {
+    // namespace = paquet du code (R, classes Kotlin) ; applicationId = identité de l'app sur le téléphone et le
+    // Play Store (com.example y est interdit). Les deux peuvent différer.
     namespace = "com.example.planb"
     compileSdk {
         version = release(37)
     }
 
+    signingConfigs {
+        if (releaseSigning != null) {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("storeFile")!!)
+                storePassword = releaseSigning.getValue("storePassword")
+                keyAlias = releaseSigning.getValue("keyAlias")
+                keyPassword = releaseSigning.getValue("keyPassword")
+            }
+        }
+    }
+
     defaultConfig {
-        applicationId = "com.example.planb"
+        applicationId = "fr.enorart.planb"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -23,7 +48,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Debug et release installables côte à côte, chacune avec ses données.
+            applicationIdSuffix = ".debug"
+        }
         release {
+            if (releaseSigning != null) signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

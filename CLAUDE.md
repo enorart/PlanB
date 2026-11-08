@@ -209,6 +209,8 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 - `local.properties` (`prim.apiKey=...`) ne sert plus qu'aux scripts du développeur (fixtures, saisie de la clé sur
   l'émulateur via `adb shell input text`, depuis une variable shell jamais affichée). Il ne doit **jamais** être commité.
 - Ne jamais écrire la clé dans le code, les tests, les fixtures ou les logs.
+- Clé de **signature** release (`.jks`) : hors du dépôt, chemin et mots de passe dans `local.properties`
+  (`release.storeFile`, `release.storePassword`, `release.keyAlias`, `release.keyPassword`). Jamais commitée.
 
 ## 9. Trajets de l'utilisateur
 
@@ -242,7 +244,8 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 ```
 ./gradlew :core:test :prim:test     # tests rapides, sans émulateur
 ./gradlew :app:assembleDebug        # build de l'app
-./gradlew :app:installDebug         # installation sur le téléphone connecté
+./gradlew :app:installDebug         # installation sur le téléphone connecté (fr.enorart.planb.debug)
+./gradlew :app:installRelease       # version release signée (fr.enorart.planb), voir README
 ```
 
 ## 12. Conventions
@@ -256,7 +259,8 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 
 - v0 : premier appel stop-monitoring sur une gare, réponse affichée. *(validation de l'accès)*
 - **v1 : modèle + moteur + trajets paramétrables (Navitia) + écrans.** ← en cours
-  (reste : fixture de semaine, usage réel)
+  (reste : fixture de semaine, usage réel ; prochaines étapes détaillées dans `PROGRESS.md`, « Feuille de route » :
+  tests et bugs, petites améliorations, widget et rafraîchissement automatique, peaufinage, publication Play Store)
 - v2 : widget (RemoteViews + `Chronometer` en décompte), plages horaires (AlarmManager),
   mode manuel temporaire (foreground service), rafraîchissement adaptatif, cache par arrêt (30–60 s).
 - v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.

@@ -55,6 +55,47 @@ Versions principales (voir `gradle/libs.versions.toml`) :
 2. Dans la barre d'outils de la fenêtre principale, choisir l'appareil et la configuration `app`.
 3. Cliquer sur **Run 'app'** (Maj+F10).
 
+### Version release sur un vrai téléphone (comme depuis le Play Store)
+
+Les deux versions s'installent côte à côte, chacune avec ses propres données :
+
+| Version | Identifiant | Nom affiché | Au premier lancement |
+|---|---|---|---|
+| debug | `fr.enorart.planb.debug` | Plan B debug | trajets de l'asset `default_journeys.json` |
+| release | `fr.enorart.planb` | Plan B | aucun trajet (comme un utilisateur du Play Store), R8 activé |
+
+**Une seule fois : la clé de signature.**
+1. Android Studio : `Build > Generate Signed App Bundle or APK…` → APK → « Create new… ». Enregistrer le fichier
+   `.jks` **hors du dépôt**
+2. Ajouter dans `local.properties` (jamais commité) :
+   ```properties
+   release.storeFile=C\:/Users/<moi>/cles-android/planb-release.jks
+   release.storePassword=...
+   release.keyAlias=planb
+   release.keyPassword=...
+   ```
+   Sans ces lignes, `assembleRelease` produit un APK **non signé** (`app-release-unsigned.apk`), impossible à installer.
+3. **Sauvegarder le `.jks` et ses mots de passe** : une release signée avec une autre clé ne peut pas mettre à jour
+   celle déjà installée (ni être publiée en mise à jour sur le Play Store).
+
+**Téléphone** : Paramètres → À propos du téléphone → taper 7 fois sur « Numéro de build » ; puis Options pour les
+développeurs → « Débogage USB » ; brancher en USB et accepter l'empreinte de l'ordinateur. `adb devices` doit le lister.
+
+| Je veux… | Commande | Clé PRIM et trajets |
+|---|---|---|
+| Installer / mettre à jour la release | `.\gradlew :app:installRelease` | conservés |
+| Installer / mettre à jour la debug | `.\gradlew :app:installDebug` (ou Run dans Android Studio) | conservés |
+| Repartir de zéro sans désinstaller | `adb shell pm clear fr.enorart.planb` | effacés |
+| Désinstaller | `.\gradlew :app:uninstallRelease`, `:app:uninstallDebug`, `:app:uninstallAll` | effacés |
+| Revenir à une version plus ancienne | `adb install -r -d app\build\outputs\apk\release\app-release.apk` | conservés |
+
+Sans câble : copier `app-release.apk` sur le téléphone et l'ouvrir (autoriser « Installer des applis inconnues »).
+Android refuse alors un `versionCode` plus ancien que celui installé : l'augmenter à chaque APK distribué.
+
+Après une désinstallation, la sauvegarde Google peut restaurer les trajets, **jamais la clé PRIM** (exclue de la
+sauvegarde, et sa clé de chiffrement Keystore disparaît avec l'app) : onboarding puis anciens trajets, comme pour un
+vrai utilisateur. Pour un test « neuf », `pm clear` juste après l'installation.
+
 ## Lancer les tests
 
 Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **sans émulateur**.
@@ -219,7 +260,7 @@ Les déplacements (Aller, Retour…) et leurs options sont stockés dans un **fi
   changement, incrémenter `CURRENT_VERSION` et ajouter une migration JSON → JSON dans `JourneyConfigCodec`.
   Le fichier de référence `core/src/test/resources/journeys_v1.json` garantit que les données déjà enregistrées
   restent lisibles : ne jamais le modifier.
-- Voir le fichier sur l'émulateur : `adb shell run-as com.example.planb cat files/journeys.json`.
+- Voir le fichier sur l'émulateur : `adb shell run-as fr.enorart.planb.debug cat files/journeys.json` (`run-as` ne fonctionne que sur la version debug).
 
 ## Backend
 ### Algorithme
