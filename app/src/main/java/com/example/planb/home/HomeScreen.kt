@@ -1,4 +1,4 @@
-package com.example.planb.debug
+package com.example.planb.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -111,8 +111,8 @@ internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-fun DebugScreen(
-    state: DebugUiState,
+fun HomeScreen(
+    state: HomeUiState,
     onRefresh: () -> Unit,
     onSelectJourney: (Journey) -> Unit,
     onConfigure: () -> Unit,

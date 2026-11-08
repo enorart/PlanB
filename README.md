@@ -92,8 +92,8 @@ Le cœur métier ne connaît ni Android ni le réseau.
 flowchart TB
     subgraph app[":app  (module Android)"]
         direction TB
-        MA[MainActivity] --> VM[DebugViewModel]
-        MA --> DS[DebugScreen<br/>Jetpack Compose]
+        MA[MainActivity] --> VM[HomeViewModel]
+        MA --> DS[HomeScreen<br/>Jetpack Compose]
         VM --> AC[AppContainer<br/>injection manuelle]
         BC[BuildConfig.PRIM_API_KEY<br/>lu depuis local.properties] --> AC
     end
@@ -231,7 +231,7 @@ Les déplacements (Aller, Retour…) et leurs options sont stockés dans un **fi
 Pour une option (`RoutePlanner.plan`) :
 
 1. Trouver les départs possibles du **premier train** à partir de `maintenant + marches qui le précèdent`.
-2. Pour chacun (jusqu'à `maxItineraries` itinéraires ; l'écran de debug n'en demande qu'un, le prochain) :
+2. Pour chacun (jusqu'à `maxItineraries` itinéraires ; l'écran principal n'en demande qu'un, le prochain) :
    - heure de départ du domicile = départ du premier train moins les marches qui le précèdent ;
    - pour chaque segment suivant : marche = ajout de la durée ; train = ajout de la marge de correspondance
      si le segment précédent était un train, puis premier train valable.

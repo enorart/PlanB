@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.planb.debug.DebugScreen
+import com.example.planb.home.HomeScreen
 import com.example.core.config.JourneyRole
-import com.example.planb.debug.DebugViewModel
+import com.example.planb.home.HomeViewModel
 import com.example.planb.settings.JourneyListScreen
 import com.example.planb.settings.NewJourneyScreen
 import com.example.planb.settings.NewJourneyViewModel
@@ -128,9 +128,9 @@ private fun Screen.title(): String = when (this) {
 
 @Composable
 private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier: Modifier) {
-    val vm: DebugViewModel = viewModel(factory = viewModelFactory { initializer { DebugViewModel(container) } })
+    val vm: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(container) } })
     val state by vm.state.collectAsState()
-    DebugScreen(
+    HomeScreen(
         state,
         onRefresh = vm::refresh,
         onSelectJourney = vm::selectJourney,

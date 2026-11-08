@@ -49,7 +49,7 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
 ## 3. Stack technique
 
 - **Langage** : Kotlin. **Build** : Gradle Kotlin DSL + version catalog (`gradle/libs.versions.toml`).
-- **UI** : Jetpack Compose + Material 3 (écran de debug uniquement en v1).
+- **UI** : Jetpack Compose + Material 3 (écran principal « Prochains départs » et écrans de configuration).
 - **Asynchrone** : Kotlin Coroutines / Flow.
 - **Réseau** : Ktor Client (moteur OkHttp) + `kotlinx.serialization` (JSON).
 - **Dates** : `java.time` (`Instant`, `Duration`, `ZonedDateTime`, zone `Europe/Paris`).
@@ -71,7 +71,7 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
          implémente PassagesSource
          NavitiaClient + NavitiaJourneyMapper (itinéraire → RouteOption), implémente TripSearchSource
 :app    (module Android)
-         AppContainer, écran Compose de debug, ViewModel, lecture de la clé API
+         AppContainer, écrans Compose (home/ : Prochains départs, settings/ : Mes trajets), ViewModels, clé API
 ```
 
 Règles :
