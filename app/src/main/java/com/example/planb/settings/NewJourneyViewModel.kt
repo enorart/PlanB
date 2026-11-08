@@ -13,7 +13,10 @@ import com.example.core.model.ApiQuota
 import com.example.core.model.Journey
 import com.example.core.model.JourneyPlace
 import com.example.core.model.Place
+import com.example.core.model.SearchFilters
 import com.example.core.model.Segment
+import com.example.core.model.TransitLine
+import com.example.core.model.TransitMode
 import com.example.core.model.TripProposal
 import com.example.core.source.TripSearchSource
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,8 +67,10 @@ data class NewJourneyState(
     /** Propositions affichées, cumulées au fil des recherches (sans doublon). */
     val proposals: List<TripProposal> = emptyList(),
     val selectedIds: Set<String> = emptySet(),
-    /** Lignes exclues des recherches (identifiant → libellé). */
-    val excludedLines: Map<String, String> = emptyMap(),
+    /** Familles et lignes exclues des prochaines recherches (aucune limite). */
+    val filters: SearchFilters = SearchFilters(),
+    /** Lignes que l'on peut exclure une à une ; null tant qu'elles n'ont pas été chargées (1 appel, à la demande). */
+    val lines: List<TransitLine>? = null,
     /** Un appel est en cours : les boutons d'appel sont désactivés (pas d'appel en double). */
     val busy: Boolean = false,
     val error: String? = null,
@@ -127,7 +132,7 @@ class NewJourneyViewModel(
         val to = s.destination.selected ?: return
         call {
             val at = nextWeekday(s.time, clock.instant(), zone)
-            val found = tripSearch.findOptions(from, to, at, s.excludedLines.keys)
+            val found = tripSearch.findOptions(from, to, at, s.filters)
             // En mode ajout, les options déjà présentes dans le trajet ne sont pas reproposées.
             val fresh = found.filter { it.option.signature !in s.request.knownSignatures }
             _state.update { current ->
@@ -136,11 +141,12 @@ class NewJourneyViewModel(
                 val first = current.proposals.isEmpty()
                 current.copy(
                     proposals = current.proposals + added,
-                    // Première recherche : les 3 premières propositions sont cochées.
-                    selectedIds = if (first) added.take(3).map { it.option.id }.toSet() else current.selectedIds,
+                    // Rien n'est coché d'office : l'utilisateur choisit ses options.
+                    selectedIds = current.selectedIds,
                     error = when {
                         added.isNotEmpty() -> null
                         found.isNotEmpty() && fresh.isEmpty() -> "Toutes les propositions trouvées sont déjà dans ce trajet."
+                        found.isEmpty() && !s.filters.isEmpty -> "Aucune proposition avec ces filtres."
                         first -> "Aucune proposition en train, RER, métro ou tram à cette heure."
                         else -> "Aucune nouvelle proposition."
                     },
@@ -149,15 +155,29 @@ class NewJourneyViewModel(
         }
     }
 
-    /** « Autre itinéraire » : exclut une ligne et relance une recherche. */
-    fun excludeLine(lineRef: String, label: String) {
-        if (_state.value.busy || lineRef in _state.value.excludedLines) return
-        _state.update { it.copy(excludedLines = it.excludedLines + (lineRef to label)) }
-        generate()
+    /** Exclut ou rétablit toute une famille (trains, RER, métros, trams) pour les prochaines recherches. */
+    fun toggleMode(mode: TransitMode) = _state.update {
+        val modes = it.filters.excludedModes
+        it.copy(filters = it.filters.copy(excludedModes = if (mode in modes) modes - mode else modes + mode))
     }
 
-    /** Retire une exclusion (prise en compte à la prochaine recherche, sans appel immédiat). */
-    fun restoreLine(lineRef: String) = _state.update { it.copy(excludedLines = it.excludedLines - lineRef) }
+    /** Exclut ou rétablit une ligne (toutes ses références) pour les prochaines recherches. */
+    fun toggleLine(line: TransitLine) = _state.update {
+        val refs = it.filters.excludedLineRefs
+        val excluded = line.refs.all { ref -> ref in refs }
+        it.copy(filters = it.filters.copy(excludedLineRefs = if (excluded) refs - line.refs else refs + line.refs))
+    }
+
+    fun clearFilters() = _state.update { it.copy(filters = SearchFilters()) }
+
+    /** Charge la liste des lignes à exclure (1 appel, une seule fois par écran). */
+    fun loadLines() {
+        if (_state.value.lines != null) return
+        call {
+            val lines = tripSearch.listLines()
+            _state.update { it.copy(lines = lines) }
+        }
+    }
 
     fun toggle(optionId: String) = _state.update {
         it.copy(selectedIds = if (optionId in it.selectedIds) it.selectedIds - optionId else it.selectedIds + optionId)
@@ -221,10 +241,6 @@ class NewJourneyViewModel(
 
     private fun Place.toJourneyPlace() = JourneyPlace(name, lon, lat)
 }
-
-/** Lignes d'une proposition, pour les puces « Exclure … » (identifiant → libellé). */
-fun TripProposal.lines(): List<Pair<String, String>> =
-    option.segments.filterIsInstance<Segment.Ride>().map { it.lineRef to it.lineLabel }.distinct()
 
 /** Lieu enregistré → lieu de recherche (préremplissage). */
 fun JourneyPlace.toPlace() = Place(id = "", name = name, kind = Place.Kind.OTHER, lon = lon, lat = lat)

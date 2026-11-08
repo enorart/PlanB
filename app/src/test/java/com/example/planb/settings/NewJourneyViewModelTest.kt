@@ -7,7 +7,10 @@ import com.example.core.model.Journey
 import com.example.core.model.JourneyPlace
 import com.example.core.model.Place
 import com.example.core.model.RouteOption
+import com.example.core.model.SearchFilters
 import com.example.core.model.Segment
+import com.example.core.model.TransitLine
+import com.example.core.model.TransitMode
 import com.example.core.model.TripProposal
 import com.example.core.source.JourneyRepository
 import com.example.core.source.TripSearchSource
@@ -49,20 +52,26 @@ class NewJourneyViewModelTest {
 
     private class FakeSearch : TripSearchSource {
         val places = mutableListOf<String>()
-        val searches = mutableListOf<Pair<Instant, Set<String>>>()
-        var results: (Set<String>) -> List<TripProposal> = { emptyList() }
+        val searches = mutableListOf<Pair<Instant, SearchFilters>>()
+        var results: (SearchFilters) -> List<TripProposal> = { emptyList() }
+        var lineCalls = 0
+        val lines = listOf(
+            TransitLine("RER D", TransitMode.RER, setOf("STIF:Line::D:")),
+            TransitLine("TER", TransitMode.TRAIN, setOf("STIF:Line::T1:", "STIF:Line::T2:")),
+        )
         var gate: CompletableDeferred<Unit>? = null
         override var lastQuota: ApiQuota? = null
         override suspend fun searchPlaces(query: String): List<Place> {
             places += query
             return listOf(Place("p:$query", query, Place.Kind.STOP_AREA, 2.0, 49.0))
         }
-        override suspend fun findOptions(from: Place, to: Place, at: Instant, excludedLineRefs: Set<String>): List<TripProposal> {
-            searches += at to excludedLineRefs
+        override suspend fun findOptions(from: Place, to: Place, at: Instant, filters: SearchFilters): List<TripProposal> {
+            searches += at to filters
             gate?.await()
             lastQuota = ApiQuota(1000 - searches.size, 1000)
-            return results(excludedLineRefs)
+            return results(filters)
         }
+        override suspend fun listLines(): List<TransitLine> { lineCalls++; return lines }
     }
 
     private class MemoryRepository(var stored: List<Journey> = emptyList()) : JourneyRepository {
@@ -100,27 +109,68 @@ class NewJourneyViewModelTest {
     }
 
     @Test
-    fun `generation - prochain jour de semaine, 3 premieres cochees, quota affiche`() {
+    fun `generation - prochain jour de semaine, rien de coche d'office, quota affiche`() {
         search.results = { listOf(proposal("a", "H", "D"), proposal("b", "H", "C", "M14"), proposal("c", "H"), proposal("d", "H", "B")) }
         val vm = vm().withPlaces()
         vm.generate()
         assertEquals(Instant.parse("2026-11-09T07:00:00Z"), search.searches.single().first)   // lundi 08:00 à Paris
-        assertEquals(setOf("a", "b", "c"), vm.state.value.selectedIds)
+        assertEquals(4, vm.state.value.proposals.size)
+        assertTrue(vm.state.value.selectedIds.isEmpty())
+        assertFalse(vm.state.value.canSave)
         assertEquals(999, vm.state.value.quota?.remainingToday)
     }
 
     @Test
-    fun `autre itineraire - ligne exclue, nouvel appel, resultats fusionnes, selection conservee`() {
-        search.results = { excluded ->
-            if ("STIF:Line::D:" in excluded) listOf(proposal("a", "H", "D"), proposal("e", "H", "C")) else listOf(proposal("a", "H", "D"))
+    fun `filtres - familles et lignes transmises a la recherche suivante, resultats fusionnes`() {
+        search.results = { f ->
+            if ("STIF:Line::D:" in f.excludedLineRefs) listOf(proposal("a", "H", "D"), proposal("e", "H", "C")) else listOf(proposal("a", "H", "D"))
         }
         val vm = vm().withPlaces()
         vm.generate()
-        vm.excludeLine("STIF:Line::D:", "D")
-        assertEquals(setOf("STIF:Line::D:"), search.searches.last().second)
+        vm.toggle("a")
+        // Changer un filtre ne lance aucun appel : il s'applique à la prochaine recherche.
+        vm.toggleMode(TransitMode.TRAM)
+        vm.toggleMode(TransitMode.METRO)
+        vm.toggleLine(search.lines[0])
+        assertEquals(1, search.searches.size)
+        vm.generate()
+        assertEquals(SearchFilters(setOf(TransitMode.TRAM, TransitMode.METRO), setOf("STIF:Line::D:")), search.searches.last().second)
         assertEquals(listOf("a", "e"), vm.state.value.proposals.map { it.option.id })   // pas de doublon
-        assertEquals(setOf("a"), vm.state.value.selectedIds)   // la nouvelle n'est pas cochée d'office
-        assertEquals(mapOf("STIF:Line::D:" to "D"), vm.state.value.excludedLines)
+        assertEquals(setOf("a"), vm.state.value.selectedIds)   // sélection conservée, la nouvelle n'est pas cochée
+        // Rétablir : un second appui retire le filtre ; « Tout rétablir » vide tout.
+        vm.toggleMode(TransitMode.TRAM)
+        assertEquals(setOf(TransitMode.METRO), vm.state.value.filters.excludedModes)
+        vm.clearFilters()
+        assertTrue(vm.state.value.filters.isEmpty)
+    }
+
+    @Test
+    fun `filtres - ligne a plusieurs references exclue et retablie en bloc`() {
+        val vm = vm()
+        val ter = search.lines[1]
+        vm.toggleLine(ter)
+        assertEquals(ter.refs, vm.state.value.filters.excludedLineRefs)
+        vm.toggleLine(ter)
+        assertTrue(vm.state.value.filters.excludedLineRefs.isEmpty())
+    }
+
+    @Test
+    fun `filtres trop stricts - message, aucune proposition`() {
+        search.results = { emptyList() }
+        val vm = vm().withPlaces()
+        TransitMode.entries.forEach(vm::toggleMode)
+        vm.generate()
+        assertEquals("Aucune proposition avec ces filtres.", vm.state.value.error)
+    }
+
+    @Test
+    fun `liste des lignes - chargee a la demande, une seule fois`() {
+        val vm = vm()
+        assertNull(vm.state.value.lines)
+        vm.loadLines()
+        vm.loadLines()
+        assertEquals(1, search.lineCalls)
+        assertEquals(search.lines, vm.state.value.lines)
     }
 
     @Test
@@ -131,8 +181,9 @@ class NewJourneyViewModelTest {
         vm.generate()
         assertTrue(vm.state.value.busy)
         vm.generate()
-        vm.excludeLine("STIF:Line::H:", "H")
+        vm.loadLines()
         assertEquals(1, search.searches.size)
+        assertEquals(0, search.lineCalls)
         search.gate!!.complete(Unit)
         assertFalse(vm.state.value.busy)
     }
@@ -142,7 +193,7 @@ class NewJourneyViewModelTest {
         search.results = { listOf(proposal("a", "H", "D"), proposal("b", "H", "C")) }
         val vm = vm().withPlaces()
         vm.generate()
-        vm.toggle("b")   // décoche b
+        vm.toggle("a")   // seule a est cochée
         vm.save()
         assertTrue(vm.state.value.saved)
         val journey = repo.stored.single()
@@ -166,7 +217,7 @@ class NewJourneyViewModelTest {
     @Test
     fun `erreur de l'API - message affiche, formulaire utilisable`() {
         val failing = object : TripSearchSource by search {
-            override suspend fun findOptions(from: Place, to: Place, at: Instant, excludedLineRefs: Set<String>): List<TripProposal> =
+            override suspend fun findOptions(from: Place, to: Place, at: Instant, filters: SearchFilters): List<TripProposal> =
                 throw IllegalStateException("Quota PRIM atteint (HTTP 429)")
         }
         val vm = NewJourneyViewModel(failing, JourneyStore(repo), clock, JourneyRequest(JourneyRole.OUTBOUND)).withPlaces()
@@ -203,12 +254,12 @@ class NewJourneyViewModelTest {
     fun `enregistrement du retour - apres l'aller, jamais de troisieme trajet`() {
         repo.stored = listOf(aller)
         search.results = { listOf(proposal("r", "D", "H")) }
-        val first = vm(createRequest(JourneyRole.RETURN, repo.stored)).apply { generate(); save() }
+        val first = vm(createRequest(JourneyRole.RETURN, repo.stored)).apply { generate(); toggle("r"); save() }
         assertTrue(first.state.value.saved)
         assertEquals(listOf("aller", "retour"), repo.stored.map { it.id })
         // Recréer le Retour le remplace.
         search.results = { listOf(proposal("r2", "C")) }
-        vm(createRequest(JourneyRole.RETURN, repo.stored)).apply { generate(); save() }
+        vm(createRequest(JourneyRole.RETURN, repo.stored)).apply { generate(); toggle("r2"); save() }
         assertEquals(listOf("aller", "retour"), repo.stored.map { it.id })
         assertEquals(listOf("r2"), repo.stored[1].options.map { it.id })
     }
@@ -223,6 +274,7 @@ class NewJourneyViewModelTest {
         assertTrue(vm.state.value.canGenerate)   // lieux du trajet préremplis
         vm.generate()
         assertEquals(listOf("b"), vm.state.value.proposals.map { it.option.id })
+        vm.toggle("b")
         vm.save()
         assertEquals(listOf("a", "b"), repo.stored.single().options.map { it.id })
         assertEquals(aller.origin, repo.stored.single().origin)
@@ -246,6 +298,7 @@ class NewJourneyViewModelTest {
         val vm = vm(addOptionsRequest(JourneyRole.OUTBOUND, sansLieux))
         assertFalse(vm.state.value.canGenerate)
         vm.withPlaces().generate()
+        vm.toggle("b")
         vm.save()
         val saved = repo.stored.single()
         assertEquals(listOf("a", "b"), saved.options.map { it.id })

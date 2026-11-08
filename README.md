@@ -154,8 +154,8 @@ est enregistrée dans le fichier et recalculée sur l'écran principal, sans app
 Coût en appels :
 - prochains passages : 1 appel par gare et par rafraîchissement (ex. 9 gares, soit environ 111 rafraîchissements
   par jour) ;
-- Navitia : 1 appel par recherche de lieu, de propositions ou d'exclusion de ligne. Le quota restant est affiché
-  pendant la création.
+- Navitia : 1 appel par recherche de lieu ou de propositions, et 1 appel pour la liste des lignes à exclure
+  (à la demande, une fois par écran). Changer un filtre ne coûte rien. Le quota restant est affiché pendant la création.
 
 ### Recherche d'options (Navitia, pour la configuration)
 
@@ -191,6 +191,8 @@ Règles de conversion (`NavitiaJourneyMapper`) :
 | Marche de correspondance (`transfer`) | `transferMargin`, arrondie à la minute supérieure, 2 min minimum ; `stay_in` → 0 |
 | Métro, tram, bus | `directionFilter` = direction sans la commune ; `fallbackHeadway` 5 / 8 / 15 min |
 | Itinéraire à pied seulement, section absurde (durée ≤ 0), arrêt sans zone d'arrêt | Écarté |
+| Filtre « Sans trains / RER / métros / trams » | `forbidden_uris[]=physical_mode:LocalTrain` et `Train` / `RapidTransit` / `Metro` / `Tramway` |
+| Ligne exclue (`STIF:Line::C01728:`) | `forbidden_uris[]=line:IDFM:C01728` |
 | Même enchaînement (ligne, montée, descente) plusieurs fois | Un seul exemplaire |
 
 ### Flux d'un rafraîchissement

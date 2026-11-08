@@ -2,6 +2,8 @@ package com.example.prim
 
 import com.example.core.model.ApiQuota
 import com.example.core.model.Place
+import com.example.core.model.SearchFilters
+import com.example.core.model.TransitMode
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -51,7 +53,7 @@ class NavitiaClientTest {
         val navitia = client(HttpStatusCode.OK, Fixtures.read("navitia/journeys_taverny_stade-de-france.json")) { seen = it }
         assertNull(navitia.lastQuota)
 
-        val proposals = navitia.findOptions(home, work, monday8h, setOf("STIF:Line::C01743:"))
+        val proposals = navitia.findOptions(home, work, monday8h, SearchFilters(excludedLineRefs = setOf("STIF:Line::C01743:")))
 
         val request = seen!!
         assertEquals(fakeKey, request.headers["apikey"])
@@ -69,6 +71,49 @@ class NavitiaClientTest {
         assertEquals(listOf("H + RER D"), proposals.map { it.option.name })
         assertEquals("Domicile → Taverny", (proposals.single().option.segments.first() as com.example.core.model.Segment.Walk).label)
         assertEquals(ApiQuota(remainingToday = 991, limitPerDay = 1000), navitia.lastQuota)
+    }
+
+    @Test
+    fun `filtres - familles en modes physiques, lignes en lignes Navitia, sans limite`() = runTest {
+        var seen: HttpRequestData? = null
+        val filters = SearchFilters(
+            excludedModes = setOf(TransitMode.TRAM, TransitMode.TRAIN),
+            excludedLineRefs = setOf("STIF:Line::C01728:", "STIF:Line::C01384:"),
+        )
+        client(HttpStatusCode.NotFound, """{"error": {"id": "no_solution"}}""") { seen = it }
+            .findOptions(home, work, monday8h, filters)
+        assertEquals(
+            listOf(
+                "physical_mode:Bus",
+                "physical_mode:LocalTrain", "physical_mode:Train", "physical_mode:Tramway",
+                "line:IDFM:C01384", "line:IDFM:C01728",
+            ),
+            seen!!.url.parameters.getAll("forbidden_uris[]"),
+        )
+    }
+
+    @Test
+    fun `lignes - un appel sans bus, regroupees par famille et libelle`() = runTest {
+        var seen: HttpRequestData? = null
+        // Vraie réponse (08/11/2026) : 59 lignes hors bus.
+        val lines = client(HttpStatusCode.OK, Fixtures.read("navitia/lines_sans-bus.json")) { seen = it }.listLines()
+        val params = seen!!.url.parameters
+        assertTrue(seen!!.url.encodedPath.endsWith("/lines"))
+        assertEquals("0", params["depth"])
+        assertEquals(listOf("physical_mode:Bus"), params.getAll("forbidden_uris[]"))
+
+        fun labels(mode: TransitMode) = lines.filter { it.mode == mode }.map { it.label }
+        assertEquals(listOf("RER A", "RER B", "RER C", "RER D", "RER E"), labels(TransitMode.RER))
+        assertEquals(listOf("H", "J", "K", "L", "N", "P", "R", "TER", "U", "V"), labels(TransitMode.TRAIN))
+        assertEquals("M1", labels(TransitMode.METRO).first())
+        assertEquals("M14", labels(TransitMode.METRO).last())   // tri naturel : M3B après M3, M14 en dernier
+        assertEquals(15, labels(TransitMode.TRAM).size)
+        assertEquals(listOf("T1", "T2"), labels(TransitMode.TRAM).take(2))
+        // Les 10 lignes TER sont regroupées sous un seul libellé, avec toutes leurs références.
+        assertEquals(10, lines.single { it.label == "TER" }.refs.size)
+        // Mêmes identifiants que les options : la ligne H est celle de la configuration.
+        assertEquals(setOf("STIF:Line::C01737:"), lines.single { it.label == "H" }.refs)
+        assertEquals(listOf(TransitMode.TRAIN, TransitMode.RER, TransitMode.METRO, TransitMode.TRAM), lines.map { it.mode }.distinct())
     }
 
     @Test

@@ -25,6 +25,34 @@ data class TripProposal(
     val transfers: Int,
 )
 
+/** Familles de lignes proposées (les bus sont toujours exclus pour l'instant). */
+enum class TransitMode(val label: String) {
+    TRAIN("Trains (Transilien, TER)"),
+    RER("RER"),
+    METRO("Métros"),
+    TRAM("Trams"),
+}
+
+/**
+ * Ligne que l'utilisateur peut exclure des recherches. [refs] : identifiants Plan B ("STIF:Line::C01737:") ;
+ * plusieurs quand des lignes portent le même libellé (les TER de différentes régions s'affichent tous « TER »).
+ */
+data class TransitLine(
+    val label: String,
+    val mode: TransitMode,
+    val refs: Set<String>,
+    /** Couleur de la ligne, "RRGGBB" (null si inconnue). */
+    val color: String? = null,
+)
+
+/** Filtres d'une recherche d'options : familles entières et lignes particulières à éviter. Sans limite. */
+data class SearchFilters(
+    val excludedModes: Set<TransitMode> = emptySet(),
+    val excludedLineRefs: Set<String> = emptySet(),
+) {
+    val isEmpty: Boolean get() = excludedModes.isEmpty() && excludedLineRefs.isEmpty()
+}
+
 /** Quota d'appels lu dans les en-têtes de la dernière réponse (null si absent). */
 data class ApiQuota(
     val remainingToday: Int?,

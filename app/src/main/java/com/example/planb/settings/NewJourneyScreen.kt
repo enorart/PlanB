@@ -1,27 +1,26 @@
 package com.example.planb.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.InputChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +39,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.core.model.Place
+import com.example.core.model.SearchFilters
+import com.example.core.model.TransitLine
+import com.example.core.model.TransitMode
 import com.example.core.model.TripProposal
 import com.example.planb.debug.pretty
 import java.time.Duration
@@ -78,6 +80,7 @@ fun NewJourneyScreen(
             }
             Text("Propositions calculées pour le prochain jour de semaine, à cette heure.", style = MaterialTheme.typography.bodySmall)
         }
+        item { FiltersSection(state, vm) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { focus.clearFocus(); vm.generate() }, enabled = state.canGenerate) {
@@ -89,23 +92,11 @@ fun NewJourneyScreen(
         state.error?.let { error ->
             item { Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }
         }
-        if (state.excludedLines.isNotEmpty()) {
-            item {
-                Text("Lignes exclues (appuyer pour rétablir) :", style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.excludedLines.forEach { (ref, label) ->
-                        InputChip(selected = false, onClick = { vm.restoreLine(ref) }, label = { Text("$label ✕") })
-                    }
-                }
-            }
-        }
         items(state.proposals, key = { it.option.id }) { proposal ->
             ProposalCard(
                 proposal,
                 selected = proposal.option.id in state.selectedIds,
-                busy = state.busy,
                 onToggle = { vm.toggle(proposal.option.id) },
-                onExclude = { ref, label -> vm.excludeLine(ref, label) },
             )
         }
         if (state.proposals.isNotEmpty()) {
@@ -164,9 +155,7 @@ private fun PlaceInput(
 private fun ProposalCard(
     proposal: TripProposal,
     selected: Boolean,
-    busy: Boolean,
     onToggle: () -> Unit,
-    onExclude: (String, String) -> Unit,
 ) {
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onToggle),
@@ -185,13 +174,82 @@ private fun ProposalCard(
             )
             Text(proposal.option.summary(), style = MaterialTheme.typography.bodySmall)
             Text("${proposal.option.stopRefs.size} gares à interroger", style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                proposal.lines().forEach { (ref, label) ->
-                    AssistChip(onClick = { onExclude(ref, label) }, enabled = !busy, label = { Text("Sans $label") })
-                }
-            }
         }
     }
+}
+
+/**
+ * Filtres de la recherche : familles entières (trains, RER, métros, trams) et lignes particulières.
+ * Aucune limite ; ils s'appliquent à la prochaine recherche (les propositions affichées restent).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
+    var showLines by remember { mutableStateOf(false) }
+    val filters = state.filters
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Filtres", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            if (!filters.isEmpty) TextButton(onClick = vm::clearFilters) { Text("Tout rétablir") }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TransitMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = mode in filters.excludedModes,
+                    onClick = { vm.toggleMode(mode) },
+                    label = { Text(mode.withoutLabel()) },
+                )
+            }
+        }
+        val lines = state.lines
+        when {
+            !showLines -> TextButton(
+                onClick = { showLines = true; vm.loadLines() },
+                enabled = !state.busy || lines != null,
+            ) { Text(if (lines == null) "Exclure des lignes précises (1 appel)" else "Exclure des lignes précises") }
+            lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
+            else -> {
+                lines.groupBy { it.mode }.forEach { (mode, modeLines) ->
+                    val wholeMode = mode in filters.excludedModes
+                    Text(mode.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        modeLines.forEach { line ->
+                            val excluded = wholeMode || line.refs.all { it in filters.excludedLineRefs }
+                            FilterChip(
+                                selected = excluded,
+                                enabled = !wholeMode,
+                                onClick = { vm.toggleLine(line) },
+                                label = { Text(if (excluded) "✕ ${line.label}" else line.label) },
+                            )
+                        }
+                    }
+                }
+                TextButton(onClick = { showLines = false }) { Text("Masquer les lignes") }
+            }
+        }
+        Text(filtersSummary(filters, state.lines), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** « Sans RER, sans trams » pour les puces de famille. */
+private fun TransitMode.withoutLabel() = when (this) {
+    TransitMode.TRAIN -> "Sans trains"
+    TransitMode.RER -> "Sans RER"
+    TransitMode.METRO -> "Sans métros"
+    TransitMode.TRAM -> "Sans trams"
+}
+
+/** Résumé des filtres : « Bus toujours exclus · sans trams · lignes exclues : RER D, M13 ». */
+internal fun filtersSummary(filters: SearchFilters, lines: List<TransitLine>?): String {
+    val parts = mutableListOf("Bus toujours exclus")
+    TransitMode.entries.filter { it in filters.excludedModes }.forEach { parts += it.withoutLabel().lowercase() }
+    if (filters.excludedLineRefs.isNotEmpty()) {
+        val labels = lines?.filter { l -> l.mode !in filters.excludedModes && l.refs.all { it in filters.excludedLineRefs } }
+            ?.map { it.label }
+        parts += if (labels.isNullOrEmpty()) "${filters.excludedLineRefs.size} ligne(s) exclue(s)"
+        else "lignes exclues : ${labels.joinToString(", ")}"
+    }
+    return parts.joinToString(" · ") + "."
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

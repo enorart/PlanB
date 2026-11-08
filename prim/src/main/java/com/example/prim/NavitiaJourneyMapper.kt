@@ -4,6 +4,8 @@ import com.example.core.config.signature
 import com.example.core.model.Place
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
+import com.example.core.model.TransitLine
+import com.example.core.model.TransitMode
 import com.example.core.model.TripProposal
 import kotlinx.serialization.json.Json
 import java.time.Duration
@@ -35,6 +37,35 @@ object NavitiaJourneyMapper {
 
     internal fun parseJourneys(body: String): JourneysResponseDto = json.decodeFromString(JourneysResponseDto.serializer(), body)
     internal fun parsePlaces(body: String): PlacesResponseDto = json.decodeFromString(PlacesResponseDto.serializer(), body)
+    internal fun parseLines(body: String): LinesResponseDto = json.decodeFromString(LinesResponseDto.serializer(), body)
+
+    /** Modes physiques Navitia de chaque famille (les autres modes : navettes, funiculaire… ne sont pas filtrables). */
+    internal val PHYSICAL_MODES: Map<TransitMode, List<String>> = mapOf(
+        TransitMode.TRAIN to listOf("LocalTrain", "Train"),
+        TransitMode.RER to listOf("RapidTransit"),
+        TransitMode.METRO to listOf("Metro"),
+        TransitMode.TRAM to listOf("Tramway"),
+    )
+
+    /**
+     * Lignes filtrables, avec le même libellé que dans les options (« RER D », « M14 », « T8 », « H »).
+     * Les lignes de même libellé sont regroupées (les 10 lignes TER deviennent « TER »).
+     */
+    internal fun toLines(response: LinesResponseDto): List<TransitLine> = response.lines
+        .mapNotNull { dto ->
+            val physical = dto.physicalModes.firstNotNullOfOrNull { it.id?.removePrefix("physical_mode:") } ?: return@mapNotNull null
+            val mode = PHYSICAL_MODES.entries.firstOrNull { physical in it.value }?.key ?: return@mapNotNull null
+            val id = dto.id ?: return@mapNotNull null
+            val ref = "STIF:Line::${id.removePrefix("line:IDFM:").takeIf { it != id } ?: return@mapNotNull null}:"
+            val code = dto.code ?: dto.name ?: return@mapNotNull null
+            TransitLine(lineLabel(physical, null, code), mode, setOf(ref), dto.color?.takeIf { it.isNotBlank() })
+        }
+        .groupBy { it.mode to it.label }
+        .map { (_, same) -> same.first().copy(refs = same.flatMap { it.refs }.toSet()) }
+        .sortedWith(compareBy<TransitLine>({ it.mode.ordinal }, { it.label.naturalKey() }))
+
+    /** Tri naturel : « M3 », « M3B », « M4 »… « M14 » ; « T2 » avant « T10 ». */
+    private fun String.naturalKey(): String = replace(Regex("\\d+")) { it.value.padStart(4, '0') }
 
     /** Lieux affichables (avec coordonnées), dans l'ordre de pertinence de Navitia. */
     internal fun toPlaces(response: PlacesResponseDto): List<Place> = response.places.mapNotNull { dto ->

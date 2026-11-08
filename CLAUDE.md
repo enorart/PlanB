@@ -30,7 +30,8 @@ Inclus :
   de départ conseillée, arrivée, détail par segment ; « Aucun trajet paramétré » s'il n'y en a pas.
 - Menu burger → « Mes trajets » : **deux déplacements au plus, Aller et Retour** (`JourneyRole`, id `aller` /
   `retour`, créés via `withJourney` ; pas de migration des données de dev), création (départ → arrivée →
-  propositions Navitia → choix des options), « Ajouter une option » (options déjà présentes masquées, par
+  filtres « sans trains / RER / métros / trams » et lignes exclues → propositions Navitia, aucune cochée d'office
+  → choix des options), « Ajouter une option » (options déjà présentes masquées, par
   `RouteOption.signature`), coût en appels par rafraîchissement, réglage des marches / marges / fréquence.
   Navigation sans bibliothèque (`AppNavigator`).
 

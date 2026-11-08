@@ -103,3 +103,18 @@ internal data class JourneysResponseDto(
     @SerialName("journeys") val journeys: List<NavitiaJourneyDto> = emptyList(),
     @SerialName("error") val error: NavitiaErrorDto? = null,
 )
+
+@Serializable
+internal data class NavitiaLineDto(
+    @SerialName("id") val id: String? = null,
+    @SerialName("code") val code: String? = null,
+    @SerialName("name") val name: String? = null,
+    @SerialName("color") val color: String? = null,
+    @SerialName("physical_modes") val physicalModes: List<LinkDto> = emptyList(),
+)
+
+@Serializable
+internal data class LinesResponseDto(
+    @SerialName("lines") val lines: List<NavitiaLineDto> = emptyList(),
+    @SerialName("error") val error: NavitiaErrorDto? = null,
+)

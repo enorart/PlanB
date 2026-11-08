@@ -2,6 +2,8 @@ package com.example.prim
 
 import com.example.core.model.ApiQuota
 import com.example.core.model.Place
+import com.example.core.model.SearchFilters
+import com.example.core.model.TransitLine
 import com.example.core.model.TripProposal
 import com.example.core.source.TripSearchSource
 import io.ktor.client.HttpClient
@@ -37,7 +39,7 @@ class NavitiaClient(
         return decode { NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(body)) }
     }
 
-    override suspend fun findOptions(from: Place, to: Place, at: Instant, excludedLineRefs: Set<String>): List<TripProposal> {
+    override suspend fun findOptions(from: Place, to: Place, at: Instant, filters: SearchFilters): List<TripProposal> {
         val response = httpClient.primGet("$baseUrl/journeys", apiKey) {
             parameter("from", from.coordParam())
             parameter("to", to.coordParam())
@@ -48,7 +50,7 @@ class NavitiaClient(
             // Sans les tracés, la réponse passe d'environ 1,4 Mo à 0,4 Mo.
             parameter("disable_geojson", true)
             ALWAYS_FORBIDDEN.forEach { parameter("forbidden_uris[]", it) }
-            excludedLineRefs.mapNotNull { it.toNavitiaLine() }.forEach { parameter("forbidden_uris[]", it) }
+            forbiddenUris(filters).forEach { parameter("forbidden_uris[]", it) }
         }
         val body = read(response, allowNotFound = true)
         val parsed = decode { NavitiaJourneyMapper.parseJourneys(body) }
@@ -68,6 +70,24 @@ class NavitiaClient(
         }
         return proposals
     }
+
+    override suspend fun listLines(): List<TransitLine> {
+        val response = httpClient.primGet("$baseUrl/lines", apiKey) {
+            parameter("count", 200)
+            // Sans les parcours détaillés : environ 10 Ko au lieu de 75 Ko (vérifié le 08/11/2026, 59 lignes).
+            parameter("depth", 0)
+            parameter("disable_geojson", true)
+            ALWAYS_FORBIDDEN.forEach { parameter("forbidden_uris[]", it) }
+        }
+        val body = read(response, allowNotFound = false)
+        return decode { NavitiaJourneyMapper.toLines(NavitiaJourneyMapper.parseLines(body)) }
+    }
+
+    /** Familles exclues → modes physiques ; lignes exclues → lignes Navitia (bus toujours exclus à part). */
+    internal fun forbiddenUris(filters: SearchFilters): List<String> =
+        filters.excludedModes.sortedBy { it.ordinal }
+            .flatMap { NavitiaJourneyMapper.PHYSICAL_MODES.getValue(it) }.map { "physical_mode:$it" } +
+            filters.excludedLineRefs.sorted().mapNotNull { it.toNavitiaLine() }
 
     /** Quota, statut HTTP puis corps. Navitia répond 404 avec un corps d'erreur quand il n'y a aucune solution. */
     private suspend fun read(response: HttpResponse, allowNotFound: Boolean): String {
