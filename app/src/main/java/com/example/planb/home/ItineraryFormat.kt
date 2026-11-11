@@ -4,6 +4,7 @@ import com.example.core.model.ArrivalSource
 import com.example.core.model.Itinerary
 import com.example.core.model.Leg
 import com.example.planb.ui.clockDuration
+import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
 import java.time.Duration
 import java.time.Instant
@@ -38,6 +39,17 @@ internal fun Itinerary.shownBreakdown(): ShownBreakdown {
     )
 }
 
+/**
+ * Correspondance ratée : « Suivant à 08:46 (+10 min) ». Permet de juger la prise de risque d'une
+ * marge courte. Départ estimé par fréquence : « au plus tard ».
+ */
+internal fun Leg.RideLeg.missedText(): String {
+    val next = next ?: return "Aucun autre départ connu"
+    val gap = clockDuration(departure, next.departure).pretty()
+    val at = if (next.estimated) "au plus tard à" else "à"
+    return "Suivant $at ${next.departure.hhmm()} (+$gap)"
+}
+
 // Chronologie : une ligne par étape (marche, correspondance, attente, trajet).
 
 internal enum class StepKind { WALK, TRANSFER, WAIT, RIDE, ARRIVAL }
@@ -51,6 +63,7 @@ internal data class TimelineStep(
 )
 
 internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
+    val firstRide = rideLegs.firstOrNull()
     for (leg in legs) {
         when (leg) {
             is Leg.WalkLeg -> add(TimelineStep(leg.start, StepKind.WALK, "Marche", leg.shown, leg.segment.label))
@@ -85,6 +98,7 @@ internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
                     } else if (leg.arrivalSource == ArrivalSource.ESTIMATED) {
                         append("\nArrivée estimée (hors temps réel)")
                     }
+                    if (leg !== firstRide && !leg.staysOnBoard) append("\n${leg.missedText()}")
                 }
                 add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail))
             }

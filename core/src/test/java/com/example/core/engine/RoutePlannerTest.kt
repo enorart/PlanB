@@ -2,11 +2,13 @@ package com.example.core.engine
 
 import com.example.core.model.ArrivalSource
 import com.example.core.model.Leg
+import com.example.core.model.NextDeparture
 import com.example.core.model.PlanStatus
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.core.model.Visit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
@@ -224,6 +226,7 @@ class RoutePlannerTest {
         assertEquals(Duration.ofMinutes(1), second.wait) // arrêt en gare 08:30 → 08:31
         assertEquals(t("08:35"), it.arrival)
         assertEquals(0, it.changeCount)
+        assertNull(second.next)   // on reste dans le train : rien à rater
     }
 
     @Test
@@ -421,20 +424,30 @@ class RoutePlannerTest {
     }
 
     @Test
-    fun `sans donnees a la descente ni filtre de direction - impossible`() {
+    fun `sans donnees a la descente ni filtre de direction - impossible, donnees indisponibles`() {
         val data = nominal()
         data.remove(B)
         val plan = planner.plan(option, data, now = t("07:50"))
         assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
-        assertTrue(plan.problems.isNotEmpty())
+        assertEquals(listOf("Données indisponibles pour B."), plan.problems)
     }
 
     @Test
-    fun `aucune donnee - impossible avec message`() {
-        val plan = planner.plan(option, emptyMap(), now = t("07:50"))
+    fun `gares interrogees sans aucun passage - aucun depart trouve`() {
+        val empty = mapOf(A to emptyList<Visit>(), B to emptyList(), C to emptyList())
+        val plan = planner.plan(option, empty, now = t("07:50"))
         assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
         assertTrue(plan.problems.single().startsWith("Aucun départ L1"))
     }
+
+    @Test
+    fun `reseau coupe - donnees indisponibles au lieu de aucun depart`() {
+        // Aucune gare n'a répondu (appels en échec : absentes de l'instantané).
+        val plan = planner.plan(option, emptyMap(), now = t("07:50"))
+        assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
+        assertEquals(listOf("Données indisponibles pour A, B, C."), plan.problems)
+    }
+
 
     @Test
     fun `doublons de l'API - un seul itineraire par train`() {
@@ -472,5 +485,45 @@ class RoutePlannerTest {
         // Pas d'attente ni de correspondance avant le premier train.
         assertEquals(Duration.ZERO, it.rideLegs.first().wait)
         assertEquals(Duration.ZERO, it.rideLegs.first().transfer)
+    }
+
+    // --- Correspondance ratée : départ suivant ---
+
+    @Test
+    fun `correspondance - depart suivant si on rate celui-ci`() {
+        val it = planner.plan(option, nominal(), now = t("07:50")).itineraries.first()
+        assertNull(it.rideLegs[0].next)                                          // premier train : sans objet
+        assertEquals("d2", it.rideLegs[1].journeyRef)                            // 08:36
+        assertEquals(NextDeparture(t("08:46"), estimated = false), it.rideLegs[1].next)   // d3
+    }
+
+    @Test
+    fun `depart suivant - memes regles que le depart choisi (annule, ne dessert pas la descente)`() {
+        val data = nominal()
+        data[B]!!.add(dep(B, L2, "annule", "08:38", cancelled = true))
+        data[B]!!.add(dep(B, L2, "ailleurs", "08:40"))   // absent de C alors que les données de C le couvrent
+        data[C]!!.add(arr(C, L2, "annule", "08:43"))
+        val it = planner.plan(option, data, now = t("07:50")).itineraries.first()
+        assertEquals(t("08:46"), it.rideLegs[1].next!!.departure)
+    }
+
+    @Test
+    fun `depart suivant - aucun connu`() {
+        val data = nominal()
+        data[B]!!.removeAll { it.journeyRef in setOf("d3", "d4") }
+        val it = planner.plan(option, data, now = t("07:50")).itineraries.first()
+        assertEquals("d2", it.rideLegs[1].journeyRef)
+        assertNull(it.rideLegs[1].next)
+    }
+
+    @Test
+    fun `depart suivant - estime par frequence au-dela du temps reel`() {
+        val data = nominal()
+        data[B]!!.removeAll { it.journeyRef in setOf("d3", "d4") }   // derniers départs connus : 08:33, 08:36
+        val withHeadway = option.copy(segments = listOf(ride1, ride2.copy(fallbackHeadway = Duration.ofMinutes(4))))
+        val it = planner.plan(withHeadway, data, now = t("07:50")).itineraries.first()
+        assertEquals("d2", it.rideLegs[1].journeyRef)
+        // Fréquence mesurée 3 min (08:33 → 08:36) : suivant au plus tard à 08:39.
+        assertEquals(NextDeparture(t("08:39"), estimated = true), it.rideLegs[1].next)
     }
 }

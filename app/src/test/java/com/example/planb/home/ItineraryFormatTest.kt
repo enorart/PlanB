@@ -3,6 +3,7 @@ package com.example.planb.home
 import com.example.core.model.ArrivalSource
 import com.example.core.model.Itinerary
 import com.example.core.model.Leg
+import com.example.core.model.NextDeparture
 import com.example.core.model.Segment
 import com.example.planb.ui.PARIS
 import com.example.planb.ui.clockDuration
@@ -76,6 +77,23 @@ class ItineraryFormatTest {
         steps.zipWithNext().forEach { (step, next) ->
             assertEquals(step.title, clockDuration(step.time, next.time), step.duration)
         }
+    }
+
+    @Test
+    fun `correspondance - depart suivant si on le rate, jamais pour le premier train`() {
+        val rerD = itinerary.rideLegs[1]   // départ 08:33:30
+        assertEquals("Aucun autre départ connu", rerD.missedText())
+        assertEquals(
+            "Suivant à 08:45 (+12 min)",
+            rerD.copy(next = NextDeparture(at("08:45:10"), estimated = false)).missedText(),
+        )
+        assertEquals(
+            "Suivant au plus tard à 08:37 (+4 min)",
+            rerD.copy(next = NextDeparture(at("08:37:30"), estimated = true)).missedText(),
+        )
+        val rides = itinerary.timeline().filter { it.kind == StepKind.RIDE }
+        assertEquals(false, rides[0].detail!!.contains(itinerary.rideLegs[0].missedText()))   // premier train : rien
+        assertEquals(true, rides[1].detail!!.endsWith(rerD.missedText()))
     }
 
     @Test

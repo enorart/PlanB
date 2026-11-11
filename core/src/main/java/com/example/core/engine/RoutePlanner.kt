@@ -3,6 +3,7 @@ package com.example.core.engine
 import com.example.core.model.ArrivalSource
 import com.example.core.model.Itinerary
 import com.example.core.model.Leg
+import com.example.core.model.NextDeparture
 import com.example.core.model.OptionPlan
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
@@ -36,7 +37,8 @@ class RoutePlanner(
     private val hhmm = DateTimeFormatter.ofPattern("HH:mm").withZone(zone)
 
     /**
-     * @param visitsByStop passages par arrêt interrogé (clé = MonitoringRef).
+     * @param visitsByStop passages par arrêt interrogé (clé = MonitoringRef). Un arrêt absent est un arrêt dont les
+     *   données sont indisponibles (appel en échec) : liste vide = interrogé, aucun passage.
      * @param maxItineraries nombre d'itinéraires à produire, triés par heure de départ. Seuls les itinéraires
      *   non dominés sont gardés : pour une même arrivée, on part le plus tard possible.
      */
@@ -75,11 +77,24 @@ class RoutePlanner(
             // Les échecs de départs écartés n'intéressent pas l'utilisateur s'il existe un itinéraire.
             return OptionPlan(option, itineraries.sortedBy { it.leaveAt }.take(maxItineraries), emptyList())
         }
-        val problem = firstProblem
-            ?: ("Aucun départ ${firstRide.lineLabel} trouvé à ${firstRide.boardLabel} " +
-                "vers ${firstRide.alightLabel} après ${hhmm.format(now + walkBefore)}.")
+        // Données manquantes (réseau coupé, erreur PRIM)
+        val unavailable = unavailableStops(option, visitsByStop)
+        val problem = when {
+            unavailable.isNotEmpty() -> "Données indisponibles pour ${unavailable.joinToString(", ")}."
+            firstProblem != null -> firstProblem
+            else -> "Aucun départ ${firstRide.lineLabel} trouvé à ${firstRide.boardLabel} " +
+                "vers ${firstRide.alightLabel} après ${hhmm.format(now + walkBefore)}."
+        }
         return OptionPlan(option, emptyList(), listOf(problem))
     }
+
+    /** Noms des arrêts de l'option absents de [visitsByStop], dans l'ordre du trajet. */
+    private fun unavailableStops(option: RouteOption, visitsByStop: Map<String, List<Visit>>): List<String> =
+        option.segments.filterIsInstance<Segment.Ride>()
+            .flatMap { listOf(it.boardStopRef to it.boardLabel, it.alightStopRef to it.alightLabel) }
+            .filter { (ref, _) -> ref !in visitsByStop }
+            .map { (_, label) -> label }
+            .distinct()
 
     /**
      * Dominance : un itinéraire qui part plus tôt (ou en même temps) et arrive plus tard (ou en même temps)
@@ -134,7 +149,8 @@ class RoutePlanner(
                     // Temps de correspondance effectif (peut être un peu inférieur à la marge à cause de l'arrondi).
                     val transfer = Duration.between(t, readyAt)
                     val data = rideData[i]!!
-                    val changeLeg = data.candidateLegs(readyAt, transfer).firstOrNull()
+                    val candidates = data.candidateLegs(readyAt, transfer)
+                    val changeLeg = candidates.firstOrNull()
                     val previousRide = if (previousWasRide) legs.last() as Leg.RideLeg else null
                     val stayLeg = previousRide?.let { stayOnBoardLeg(data, it) }
                     // Rester à bord si le train actuel dessert aussi cet arrêt et n'arrive pas plus tard.
@@ -144,13 +160,19 @@ class RoutePlanner(
                                 "${seg.lineLabel} à ${seg.boardLabel} vers ${seg.alightLabel} " +
                                 "après ${hhmm.format(readyAt)}."
                         )
-                    legs += leg
+                    legs += if (leg.staysOnBoard) leg else leg.withNextFrom(candidates)
                     t = leg.arrival
                     previousWasRide = true
                 }
             }
         }
         return Step.Done(Itinerary(leaveAt = leaveAt, arrival = t, legs = legs))
+    }
+
+    /** Ajoute le départ qui suit celui-ci parmi [candidates] (mêmes règles : bon sens, non annulé, dessert la descente). */
+    private fun Leg.RideLeg.withNextFrom(candidates: Sequence<Leg.RideLeg>): Leg.RideLeg {
+        val following = candidates.firstOrNull { it.departure > departure } ?: return this
+        return copy(next = NextDeparture(following.departure, following.departureEstimated))
     }
 
     /**
