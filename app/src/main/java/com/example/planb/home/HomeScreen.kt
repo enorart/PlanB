@@ -6,16 +6,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +47,11 @@ import java.time.format.DateTimeFormatter
 
 private val HHMMSS = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(PARIS)
 
+/**
+ * Écran « Prochains départs ». Tirer la liste vers le bas rafraîchit, comme le bouton « Rafraîchir » ; l'indicateur
+ * du haut s'affiche pendant tout chargement, quel que soit ce qui l'a déclenché.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -55,8 +60,21 @@ fun HomeScreen(
     onConfigure: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = modifier) {
+        HomeContent(state, onRefresh, onSelectJourney, onConfigure)
+    }
+}
+
+@Composable
+private fun HomeContent(
+    state: HomeUiState,
+    onRefresh: () -> Unit,
+    onSelectJourney: (Journey) -> Unit,
+    onConfigure: () -> Unit,
+) {
     LazyColumn(
-        modifier = modifier.padding(horizontal = 16.dp),
+        // Toute la hauteur : le geste fonctionne aussi sous les cartes.
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val journey = state.journey
@@ -81,11 +99,7 @@ fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
                 Spacer(Modifier.width(12.dp))
-                if (state.loading) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                } else {
-                    state.fetchedAt?.let { Text("Données de ${HHMMSS.format(it)}", style = MaterialTheme.typography.bodySmall) }
-                }
+                state.fetchedAt?.let { Text("Données de ${HHMMSS.format(it)}", style = MaterialTheme.typography.bodySmall) }
             }
         }
         val errors = stopErrorMessages(journey, state.stopErrors)
