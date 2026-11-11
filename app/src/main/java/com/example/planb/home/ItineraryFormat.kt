@@ -47,7 +47,7 @@ internal fun Leg.RideLeg.missedText(): String {
     val next = next ?: return "Aucun autre départ connu"
     val gap = clockDuration(departure, next.departure).pretty()
     val at = if (next.estimated) "au plus tard à" else "à"
-    return "Suivant $at ${next.departure.hhmm()} (+$gap)"
+    return "Plan B : Suivant $at ${next.departure.hhmm()} (+$gap)"
 }
 
 // Chronologie : une ligne par étape (marche, correspondance, attente, trajet).
