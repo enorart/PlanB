@@ -46,7 +46,7 @@ import com.example.core.model.TripProposal
 import com.example.planb.ui.count
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
-import java.time.Duration
+import com.example.planb.ui.clockDuration
 import java.time.LocalTime
 
 /** Création de l'Aller ou du Retour, ou ajout d'options : départ, arrivée, heure, propositions, choix. */
@@ -171,7 +171,7 @@ private fun ProposalCard(
                 Checkbox(selected, { onToggle() })
                 Text(proposal.option.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             }
-            val duration = Duration.between(proposal.departure, proposal.arrival)
+            val duration = clockDuration(proposal.departure, proposal.arrival)
             OptionDetails(proposal.option)
             Text(
                 "Exemple : ${proposal.departure.hhmm()} → ${proposal.arrival.hhmm()} · ${duration.pretty()}",

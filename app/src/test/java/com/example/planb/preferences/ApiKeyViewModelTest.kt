@@ -1,6 +1,7 @@
 package com.example.planb.preferences
 
 import com.example.prim.KeyCheck
+import com.example.prim.PrimError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,7 +58,7 @@ class ApiKeyViewModelTest {
         assertTrue(vm.state.value.message!!.contains("refusée"))
         assertEquals("mauvaise", vm.state.value.input)   // saisie gardée pour la corriger
 
-        answer = KeyCheck.Unreachable("Erreur réseau : IOException")
+        answer = KeyCheck.Unreachable(PrimError.TIMEOUT.message)
         vm.submit()
         assertNull(store.apiKey.value)
         assertTrue(vm.state.value.message!!.contains("connexion"))

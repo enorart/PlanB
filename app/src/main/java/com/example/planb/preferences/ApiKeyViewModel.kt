@@ -61,7 +61,7 @@ class ApiKeyViewModel(
                     it.copy(checking = false, isError = true, message = "Clé refusée par PRIM : vérifie le copier-coller (le jeton entier, sans rien autour).")
                 }
                 is KeyCheck.Unreachable -> _state.update {
-                    it.copy(checking = false, isError = true, message = "Impossible de vérifier la clé (${result.message}). Vérifie ta connexion et réessaie.")
+                    it.copy(checking = false, isError = true, message = "Impossible de vérifier la clé, elle n'est pas enregistrée. ${result.message}")
                 }
             }
         }

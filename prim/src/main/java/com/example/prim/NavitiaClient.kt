@@ -38,7 +38,7 @@ class NavitiaClient(
             PLACE_TYPES.forEach { parameter("type[]", it) }
         }
         val body = read(response, allowNotFound = false)
-        return decode { NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(body)) }
+        return decodePrim { NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(body)) }
     }
 
     override suspend fun findOptions(from: Place, to: Place, at: Instant, filters: SearchFilters): List<TripProposal> {
@@ -55,7 +55,7 @@ class NavitiaClient(
         if (proposals.isEmpty() && parsed.journeys.isNotEmpty() &&
             parsed.journeys.none { j -> j.sections.any { it.type == "public_transport" } }
         ) {
-            throw PrimException(WALK_ONLY_MESSAGE)
+            throw PrimException(PrimError.WALK_ONLY)
         }
         return proposals
     }
@@ -69,7 +69,7 @@ class NavitiaClient(
             ALWAYS_FORBIDDEN.forEach { parameter("forbidden_uris[]", it) }
         }
         val body = read(response, allowNotFound = false)
-        return decode { NavitiaJourneyMapper.toLines(NavitiaJourneyMapper.parseLines(body)) }
+        return decodePrim { NavitiaJourneyMapper.toLines(NavitiaJourneyMapper.parseLines(body)) }
     }
 
     override suspend fun lineStops(lineRef: String): List<LineStop> {
@@ -79,7 +79,7 @@ class NavitiaClient(
             parameter("depth", 1)   // nécessaire pour les codes et la zone de chaque arrêt
         }
         val body = read(response, allowNotFound = false)
-        return decode { NavitiaJourneyMapper.toLineStops(NavitiaJourneyMapper.parseStopPoints(body)) }
+        return decodePrim { NavitiaJourneyMapper.toLineStops(NavitiaJourneyMapper.parseStopPoints(body)) }
     }
 
     override suspend fun checkRide(lineRef: String, board: LineStop, alight: LineStop, at: Instant): RideCheck {
@@ -109,12 +109,13 @@ class NavitiaClient(
             block()
         }
         val body = read(response, allowNotFound = true)
-        val parsed = decode { NavitiaJourneyMapper.parseJourneys(body) }
+        val parsed = decodePrim { NavitiaJourneyMapper.parseJourneys(body) }
         val error = parsed.error
         return when {
             error != null && error.id in NO_RESULT_ERRORS -> null
-            error != null -> throw PrimException("Erreur Navitia : ${error.id ?: "inconnue"}")
-            response.status.value == 404 -> throw PrimException("Erreur PRIM (HTTP 404)")
+            // Autre erreur Navitia (ex. date_out_of_bounds), ou 404 sans corps d'erreur : le détail reste dans la cause.
+            error != null || response.status.value == 404 ->
+                throw PrimException(PrimError.SERVER, IllegalStateException("Navitia : ${error?.id ?: "HTTP 404"}"))
             else -> parsed
         }
     }
@@ -132,14 +133,9 @@ class NavitiaClient(
         return response.bodyAsText()
     }
 
-    private inline fun <T> decode(block: () -> T): T = try {
-        block()
-    } catch (e: Exception) {
-        throw PrimException("Réponse Navitia illisible : ${e.message}", e)
-    }
 
     private fun navitiaLine(lineRef: String): String =
-        NavitiaIds.navitiaLine(lineRef) ?: throw PrimException("Ligne inconnue : $lineRef")
+        NavitiaIds.navitiaLine(lineRef) ?: throw IllegalArgumentException("Ligne inconnue : $lineRef")
 
     private fun Place.coordParam() = String.format(Locale.ROOT, "%.6f;%.6f", lon, lat)
 
@@ -147,8 +143,6 @@ class NavitiaClient(
         val PLACE_TYPES = listOf("stop_area", "address", "poi")
         /** Bus exclus pour l'instant (choix produit) : seuls train, RER, métro et tram sont proposés. */
         val ALWAYS_FORBIDDEN = listOf("physical_mode:Bus")
-        const val WALK_ONLY_MESSAGE = "Aucun itinéraire en transport : le calculateur ne parvient pas à relier " +
-            "le départ ou l'arrivée au réseau à pied. Choisis plutôt l'arrêt le plus proche ou une adresse voisine."
         val NO_RESULT_ERRORS = setOf("no_solution", "no_origin", "no_destination", "no_origin_nor_destination")
     }
 }

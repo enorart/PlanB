@@ -204,7 +204,7 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 - Stockage : `KeystoreApiKeyStore`, chiffrée AES-GCM avec une clé de l'Android Keystore, dans
   `shared_prefs/prim_key.xml`, **exclu des sauvegardes** Google et des transferts (`res/xml/data_extraction_rules.xml`,
   `backup_rules.xml`). Jamais dans l'APK (plus de `BuildConfig`), ni dans les logs ou messages d'erreur.
-- Aucune requête sans clé : `primGet` lève `MissingApiKeyException` avant toute connexion (`ApiKeyProvider`, relu à
+- Aucune requête sans clé : `primGet` lève `PrimException(PrimError.MISSING_KEY)` avant toute connexion (`ApiKeyProvider`, relu à
   chaque appel).
 - `local.properties` (`prim.apiKey=...`) ne sert plus qu'aux scripts du développeur (fixtures, saisie de la clé sur
   l'émulateur via `adb shell input text`, depuis une variable shell jamais affichée). Il ne doit **jamais** être commité.

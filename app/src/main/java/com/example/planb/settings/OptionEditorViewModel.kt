@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.example.planb.ui.clockDuration
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -238,7 +239,7 @@ class OptionEditorViewModel(
                     transferMargin = ride.transferMargin,
                     fallbackHeadway = ride.fallbackHeadway ?: check.ride.fallbackHeadway,
                 )
-                val wait = previousArrival?.let { Duration.between(at, check.departure).takeIf { w -> !w.isNegative } }
+                val wait = previousArrival?.let { clockDuration(at, check.departure).takeIf { w -> !w.isNegative } }
                 setSegment(index, EditorSegment(checked, RideStatus.Ok(check.departure, check.arrival, wait)))
                 check.arrival
             }

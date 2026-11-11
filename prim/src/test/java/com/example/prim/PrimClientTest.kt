@@ -42,27 +42,30 @@ class PrimClientTest {
         assertEquals(12, visits.size)
     }
 
-    @Test
-    fun `401 - cle refusee, sans divulguer la cle`() = runTest {
-        val e = runCatching { client(HttpStatusCode.Unauthorized).nextVisits("X") }.exceptionOrNull()
-        assertTrue(e is PrimException)
-        assertTrue(e!!.message!!.contains("Clé API refusée"))
-        assertFalse(e.message!!.contains(fakeKey))
+    /** Erreur levée par [block], qui doit échouer. */
+    private suspend fun errorOf(block: suspend () -> Unit): PrimException {
+        val e = runCatching { block() }.exceptionOrNull()
+        assertTrue("PrimException attendue, obtenu $e", e is PrimException)
+        assertFalse(e!!.message!!.contains(fakeKey))
+        assertFalse(e.message!!.contains("Exception"))   // jamais de nom de classe technique
+        return e as PrimException
     }
 
     @Test
-    fun `429 - quota atteint`() = runTest {
-        val e = runCatching { client(HttpStatusCode.TooManyRequests).nextVisits("X") }.exceptionOrNull()
-        assertTrue(e!!.message!!.contains("Quota"))
+    fun `statut HTTP - cle refusee, quota, serveur, sans divulguer la cle`() = runTest {
+        assertEquals(PrimError.KEY_REFUSED, errorOf { client(HttpStatusCode.Unauthorized).nextVisits("X") }.error)
+        assertEquals(PrimError.KEY_REFUSED, errorOf { client(HttpStatusCode.Forbidden).nextVisits("X") }.error)
+        assertEquals(PrimError.QUOTA_REACHED, errorOf { client(HttpStatusCode.TooManyRequests).nextVisits("X") }.error)
+        assertEquals(PrimError.SERVER, errorOf { client(HttpStatusCode.InternalServerError).nextVisits("X") }.error)
+        assertEquals(PrimError.BAD_RESPONSE, errorOf { client(HttpStatusCode.OK, "<html>").nextVisits("X") }.error)
     }
 
     @Test
     fun `sans cle - aucune requete envoyee`() = runTest {
         var requests = 0
         for (key in listOf(null, "", "   ")) {
-            val e = runCatching { client(HttpStatusCode.OK, keys = { key }) { requests++ }.nextVisits("X") }.exceptionOrNull()
-            assertTrue(e is MissingApiKeyException)
-            assertTrue(e!!.message!!.contains("Paramètres"))
+            val e = errorOf { client(HttpStatusCode.OK, keys = { key }) { requests++ }.nextVisits("X") }
+            assertEquals(PrimError.MISSING_KEY, e.error)
         }
         assertEquals(0, requests)
     }
@@ -89,18 +92,37 @@ class PrimClientTest {
         assertEquals(KeyCheck.Rejected, client(HttpStatusCode.Unauthorized).checkKey("x"))
         assertEquals(KeyCheck.Rejected, client(HttpStatusCode.Forbidden).checkKey("x"))
         assertEquals(KeyCheck.Valid(quotaReached = true), client(HttpStatusCode.TooManyRequests).checkKey("x"))
-        assertTrue(client(HttpStatusCode.InternalServerError).checkKey("x") is KeyCheck.Unreachable)
         assertEquals(KeyCheck.Rejected, client(HttpStatusCode.OK).checkKey("  "))
     }
 
+    private fun failingClient(error: Throwable) = PrimClient(
+        apiKey = { fakeKey },
+        httpClient = HttpClient(MockEngine { throw error }),
+    )
+
     @Test
-    fun `test d'une cle - pas de reseau`() = runTest {
-        val offline = PrimClient(
-            apiKey = { fakeKey },
-            httpClient = HttpClient(MockEngine { throw java.io.IOException("hors ligne") }),
-        )
-        val result = offline.checkKey("x")
-        assertTrue(result is KeyCheck.Unreachable)
-        assertTrue((result as KeyCheck.Unreachable).message.contains("réseau"))
+    fun `reseau lent - message lisible`() = runTest {
+        for (error in listOf(
+            java.net.SocketTimeoutException("timeout"),
+            java.io.InterruptedIOException("timeout"),         // délai dépassé côté OkHttp
+            java.io.IOException("unexpected end", java.net.SocketTimeoutException("Read timed out")),
+        )) {
+            assertEquals("$error", PrimError.TIMEOUT, errorOf { failingClient(error).nextVisits("X") }.error)
+        }
+    }
+
+    @Test
+    fun `pas de reseau - message lisible`() = runTest {
+        for (error in listOf(java.net.UnknownHostException("prim.iledefrance-mobilites.fr"), java.net.ConnectException("refused"))) {
+            assertEquals(PrimError.OFFLINE, errorOf { failingClient(error).nextVisits("X") }.error)
+        }
+        assertEquals(PrimError.NETWORK, errorOf { failingClient(java.io.IOException("reset")).nextVisits("X") }.error)
+    }
+
+    @Test
+    fun `test de cle sans reseau ou serveur en erreur - non verifiable, message lisible`() = runTest {
+        val timeout = failingClient(java.net.SocketTimeoutException("timeout")).checkKey("une-cle")
+        assertEquals(KeyCheck.Unreachable(PrimError.TIMEOUT.message), timeout)
+        assertEquals(KeyCheck.Unreachable(PrimError.SERVER.message), client(HttpStatusCode.InternalServerError).checkKey("x"))
     }
 }

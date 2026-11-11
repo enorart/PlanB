@@ -7,7 +7,6 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.isSuccess
 
 /**
  * Client « Prochains passages — requête unitaire » (stop-monitoring) de PRIM.
@@ -25,11 +24,7 @@ class PrimClient(
         }
         response.ensurePrimSuccess()
         val body = response.bodyAsText()
-        return try {
-            StopMonitoringParser.parse(body, stopRef)
-        } catch (e: Exception) {
-            throw PrimException("Réponse PRIM illisible : ${e.message}", e)
-        }
+        return decodePrim { StopMonitoringParser.parse(body, stopRef) }
     }
 
     /**
@@ -37,19 +32,17 @@ class PrimClient(
      * La clé testée n'est envoyée qu'au serveur PRIM, dans l'en-tête.
      */
     suspend fun checkKey(key: String): KeyCheck {
-        val response = try {
-            httpClient.primGet("$baseUrl/stop-monitoring", { key }) { parameter("MonitoringRef", KEY_CHECK_STOP) }
-        } catch (e: MissingApiKeyException) {
-            return KeyCheck.Rejected
+        val error = try {
+            val response = httpClient.primGet("$baseUrl/stop-monitoring", { key }) { parameter("MonitoringRef", KEY_CHECK_STOP) }
+            PrimError.ofStatus(response.status.value)
         } catch (e: PrimException) {
-            return KeyCheck.Unreachable(e.message ?: "Erreur réseau")
+            e.error
         }
-        val code = response.status.value
-        return when {
-            code == 401 || code == 403 -> KeyCheck.Rejected
-            code == 429 -> KeyCheck.Valid(quotaReached = true)   // clé reconnue, quota du jour épuisé
-            response.status.isSuccess() -> KeyCheck.Valid(quotaReached = false)
-            else -> KeyCheck.Unreachable("Erreur PRIM (HTTP $code)")
+        return when (error) {
+            null -> KeyCheck.Valid(quotaReached = false)
+            PrimError.QUOTA_REACHED -> KeyCheck.Valid(quotaReached = true)   // clé reconnue, quota du jour épuisé
+            PrimError.MISSING_KEY, PrimError.KEY_REFUSED -> KeyCheck.Rejected
+            else -> KeyCheck.Unreachable(error.message)
         }
     }
 

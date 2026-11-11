@@ -209,20 +209,21 @@ class NavitiaClientTest {
 
     @Test
     fun `erreurs - messages lisibles, sans la cle`() = runTest {
-        assertError("Clé API refusée") { client(HttpStatusCode.Unauthorized).findOptions(home, work, monday8h) }
-        assertError("Quota PRIM atteint") { client(HttpStatusCode.TooManyRequests).searchPlaces("x") }
-        assertError("illisible") { client(HttpStatusCode.OK, "<html>").findOptions(home, work, monday8h) }
-        assertError("HTTP 404") { client(HttpStatusCode.NotFound, "{}").findOptions(home, work, monday8h) }
-        assertError("HTTP 404") { client(HttpStatusCode.NotFound).searchPlaces("x") }
-        assertError("date_out_of_bounds") {
+        assertError(PrimError.KEY_REFUSED) { client(HttpStatusCode.Unauthorized).findOptions(home, work, monday8h) }
+        assertError(PrimError.QUOTA_REACHED) { client(HttpStatusCode.TooManyRequests).searchPlaces("x") }
+        assertError(PrimError.BAD_RESPONSE) { client(HttpStatusCode.OK, "<html>").findOptions(home, work, monday8h) }
+        assertError(PrimError.SERVER) { client(HttpStatusCode.NotFound, "{}").findOptions(home, work, monday8h) }
+        assertError(PrimError.SERVER) { client(HttpStatusCode.NotFound).searchPlaces("x") }
+        val outOfBounds = assertError(PrimError.SERVER) {
             client(HttpStatusCode.NotFound, """{"error": {"id": "date_out_of_bounds"}}""").findOptions(home, work, monday8h)
         }
+        assertTrue(outOfBounds.cause!!.message!!.contains("date_out_of_bounds"))   // détail gardé pour le débogage
     }
 
     @Test
     fun `marche seule - message explicite au lieu d'une liste vide`() = runTest {
         // Vraie réponse (08/11/2026) : Vaucelles → « une adresse près de l'A86 », point non relié au réseau à pied.
-        assertError("relier") {
+        assertError(PrimError.WALK_ONLY) {
             client(HttpStatusCode.OK, Fixtures.read("navitia/journeys_vaucelles_saint-denis-pleyel_marche-seule.json"))
                 .findOptions(home, work, monday8h)
         }
@@ -235,13 +236,15 @@ class NavitiaClientTest {
         assertEquals(ApiQuota(null, null), navitia.lastQuota)
     }
 
-    private suspend fun assertError(expected: String, block: suspend () -> Unit) {
+    private suspend fun assertError(expected: PrimError, block: suspend () -> Unit): PrimException {
         try {
             block()
-            fail("Erreur attendue : $expected")
         } catch (e: PrimException) {
-            assertTrue(e.message, e.message!!.contains(expected))
+            assertEquals(expected, e.error)
             assertFalse(e.message!!.contains(fakeKey))
+            return e
         }
+        fail("Erreur attendue : $expected")
+        error("inaccessible")
     }
 }

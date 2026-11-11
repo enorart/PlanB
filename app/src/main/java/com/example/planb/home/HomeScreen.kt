@@ -34,10 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.engine.Recommendation
-import com.example.core.model.ArrivalSource
 import com.example.core.model.Itinerary
 import com.example.core.model.Journey
-import com.example.core.model.Leg
 import com.example.core.model.OptionPlan
 import com.example.core.model.PlanStatus
 import com.example.core.config.JourneyRole
@@ -45,70 +43,9 @@ import com.example.planb.ui.PARIS
 import com.example.planb.ui.createLabel
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
-import java.time.Duration
-import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 private val HHMMSS = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(PARIS)
-
-// ---------------------------------------------------------------------------------------------
-// Chronologie d'un itinéraire : une ligne par étape (marche, correspondance, attente, trajet).
-// Construite à part de l'affichage pour pouvoir être réutilisée (widget) et testée.
-// ---------------------------------------------------------------------------------------------
-
-internal enum class StepKind { WALK, TRANSFER, WAIT, RIDE, ARRIVAL }
-
-internal data class TimelineStep(
-    val time: Instant,
-    val kind: StepKind,
-    val title: String,
-    val duration: Duration?,
-    val detail: String?,
-)
-
-internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
-    for (leg in legs) {
-        when (leg) {
-            is Leg.WalkLeg -> add(TimelineStep(leg.start, StepKind.WALK, "Marche", leg.duration, leg.segment.label))
-            is Leg.RideLeg -> {
-                val station = leg.segment.boardLabel
-                val quay = leg.platform?.let { "Voie $it" } ?: "Quai ${leg.segment.lineLabel}"
-                if (leg.staysOnBoard) {
-                    add(
-                        TimelineStep(
-                            leg.readyAt, StepKind.TRANSFER, "Rester dans le train", null,
-                            "Ne pas descendre à $station : ce train s'arrête à ${leg.segment.alightLabel}",
-                        ),
-                    )
-                } else {
-                    if (!leg.transfer.isZero) {
-                        val detail = if (leg.platform != null) "$station, vers voie ${leg.platform}" else station
-                        add(TimelineStep(leg.readyAt - leg.transfer, StepKind.TRANSFER, "Correspondance", leg.transfer, detail))
-                    }
-                    if (!leg.wait.isZero) {
-                        val title = if (leg.departureEstimated) "Attente (au plus)" else "Attente"
-                        add(TimelineStep(leg.readyAt, StepKind.WAIT, title, leg.wait, "$quay, $station"))
-                    }
-                }
-                val detail = buildString {
-                    append("${leg.segment.boardLabel} → ${leg.segment.alightLabel}")
-                    if (!leg.staysOnBoard) leg.platform?.let { append(" · voie $it") }
-                    leg.destinationName?.let { append("\nDirection $it") }
-                    if (leg.departureEstimated) {
-                        val headway = leg.estimatedHeadway?.let { " (au pire 1 passage toutes les ${it.pretty()})" }.orEmpty()
-                        append("\nDépart estimé, pas encore de temps réel$headway")
-                    } else if (leg.arrivalSource == ArrivalSource.ESTIMATED) {
-                        append("\nArrivée estimée (hors temps réel)")
-                    }
-                }
-                add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.rideDuration, detail))
-            }
-        }
-    }
-    add(TimelineStep(arrival, StepKind.ARRIVAL, "Arrivée", null, null))
-}
-
-// ---------------------------------------------------------------------------------------------
 
 @Composable
 fun HomeScreen(
@@ -151,12 +88,11 @@ fun HomeScreen(
                 }
             }
         }
-        if (state.stopErrors.isNotEmpty()) {
+        val errors = stopErrorMessages(journey, state.stopErrors)
+        if (errors.isNotEmpty()) {
             item {
                 Column {
-                    state.stopErrors.forEach { (stop, msg) ->
-                        Text("Erreur $stop : $msg", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
+                    errors.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
         }
@@ -196,7 +132,7 @@ private fun RecommendationCard(rec: Recommendation?, loading: Boolean) {
                     )
                     Text("via ${rec.plan.option.name}", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Arrivée ${rec.itinerary.arrival.hhmm()} · ${rec.itinerary.duration.pretty()}" +
+                        "Arrivée ${rec.itinerary.arrival.hhmm()} · ${rec.itinerary.shownDuration.pretty()}" +
                             if (rec.itinerary.isEstimated) " · en partie estimé" else "",
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -235,7 +171,7 @@ private fun OptionCard(plan: OptionPlan, recommended: Boolean) {
             if (itinerary != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Partir à ${itinerary.leaveAt.hhmm()} · arrivée ${itinerary.arrival.hhmm()} · ${itinerary.duration.pretty()}",
+                        "Partir à ${itinerary.leaveAt.hhmm()} · arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
@@ -274,11 +210,12 @@ private fun ItineraryDetail(it: Itinerary) {
 /** Récapitulatif : marche / transport / correspondance / attente. */
 @Composable
 private fun DurationSummary(it: Itinerary) {
+    val shown = it.shownBreakdown()
     val parts = listOf(
-        "Marche" to it.walkTime,
-        "Transport" to it.rideTime,
-        "Correspondance" to it.transferTime,
-        "Attente" to it.waitTime,
+        "Marche" to shown.walk,
+        "Transport" to shown.ride,
+        "Correspondance" to shown.transfer,
+        "Attente" to shown.wait,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         parts.forEach { (label, d) ->

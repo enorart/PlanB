@@ -5,16 +5,28 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 // Formats et libellés partagés par tous les écrans.
 
 val PARIS: ZoneId = ZoneId.of("Europe/Paris")
 private val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(PARIS)
 
-/** Heure de Paris : "08:05". */
+/** Heure de Paris : "08:05". Les secondes sont tronquées (08:05:59 → "08:05"), jamais arrondies. */
 fun Instant.hhmm(): String = HHMM.format(this)
 
-/** Durée arrondie à la minute : "6 min", "1 h 12 min". */
+/**
+ * Durée entre deux heures **telles qu'elles sont affichées** par [hhmm] : 08:05:59 → 08:33:01 = 28 min, comme
+ * « 08:05 → 08:33 ». À utiliser pour toute durée affichée à côté de ses heures de début et de fin.
+ * Des durées affichées bout à bout s'additionnent donc exactement (08:05 → 08:20 → 08:33 : 15 + 13 = 28 min).
+ */
+fun clockDuration(from: Instant, to: Instant): Duration =
+    Duration.between(from.truncatedTo(ChronoUnit.MINUTES), to.truncatedTo(ChronoUnit.MINUTES))
+
+/**
+ * Durée arrondie à la minute la plus proche : "6 min", "1 h 12 min". Pour une durée entre deux heures affichées,
+ * passer par [clockDuration] (sinon « 08:05 → 08:33 · 27 min » est possible).
+ */
 fun Duration.pretty(): String {
     val minutes = (seconds + 30) / 60
     return if (minutes < 60) "$minutes min" else "${minutes / 60} h %02d min".format(minutes % 60)
