@@ -1,0 +1,1067 @@
+{
+ "pagination": {
+  "total_result": 1,
+  "start_page": 0,
+  "items_per_page": 100,
+  "items_on_page": 1
+ },
+ "feed_publishers": [
+  {
+   "id": "IDFM:idfm_netex",
+   "name": "idfm_netex",
+   "url": "",
+   "license": "private"
+  },
+  {
+   "id": "IDFM:transilien_netex",
+   "name": "transilien_netex",
+   "url": "",
+   "license": "private"
+  }
+ ],
+ "disruptions": [
+  {
+   "id": "bf4397ed-e073-47aa-bd9c-2a52d6bdfd13",
+   "disruption_id": "6f59f7f1-2dce-4245-9f5f-219ca2c0a21f",
+   "impact_id": "bf4397ed-e073-47aa-bd9c-2a52d6bdfd13",
+   "application_periods": [
+    {
+     "begin": "20260729T195616",
+     "end": "20270729T195616"
+    }
+   ],
+   "publication_period": {
+    "begin": "20260729T195616",
+    "end": "20270729T195616"
+   },
+   "status": "active",
+   "updated_at": "20260729T195624",
+   "tags": [
+    "Ascenseur"
+   ],
+   "cause": "perturbation",
+   "category": "Incidents",
+   "severity": {
+    "name": "perturbée",
+    "effect": "SIGNIFICANT_DELAYS",
+    "color": "#EF662F",
+    "priority": 30
+   },
+   "messages": [
+    {
+     "text": "PONT CARDINET Panne ascenseur situé Quai D",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "ea77b9e2-7a06-11e8-ab20-005056a47b86",
+      "name": "sms ascenseurs",
+      "types": [
+       "sms"
+      ]
+     }
+    },
+    {
+     "text": "PONT CARDINET Panne de l'ascenseur situé Quai D",
+     "channel": {
+      "content_type": "text/html",
+      "id": "3ae8df3e-7488-11e8-ac3b-005056a47b86",
+      "name": "moteur",
+      "types": [
+       "web"
+      ]
+     }
+    },
+    {
+     "text": "PONT CARDINET Panne de l'ascenseur situé Quai D",
+     "channel": {
+      "content_type": "text/html",
+      "id": "0c0c032e-7a07-11e8-ab20-005056a47b86",
+      "name": "email ascenseur",
+      "types": [
+       "email"
+      ]
+     }
+    },
+    {
+     "text": "Panne d'un ascenseur",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "d9dbc5a6-7a06-11e8-8b8c-005056a44da2",
+      "name": "titre",
+      "types": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "impacted_objects": [
+    {
+     "pt_object": {
+      "id": "stop_area:IDFM:71475",
+      "name": "Pont Cardinet (Paris)",
+      "quality": 0,
+      "stop_area": {
+       "id": "stop_area:IDFM:71475",
+       "name": "Pont Cardinet",
+       "codes": [
+        {
+         "type": "TN_PA",
+         "value": "130"
+        },
+        {
+         "type": "source",
+         "value": "FR::multimodalStopPlace:71475:FR1"
+        }
+       ],
+       "timezone": "Europe/Paris",
+       "label": "Pont Cardinet (Paris)",
+       "coord": {
+        "lon": "2.314455",
+        "lat": "48.888089"
+       },
+       "links": []
+      },
+      "embedded_type": "stop_area"
+     }
+    }
+   ],
+   "uri": "bf4397ed-e073-47aa-bd9c-2a52d6bdfd13",
+   "disruption_uri": "6f59f7f1-2dce-4245-9f5f-219ca2c0a21f",
+   "contributor": "shortterm.tr_idfm",
+   "reference": "GARES_CONNEXIONS_elevator_1230_20260729195689"
+  },
+  {
+   "id": "ca587573-d4ba-47f2-9dbf-e5ad143e0c94",
+   "disruption_id": "5c54f53d-d0f0-4ad6-81fc-1f4cab12e67e",
+   "impact_id": "ca587573-d4ba-47f2-9dbf-e5ad143e0c94",
+   "application_periods": [
+    {
+     "begin": "20261009T062228",
+     "end": "20271009T000000"
+    }
+   ],
+   "publication_period": {
+    "begin": "20261009T062228",
+    "end": "20271009T000000"
+   },
+   "status": "active",
+   "updated_at": "20261009T062237",
+   "tags": [
+    "Ascenseur"
+   ],
+   "cause": "perturbation",
+   "category": "Incidents",
+   "severity": {
+    "name": "perturbée",
+    "effect": "SIGNIFICANT_DELAYS",
+    "color": "#EF662F",
+    "priority": 30
+   },
+   "messages": [
+    {
+     "text": "Panne d'un ascenseur",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "d9dbc5a6-7a06-11e8-8b8c-005056a44da2",
+      "name": "titre",
+      "types": [
+       "title"
+      ]
+     }
+    },
+    {
+     "text": "GARE DE LYON Panne de l'ascenseur situé Dans la salle d'échange en direction des RER A et de la ligne L14, direction Ligne RER A - Ligne M14",
+     "channel": {
+      "content_type": "text/html",
+      "id": "3ae8df3e-7488-11e8-ac3b-005056a47b86",
+      "name": "moteur",
+      "types": [
+       "web"
+      ]
+     }
+    },
+    {
+     "text": "GARE DE LYON Panne ascenseur situé Dans la salle d'échange en direction des RER A et de la ligne L14, dir. Ligne RER A - Ligne M14",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "ea77b9e2-7a06-11e8-ab20-005056a47b86",
+      "name": "sms ascenseurs",
+      "types": [
+       "sms"
+      ]
+     }
+    },
+    {
+     "text": "GARE DE LYON Panne de l'ascenseur situé Dans la salle d'échange en direction des RER A et de la ligne L14, direction Ligne RER A - Ligne M14",
+     "channel": {
+      "content_type": "text/html",
+      "id": "0c0c032e-7a07-11e8-ab20-005056a47b86",
+      "name": "email ascenseur",
+      "types": [
+       "email"
+      ]
+     }
+    }
+   ],
+   "impacted_objects": [
+    {
+     "pt_object": {
+      "id": "stop_area:IDFM:73626",
+      "name": "Gare de Lyon (Paris)",
+      "quality": 0,
+      "stop_area": {
+       "id": "stop_area:IDFM:73626",
+       "name": "Gare de Lyon",
+       "codes": [
+        {
+         "type": "TN_PA",
+         "value": "196"
+        },
+        {
+         "type": "source",
+         "value": "FR::multimodalStopPlace:73626:FR1"
+        }
+       ],
+       "timezone": "Europe/Paris",
+       "label": "Gare de Lyon (Paris)",
+       "coord": {
+        "lon": "2.375146",
+        "lat": "48.844569"
+       },
+       "links": []
+      },
+      "embedded_type": "stop_area"
+     }
+    }
+   ],
+   "uri": "ca587573-d4ba-47f2-9dbf-e5ad143e0c94",
+   "disruption_uri": "5c54f53d-d0f0-4ad6-81fc-1f4cab12e67e",
+   "contributor": "shortterm.tr_idfm",
+   "reference": "SIRI_FM_RATP:LiftEquipment:136021-SY-ASC-PBS_1:LOC_Fri Oct 09 2026 06:22:29 GMT+0200 (Central European Summer Time)"
+  },
+  {
+   "id": "c7d6be45-5a12-4b3b-b41a-bfeb70f25456",
+   "disruption_id": "402dc596-580b-4c54-909c-a32b78e81cf2",
+   "impact_id": "c7d6be45-5a12-4b3b-b41a-bfeb70f25456",
+   "application_periods": [
+    {
+     "begin": "20261114T100000",
+     "end": "20261115T043000"
+    }
+   ],
+   "publication_period": {
+    "begin": "20261114T100000",
+    "end": "20261115T054500"
+   },
+   "status": "active",
+   "updated_at": "20261114T100247",
+   "tags": [
+    "Actualité"
+   ],
+   "cause": "perturbation",
+   "category": "Incidents",
+   "severity": {
+    "name": "bloquante",
+    "effect": "NO_SERVICE",
+    "color": "#FF0000",
+    "priority": 0
+   },
+   "messages": [
+    {
+     "text": "Arrêt non desservi",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "a4be1e42-d27d-11ef-abd9-0a58a9feac02",
+      "name": "cbiv",
+      "types": [
+       "pids"
+      ]
+     }
+    },
+    {
+     "text": "<p>Le 14 novembre, l'arrêt n'est pas desservi à Châtelet en raison de mesures de sécurité demandées par la Préfecture de Police</p>",
+     "channel": {
+      "content_type": "text/html",
+      "id": "3ae8df3e-7488-11e8-ac3b-005056a47b86",
+      "name": "moteur",
+      "types": [
+       "web"
+      ]
+     }
+    },
+    {
+     "text": "Métro 14 / 7 / 1 : Mesures de sécurité demandées par la Préfecture de Police - Arrêt non desservi",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "17eac900-7a07-11e8-a990-005056a47b86",
+      "name": "notification",
+      "types": [
+       "notification"
+      ]
+     }
+    },
+    {
+     "text": "Métro 14 / 7 / 1 : Mesures de sécurité demandées par la Préfecture de Police - Arrêt non desservi",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "d9dbc5a6-7a06-11e8-8b8c-005056a44da2",
+      "name": "titre",
+      "types": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "impacted_objects": [
+    {
+     "pt_object": {
+      "id": "stop_point:IDFM:21959",
+      "name": "Châtelet (Paris)",
+      "quality": 0,
+      "stop_point": {
+       "id": "stop_point:IDFM:21959",
+       "name": "Châtelet",
+       "codes": [
+        {
+         "type": "netex_monomodal_stopplace",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21959"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21966"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22087"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22092"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22364"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463060"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463079"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463158"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463159"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463160"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "source",
+         "value": "FR::Quay:21959:FR1"
+        }
+       ],
+       "label": "Châtelet (Paris)",
+       "coord": {
+        "lon": "2.346175",
+        "lat": "48.859866"
+       },
+       "links": [],
+       "equipments": [
+        "has_wheelchair_boarding",
+        "has_visual_announcement",
+        "has_audible_announcement"
+       ],
+       "address": {
+        "id": "2.3461754428173194;48.85986551680226",
+        "name": "Rue des Déchargeurs",
+        "house_number": 9,
+        "coord": {
+         "lon": "2.346175",
+         "lat": "48.859866"
+        },
+        "label": "9 Rue des Déchargeurs (Paris)"
+       },
+       "fare_zone": {
+        "name": "1"
+       }
+      },
+      "embedded_type": "stop_point"
+     }
+    },
+    {
+     "pt_object": {
+      "id": "stop_point:IDFM:463159",
+      "name": "Châtelet (Paris)",
+      "quality": 0,
+      "stop_point": {
+       "id": "stop_point:IDFM:463159",
+       "name": "Châtelet",
+       "codes": [
+        {
+         "type": "netex_monomodal_stopplace",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21959"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21966"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22087"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22092"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22364"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463060"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463079"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463158"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463159"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463160"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "source",
+         "value": "FR::Quay:463159:FR1"
+        }
+       ],
+       "label": "Châtelet (Paris)",
+       "coord": {
+        "lon": "2.346243",
+        "lat": "48.859884"
+       },
+       "links": [],
+       "equipments": [
+        "has_wheelchair_boarding",
+        "has_visual_announcement",
+        "has_audible_announcement"
+       ],
+       "address": {
+        "id": "2.346243363333699;48.85988387485361",
+        "name": "Rue des Déchargeurs",
+        "house_number": 6,
+        "coord": {
+         "lon": "2.346243",
+         "lat": "48.859884"
+        },
+        "label": "6 Rue des Déchargeurs (Paris)"
+       },
+       "fare_zone": {
+        "name": "1"
+       }
+      },
+      "embedded_type": "stop_point"
+     }
+    },
+    {
+     "pt_object": {
+      "id": "stop_point:IDFM:22087",
+      "name": "Châtelet (Paris)",
+      "quality": 0,
+      "stop_point": {
+       "id": "stop_point:IDFM:22087",
+       "name": "Châtelet",
+       "codes": [
+        {
+         "type": "netex_monomodal_stopplace",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21959"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21966"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22087"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22092"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22364"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463060"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463079"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463158"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463159"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463160"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "source",
+         "value": "FR::Quay:22087:FR1"
+        }
+       ],
+       "label": "Châtelet (Paris)",
+       "coord": {
+        "lon": "2.347882",
+        "lat": "48.85858"
+       },
+       "links": [],
+       "equipments": [
+        "has_visual_announcement",
+        "has_audible_announcement"
+       ],
+       "address": {
+        "id": "2.347881677716951;48.858579763589525",
+        "name": "Rue de Rivoli",
+        "house_number": 43,
+        "coord": {
+         "lon": "2.347882",
+         "lat": "48.85858"
+        },
+        "label": "43 Rue de Rivoli (Paris)"
+       },
+       "fare_zone": {
+        "name": "1"
+       }
+      },
+      "embedded_type": "stop_point"
+     }
+    },
+    {
+     "pt_object": {
+      "id": "stop_point:IDFM:463160",
+      "name": "Châtelet (Paris)",
+      "quality": 0,
+      "stop_point": {
+       "id": "stop_point:IDFM:463160",
+       "name": "Châtelet",
+       "codes": [
+        {
+         "type": "netex_monomodal_stopplace",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21959"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21966"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22087"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22092"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22364"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463060"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463079"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463158"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463159"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463160"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "source",
+         "value": "FR::Quay:463160:FR1"
+        }
+       ],
+       "label": "Châtelet (Paris)",
+       "coord": {
+        "lon": "2.347922",
+        "lat": "48.858616"
+       },
+       "links": [],
+       "equipments": [
+        "has_visual_announcement",
+        "has_audible_announcement"
+       ],
+       "address": {
+        "id": "2.3479221142329934;48.85861595793795",
+        "name": "Rue de Rivoli",
+        "house_number": 98,
+        "coord": {
+         "lon": "2.347922",
+         "lat": "48.858616"
+        },
+        "label": "98 Rue de Rivoli (Paris)"
+       },
+       "fare_zone": {
+        "name": "1"
+       }
+      },
+      "embedded_type": "stop_point"
+     }
+    },
+    {
+     "pt_object": {
+      "id": "stop_point:IDFM:463060",
+      "name": "Châtelet (Paris)",
+      "quality": 0,
+      "stop_point": {
+       "id": "stop_point:IDFM:463060",
+       "name": "Châtelet",
+       "codes": [
+        {
+         "type": "netex_monomodal_stopplace",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21959"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21966"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22087"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22092"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22364"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463060"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463079"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463158"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463159"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463160"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "source",
+         "value": "FR::Quay:463060:FR1"
+        }
+       ],
+       "label": "Châtelet (Paris)",
+       "coord": {
+        "lon": "2.348161",
+        "lat": "48.856917"
+       },
+       "links": [],
+       "equipments": [
+        "has_visual_announcement",
+        "has_audible_announcement"
+       ],
+       "address": {
+        "id": "2.3481614412596072;48.85691748918578",
+        "name": "Rue Adolphe Adam",
+        "house_number": 0,
+        "coord": {
+         "lon": "2.348161",
+         "lat": "48.856917"
+        },
+        "label": "Rue Adolphe Adam (Paris)"
+       },
+       "fare_zone": {
+        "name": "1"
+       }
+      },
+      "embedded_type": "stop_point"
+     }
+    },
+    {
+     "pt_object": {
+      "id": "stop_point:IDFM:22364",
+      "name": "Châtelet (Paris)",
+      "quality": 0,
+      "stop_point": {
+       "id": "stop_point:IDFM:22364",
+       "name": "Châtelet",
+       "codes": [
+        {
+         "type": "netex_monomodal_stopplace",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21959"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "21966"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22087"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22092"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "22364"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463060"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463079"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463158"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463159"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "463160"
+        },
+        {
+         "type": "netex_zder_quay",
+         "value": "monomodalStopPlace:42587"
+        },
+        {
+         "type": "source",
+         "value": "FR::Quay:22364:FR1"
+        }
+       ],
+       "label": "Châtelet (Paris)",
+       "coord": {
+        "lon": "2.348243",
+        "lat": "48.856936"
+       },
+       "links": [],
+       "equipments": [
+        "has_visual_announcement",
+        "has_audible_announcement"
+       ],
+       "address": {
+        "id": "2.3482429871100323;48.85693592038867",
+        "name": "Rue Adolphe Adam",
+        "house_number": 0,
+        "coord": {
+         "lon": "2.348243",
+         "lat": "48.856936"
+        },
+        "label": "Rue Adolphe Adam (Paris)"
+       },
+       "fare_zone": {
+        "name": "1"
+       }
+      },
+      "embedded_type": "stop_point"
+     }
+    }
+   ],
+   "uri": "c7d6be45-5a12-4b3b-b41a-bfeb70f25456",
+   "disruption_uri": "402dc596-580b-4c54-909c-a32b78e81cf2",
+   "contributor": "shortterm.tr_idfm",
+   "reference": "ratp_MSG:IVC:4719860039111456661"
+  }
+ ],
+ "context": {
+  "current_datetime": "20261114T162353",
+  "timezone": "Europe/Paris"
+ },
+ "line_reports": [
+  {
+   "line": {
+    "id": "line:IDFM:C01384",
+    "name": "14",
+    "code": "14",
+    "color": "640082",
+    "text_color": "FFFFFF",
+    "codes": [
+     {
+      "type": "Netex_PrivateCode",
+      "value": "100110014"
+     },
+     {
+      "type": "source",
+      "value": "FR1:Line:C01384:"
+     }
+    ],
+    "physical_modes": [
+     {
+      "id": "physical_mode:Metro",
+      "name": "Métro",
+      "co2_emission_rate": {
+       "value": 3.7999999523,
+       "unit": "gCO₂e/passenger-km"
+      }
+     }
+    ],
+    "commercial_mode": {
+     "id": "commercial_mode:Metro",
+     "name": "Métro"
+    },
+    "network": {
+     "id": "network:IDFM:Operator_100",
+     "name": "RATP",
+     "links": [],
+     "codes": [
+      {
+       "type": "source",
+       "value": "FR1:Operator:100:LOC"
+      }
+     ]
+    },
+    "opening_time": "053000",
+    "closing_time": "021744",
+    "links": []
+   },
+   "pt_objects": [
+    {
+     "id": "stop_area:IDFM:71572",
+     "name": "Bibliothèque François Mitterrand (Paris)",
+     "quality": 0,
+     "stop_area": {
+      "id": "stop_area:IDFM:71572",
+      "name": "Bibliothèque François Mitterrand",
+      "codes": [
+       {
+        "type": "TN_PA",
+        "value": "316"
+       },
+       {
+        "type": "source",
+        "value": "FR::multimodalStopPlace:71572:FR1"
+       }
+      ],
+      "timezone": "Europe/Paris",
+      "label": "Bibliothèque François Mitterrand (Paris)",
+      "coord": {
+       "lon": "2.376726",
+       "lat": "48.829761"
+      },
+      "links": [
+       {
+        "templated": false,
+        "rel": "disruptions",
+        "internal": true,
+        "type": "disruption",
+        "id": "861bd434-0870-4a92-954e-2df21cc00219"
+       },
+       {
+        "templated": false,
+        "rel": "disruptions",
+        "internal": true,
+        "type": "disruption",
+        "id": "0d5320f9-333e-47fa-a3f5-82bc85992e9a"
+       },
+       {
+        "templated": false,
+        "rel": "disruptions",
+        "internal": true,
+        "type": "disruption",
+        "id": "ef541e83-b145-4f53-a79d-b0f9038e690e"
+       }
+      ],
+      "administrative_regions": [
+       {
+        "id": "admin:fr:75056",
+        "name": "Paris",
+        "level": 8,
+        "zip_code": "75000;75001;75002;75003;75004;75005;75006;75007;75008;75009;75010;75011;75012;75013;75014;75015;75016;75017;75018;75019;75020;75116",
+        "label": "Paris (75000-75116)",
+        "insee": "75056",
+        "coord": {
+         "lon": "2.3483915",
+         "lat": "48.8534951"
+        }
+       },
+       {
+        "id": "admin:fr:75113",
+        "name": "Paris 13e Arrondissement",
+        "level": 9,
+        "zip_code": "75013",
+        "label": "Paris 13e Arrondissement (75013)",
+        "insee": "75113",
+        "coord": {
+         "lon": "2.3555829",
+         "lat": "48.8323973"
+        }
+       },
+       {
+        "id": "admin:osm:relation:2191498",
+        "name": "Quartier de la Gare",
+        "level": 10,
+        "zip_code": "",
+        "label": "Quartier de la Gare",
+        "insee": "",
+        "coord": {
+         "lon": "2.372386022763784",
+         "lat": "48.82752759871381"
+        }
+       }
+      ]
+     },
+     "embedded_type": "stop_area"
+    }
+   ]
+  }
+ ],
+ "warnings": [
+  {
+   "id": "beta_endpoint",
+   "message": "This service is under construction. You can help through github.com/hove-io/navitia"
+  }
+ ],
+ "links": [
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/networks/{network.id}",
+   "templated": true,
+   "rel": "networks",
+   "type": "network"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/lines/{line.id}",
+   "templated": true,
+   "rel": "lines",
+   "type": "line"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/stop_points/{stop_point.id}",
+   "templated": true,
+   "rel": "stop_points",
+   "type": "stop_point"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/stop_areas/{stop_area.id}",
+   "templated": true,
+   "rel": "stop_areas",
+   "type": "stop_area"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/disruptions/{disruption.id}",
+   "templated": true,
+   "rel": "disruptions",
+   "type": "disruption"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/addresses/{address.id}",
+   "templated": true,
+   "rel": "addresses",
+   "type": "address"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/commercial_modes/{commercial_mode.id}",
+   "templated": true,
+   "rel": "commercial_modes",
+   "type": "commercial_mode"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/disruptions/{disruptions.id}",
+   "templated": true,
+   "rel": "disruptions",
+   "type": "disruptions"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/physical_modes/{physical_modes.id}",
+   "templated": true,
+   "rel": "physical_modes",
+   "type": "physical_modes"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/lines/line:IDFM:C01384/line_reports?count=100&depth=0&disable_geojson=true",
+   "type": "first",
+   "templated": false
+  }
+ ]
+}

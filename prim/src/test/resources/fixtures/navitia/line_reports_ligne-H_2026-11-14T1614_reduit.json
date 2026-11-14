@@ -1,0 +1,1658 @@
+{
+ "pagination": {
+  "total_result": 1,
+  "start_page": 0,
+  "items_per_page": 100,
+  "items_on_page": 1
+ },
+ "feed_publishers": [
+  {
+   "id": "IDFM:idfm_netex",
+   "name": "idfm_netex",
+   "url": "",
+   "license": "private"
+  },
+  {
+   "id": "IDFM:transilien_netex",
+   "name": "transilien_netex",
+   "url": "",
+   "license": "private"
+  }
+ ],
+ "disruptions": [
+  {
+   "id": "0d18ca2f-ae7f-4c11-b791-78d4afdc3eb9",
+   "disruption_id": "ca0893a9-614e-40ec-acef-0f5b1fc978f0",
+   "impact_id": "0d18ca2f-ae7f-4c11-b791-78d4afdc3eb9",
+   "application_periods": [
+    {
+     "begin": "20260817T050509",
+     "end": "20270817T050509"
+    }
+   ],
+   "publication_period": {
+    "begin": "20260817T050509",
+    "end": "20270817T050509"
+   },
+   "status": "active",
+   "updated_at": "20260817T050518",
+   "tags": [
+    "Ascenseur"
+   ],
+   "cause": "perturbation",
+   "category": "Incidents",
+   "severity": {
+    "name": "perturbée",
+    "effect": "SIGNIFICANT_DELAYS",
+    "color": "#EF662F",
+    "priority": 30
+   },
+   "messages": [
+    {
+     "text": "GARE DE ST OUEN L'AUMONE Panne ascenseur situé Quai 2 Voies 1/2, dir. Paris / Province",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "ea77b9e2-7a06-11e8-ab20-005056a47b86",
+      "name": "sms ascenseurs",
+      "types": [
+       "sms"
+      ]
+     }
+    },
+    {
+     "text": "Panne d'un ascenseur",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "d9dbc5a6-7a06-11e8-8b8c-005056a44da2",
+      "name": "titre",
+      "types": [
+       "title"
+      ]
+     }
+    },
+    {
+     "text": "GARE DE ST OUEN L'AUMONE Panne de l'ascenseur situé Quai 2 Voies 1/2, direction Paris / Province",
+     "channel": {
+      "content_type": "text/html",
+      "id": "0c0c032e-7a07-11e8-ab20-005056a47b86",
+      "name": "email ascenseur",
+      "types": [
+       "email"
+      ]
+     }
+    },
+    {
+     "text": "GARE DE ST OUEN L'AUMONE Panne de l'ascenseur situé Quai 2 Voies 1/2, direction Paris / Province",
+     "channel": {
+      "content_type": "text/html",
+      "id": "3ae8df3e-7488-11e8-ac3b-005056a47b86",
+      "name": "moteur",
+      "types": [
+       "web"
+      ]
+     }
+    }
+   ],
+   "impacted_objects": [
+    {
+     "pt_object": {
+      "id": "stop_area:IDFM:66803",
+      "name": "Saint-Ouen-l'Aumône (Saint-Ouen-l'Aumône)",
+      "quality": 0,
+      "stop_area": {
+       "id": "stop_area:IDFM:66803",
+       "name": "Saint-Ouen-l'Aumône",
+       "codes": [
+        {
+         "type": "TN_PA",
+         "value": "89"
+        },
+        {
+         "type": "source",
+         "value": "FR::multimodalStopPlace:66803:FR1"
+        }
+       ],
+       "timezone": "Europe/Paris",
+       "label": "Saint-Ouen-l'Aumône (Saint-Ouen-l'Aumône)",
+       "coord": {
+        "lon": "2.106374",
+        "lat": "49.045149"
+       },
+       "links": []
+      },
+      "embedded_type": "stop_area"
+     }
+    }
+   ],
+   "uri": "0d18ca2f-ae7f-4c11-b791-78d4afdc3eb9",
+   "disruption_uri": "ca0893a9-614e-40ec-acef-0f5b1fc978f0",
+   "contributor": "shortterm.tr_idfm",
+   "reference": "GARES_CONNEXIONS_elevator_1018_20260817050567"
+  },
+  {
+   "id": "3174f4f0-eee8-43b9-86c6-2f82fc316a14",
+   "disruption_id": "e59349d3-180c-407b-9a0b-2dba1b484d80",
+   "impact_id": "3174f4f0-eee8-43b9-86c6-2f82fc316a14",
+   "application_periods": [
+    {
+     "begin": "20260925T154156",
+     "end": "20270925T154156"
+    }
+   ],
+   "publication_period": {
+    "begin": "20260925T154156",
+    "end": "20270925T154156"
+   },
+   "status": "active",
+   "updated_at": "20260925T154206",
+   "tags": [
+    "Ascenseur"
+   ],
+   "cause": "perturbation",
+   "category": "Incidents",
+   "severity": {
+    "name": "perturbée",
+    "effect": "SIGNIFICANT_DELAYS",
+    "color": "#EF662F",
+    "priority": 30
+   },
+   "messages": [
+    {
+     "text": "GARE D'ENGHIEN LES BAINS Panne ascenseur situé Quai 2 Voie 1, dir. Province",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "ea77b9e2-7a06-11e8-ab20-005056a47b86",
+      "name": "sms ascenseurs",
+      "types": [
+       "sms"
+      ]
+     }
+    },
+    {
+     "text": "GARE D'ENGHIEN LES BAINS Panne de l'ascenseur situé Quai 2 Voie 1, direction Province",
+     "channel": {
+      "content_type": "text/html",
+      "id": "0c0c032e-7a07-11e8-ab20-005056a47b86",
+      "name": "email ascenseur",
+      "types": [
+       "email"
+      ]
+     }
+    },
+    {
+     "text": "GARE D'ENGHIEN LES BAINS Panne de l'ascenseur situé Quai 2 Voie 1, direction Province",
+     "channel": {
+      "content_type": "text/html",
+      "id": "3ae8df3e-7488-11e8-ac3b-005056a47b86",
+      "name": "moteur",
+      "types": [
+       "web"
+      ]
+     }
+    },
+    {
+     "text": "Panne d'un ascenseur",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "d9dbc5a6-7a06-11e8-8b8c-005056a44da2",
+      "name": "titre",
+      "types": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "impacted_objects": [
+    {
+     "pt_object": {
+      "id": "stop_area:IDFM:65485",
+      "name": "Enghien-les-Bains (Enghien-les-Bains)",
+      "quality": 0,
+      "stop_area": {
+       "id": "stop_area:IDFM:65485",
+       "name": "Enghien-les-Bains",
+       "codes": [
+        {
+         "type": "TN_PA",
+         "value": "50"
+        },
+        {
+         "type": "source",
+         "value": "FR::multimodalStopPlace:65485:FR1"
+        }
+       ],
+       "timezone": "Europe/Paris",
+       "label": "Enghien-les-Bains (Enghien-les-Bains)",
+       "coord": {
+        "lon": "2.306902",
+        "lat": "48.972926"
+       },
+       "links": []
+      },
+      "embedded_type": "stop_area"
+     }
+    }
+   ],
+   "uri": "3174f4f0-eee8-43b9-86c6-2f82fc316a14",
+   "disruption_uri": "e59349d3-180c-407b-9a0b-2dba1b484d80",
+   "contributor": "shortterm.tr_idfm",
+   "reference": "GARES_CONNEXIONS_elevator_520_20260925154110"
+  },
+  {
+   "id": "61865c0e-052b-4668-baec-2f26c6718681",
+   "disruption_id": "b1bc0ead-1c7b-439c-bf86-2097e23eef23",
+   "impact_id": "61865c0e-052b-4668-baec-2f26c6718681",
+   "application_periods": [
+    {
+     "begin": "20261114T145155",
+     "end": "20261114T163000"
+    }
+   ],
+   "publication_period": {
+    "begin": "20261114T145458",
+    "end": "20261114T163000"
+   },
+   "status": "active",
+   "updated_at": "20261114T154849",
+   "cause": "perturbation",
+   "category": "Incidents",
+   "severity": {
+    "name": "perturbée",
+    "effect": "SIGNIFICANT_DELAYS",
+    "color": "#EF662F",
+    "priority": 30
+   },
+   "messages": [
+    {
+     "text": "<p>Le trafic est ralenti entre Paris Gare du Nord et Persan - Beaumont via Montsoult - Maffliers dans les 2 sens.<br><br>Pour plus d'informations sur cette perturbation, consultez le <a href=\"https://twitter.com/LigneH_SNCF\">fil X de la ligne H</a>.<br><br>Motif : Panne du passage &#224; niveau  situ&#233; entre Montsoult et Presles (dysfonctionnement sur les infrastructures du r&#233;seau ferroviaire).</p>",
+     "channel": {
+      "content_type": "text/html",
+      "id": "3ae8df3e-7488-11e8-ac3b-005056a47b86",
+      "name": "moteur",
+      "types": [
+       "web"
+      ]
+     }
+    },
+    {
+     "text": "Ligne H : Trafic ralenti",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "d9dbc5a6-7a06-11e8-8b8c-005056a44da2",
+      "name": "titre",
+      "types": [
+       "title"
+      ]
+     }
+    },
+    {
+     "text": "<p>Le trafic est ralenti entre Paris Gare du Nord et Persan - Beaumont via Montsoult - Maffliers dans les 2 sens.<br><br>Pour plus d'informations sur cette perturbation, consultez le <a href=\"https://twitter.com/LigneH_SNCF\">fil X de la ligne H</a>.<br><br>Motif : Panne du passage &#224; niveau  situ&#233; entre Montsoult et Presles (dysfonctionnement sur les infrastructures du r&#233;seau ferroviaire).</p>",
+     "channel": {
+      "content_type": "text/html",
+      "id": "fccd7438-7a06-11e8-ab20-005056a47b86",
+      "name": "email",
+      "types": [
+       "email"
+      ]
+     }
+    },
+    {
+     "text": "Ligne H : Trafic ralenti",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "17eac900-7a07-11e8-a990-005056a47b86",
+      "name": "notification",
+      "types": [
+       "notification"
+      ]
+     }
+    },
+    {
+     "text": "Trafic perturbé",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "a4be1e42-d27d-11ef-abd9-0a58a9feac02",
+      "name": "cbiv",
+      "types": [
+       "pids"
+      ]
+     }
+    }
+   ],
+   "impacted_objects": [
+    {
+     "pt_object": {
+      "id": "line:IDFM:C01737",
+      "name": "Transilien Train Transilien H",
+      "quality": 0,
+      "line": {
+       "id": "line:IDFM:C01737",
+       "name": "H",
+       "code": "H",
+       "color": "84653D",
+       "text_color": "FFFFFF",
+       "codes": [
+        {
+         "type": "Netex_PrivateCode",
+         "value": "800853021"
+        },
+        {
+         "type": "source",
+         "value": "FR1:Line:C01737:"
+        }
+       ],
+       "physical_modes": [
+        {
+         "id": "physical_mode:LocalTrain",
+         "name": "Train Transilien",
+         "co2_emission_rate": {
+          "value": 6.5999999046,
+          "unit": "gCO₂e/passenger-km"
+         }
+        }
+       ],
+       "commercial_mode": {
+        "id": "commercial_mode:LocalTrain",
+        "name": "Train Transilien"
+       },
+       "network": {
+        "id": "network:IDFM:1046",
+        "name": "Transilien",
+        "links": [],
+        "codes": [
+         {
+          "type": "source",
+          "value": "FR1:Network:1046:LOC"
+         }
+        ]
+       },
+       "opening_time": "043520",
+       "closing_time": "014330",
+       "links": []
+      },
+      "embedded_type": "line"
+     },
+     "impacted_section": {
+      "from": {
+       "id": "stop_area:IDFM:71410",
+       "name": "Gare du Nord (Paris)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:71410",
+        "name": "Gare du Nord",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "63"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:71410:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Gare du Nord (Paris)",
+        "coord": {
+         "lon": "2.355687",
+         "lat": "48.880957"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      },
+      "to": {
+       "id": "stop_area:IDFM:67292",
+       "name": "Persan - Beaumont (Persan)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:67292",
+        "name": "Persan - Beaumont",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "288"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:67292:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Persan - Beaumont (Persan)",
+        "coord": {
+         "lon": "2.279246",
+         "lat": "49.147884"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      }
+     }
+    },
+    {
+     "pt_object": {
+      "id": "line:IDFM:C01737",
+      "name": "Transilien Train Transilien H",
+      "quality": 0,
+      "line": {
+       "id": "line:IDFM:C01737",
+       "name": "H",
+       "code": "H",
+       "color": "84653D",
+       "text_color": "FFFFFF",
+       "codes": [
+        {
+         "type": "Netex_PrivateCode",
+         "value": "800853021"
+        },
+        {
+         "type": "source",
+         "value": "FR1:Line:C01737:"
+        }
+       ],
+       "physical_modes": [
+        {
+         "id": "physical_mode:LocalTrain",
+         "name": "Train Transilien",
+         "co2_emission_rate": {
+          "value": 6.5999999046,
+          "unit": "gCO₂e/passenger-km"
+         }
+        }
+       ],
+       "commercial_mode": {
+        "id": "commercial_mode:LocalTrain",
+        "name": "Train Transilien"
+       },
+       "network": {
+        "id": "network:IDFM:1046",
+        "name": "Transilien",
+        "links": [],
+        "codes": [
+         {
+          "type": "source",
+          "value": "FR1:Network:1046:LOC"
+         }
+        ]
+       },
+       "opening_time": "043520",
+       "closing_time": "014330",
+       "links": []
+      },
+      "embedded_type": "line"
+     },
+     "impacted_section": {
+      "from": {
+       "id": "stop_area:IDFM:67292",
+       "name": "Persan - Beaumont (Persan)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:67292",
+        "name": "Persan - Beaumont",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "288"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:67292:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Persan - Beaumont (Persan)",
+        "coord": {
+         "lon": "2.279246",
+         "lat": "49.147884"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      },
+      "to": {
+       "id": "stop_area:IDFM:71410",
+       "name": "Gare du Nord (Paris)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:71410",
+        "name": "Gare du Nord",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "63"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:71410:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Gare du Nord (Paris)",
+        "coord": {
+         "lon": "2.355687",
+         "lat": "48.880957"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      }
+     }
+    }
+   ],
+   "uri": "61865c0e-052b-4668-baec-2f26c6718681",
+   "disruption_uri": "b1bc0ead-1c7b-439c-bf86-2097e23eef23",
+   "contributor": "shortterm.tr_idfm",
+   "properties": [
+    {
+     "key": "sirisx_version",
+     "type": "string",
+     "value": "794667237328"
+    }
+   ],
+   "reference": "7fdbdb59-6fa4-4f50-b38b-00545a1fad2a"
+  },
+  {
+   "id": "6758be89-2333-4a63-a1d7-adc1548abf23",
+   "disruption_id": "7ffaca81-9a55-477d-8b26-415a3d835de0",
+   "impact_id": "6758be89-2333-4a63-a1d7-adc1548abf23",
+   "application_periods": [
+    {
+     "begin": "20261125T030000",
+     "end": "20261126T030000"
+    },
+    {
+     "begin": "20261127T030000",
+     "end": "20261128T030000"
+    },
+    {
+     "begin": "20261124T030000",
+     "end": "20261125T030000"
+    },
+    {
+     "begin": "20261123T030000",
+     "end": "20261124T030000"
+    },
+    {
+     "begin": "20261126T030000",
+     "end": "20261127T030000"
+    }
+   ],
+   "publication_period": {
+    "begin": "20261028T122519",
+    "end": "20261128T030000"
+   },
+   "status": "future",
+   "updated_at": "20261104T162751",
+   "cause": "travaux",
+   "category": "Incidents",
+   "severity": {
+    "name": "perturbée",
+    "effect": "SIGNIFICANT_DELAYS",
+    "color": "#EF662F",
+    "priority": 30
+   },
+   "messages": [
+    {
+     "text": "Ligne H du 23 au 27 nov,interrompu Sarcelles/Persan/Luzarches",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "d9dbc5a6-7a06-11e8-8b8c-005056a44da2",
+      "name": "titre",
+      "types": [
+       "title"
+      ]
+     }
+    },
+    {
+     "text": "Ligne H du 23 au 27 nov,interrompu Sarcelles/Persan/Luzarches",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "17eac900-7a07-11e8-a990-005056a47b86",
+      "name": "notification",
+      "types": [
+       "notification"
+      ]
+     }
+    },
+    {
+     "text": "<p><b>P&#233;riode:&nbsp;</b>&#224; partir de 23h35<br><br><b>Dates :</b>&nbsp;Du 23 au 27 nov &#224; partir de 23h35<br><br>Du 23 au 27 nov &#224; partir de 23h35, le trafic est interrompu entre Sarcelles - Persan et entre Sarcelles-Luzarches.&nbsp;</p><p>Un dispositif de bus de remplacement est mis en place en gare de Sarcelles.<br><br><b>Derniers trains </b>:<br><br>Paris - Persan via Montsoult : 22h34<br><br>Persan via Montsoult -Paris : 22h39<br><br>Paris - Luzarches : 22h04<br><br>Luzarches - Paris : 23h06<br><br>Les horaires du calculateur d'itin&#233;raire tiennent compte des travaux.<br><br><b>Motif :&nbsp;</b>travaux sur le r&#233;seau ferr&#233;.</p>",
+     "channel": {
+      "content_type": "text/html",
+      "id": "3ae8df3e-7488-11e8-ac3b-005056a47b86",
+      "name": "moteur",
+      "types": [
+       "web"
+      ]
+     }
+    },
+    {
+     "text": "<p><b>P&#233;riode:&nbsp;</b>&#224; partir de 23h35<br><br><b>Dates :</b>&nbsp;Du 23 au 27 nov &#224; partir de 23h35<br><br>Du 23 au 27 nov &#224; partir de 23h35, le trafic est interrompu entre Sarcelles - Persan et entre Sarcelles-Luzarches.&nbsp;</p><p>Un dispositif de bus de remplacement est mis en place en gare de Sarcelles.<br><br><b>Derniers trains </b>:<br><br>Paris - Persan via Montsoult : 22h34<br><br>Persan via Montsoult -Paris : 22h39<br><br>Paris - Luzarches : 22h04<br><br>Luzarches - Paris : 23h06<br><br>Les horaires du calculateur d'itin&#233;raire tiennent compte des travaux.<br><br><b>Motif :&nbsp;</b>travaux sur le r&#233;seau ferr&#233;.</p>",
+     "channel": {
+      "content_type": "text/html",
+      "id": "fccd7438-7a06-11e8-ab20-005056a47b86",
+      "name": "email",
+      "types": [
+       "email"
+      ]
+     }
+    },
+    {
+     "text": "Arrêt(s) non desservi(s)",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "a4be1e42-d27d-11ef-abd9-0a58a9feac02",
+      "name": "cbiv",
+      "types": [
+       "pids"
+      ]
+     }
+    }
+   ],
+   "impacted_objects": [
+    {
+     "pt_object": {
+      "id": "line:IDFM:C01737",
+      "name": "Transilien Train Transilien H",
+      "quality": 0,
+      "line": {
+       "id": "line:IDFM:C01737",
+       "name": "H",
+       "code": "H",
+       "color": "84653D",
+       "text_color": "FFFFFF",
+       "codes": [
+        {
+         "type": "Netex_PrivateCode",
+         "value": "800853021"
+        },
+        {
+         "type": "source",
+         "value": "FR1:Line:C01737:"
+        }
+       ],
+       "physical_modes": [
+        {
+         "id": "physical_mode:LocalTrain",
+         "name": "Train Transilien",
+         "co2_emission_rate": {
+          "value": 6.5999999046,
+          "unit": "gCO₂e/passenger-km"
+         }
+        }
+       ],
+       "commercial_mode": {
+        "id": "commercial_mode:LocalTrain",
+        "name": "Train Transilien"
+       },
+       "network": {
+        "id": "network:IDFM:1046",
+        "name": "Transilien",
+        "links": [],
+        "codes": [
+         {
+          "type": "source",
+          "value": "FR1:Network:1046:LOC"
+         }
+        ]
+       },
+       "opening_time": "043520",
+       "closing_time": "014330",
+       "links": []
+      },
+      "embedded_type": "line"
+     },
+     "impacted_rail_section": {
+      "from": {
+       "id": "stop_area:IDFM:67177",
+       "name": "Luzarches (Luzarches)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:67177",
+        "name": "Luzarches",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "241"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:67177:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Luzarches (Luzarches)",
+        "coord": {
+         "lon": "2.421195",
+         "lat": "49.117608"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      },
+      "to": {
+       "id": "stop_area:IDFM:67000",
+       "name": "Montsoult - Maffliers (Montsoult)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:67000",
+        "name": "Montsoult - Maffliers",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "311"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:67000:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Montsoult - Maffliers (Montsoult)",
+        "coord": {
+         "lon": "2.322624",
+         "lat": "49.066245"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      }
+     }
+    },
+    {
+     "pt_object": {
+      "id": "line:IDFM:C01737",
+      "name": "Transilien Train Transilien H",
+      "quality": 0,
+      "line": {
+       "id": "line:IDFM:C01737",
+       "name": "H",
+       "code": "H",
+       "color": "84653D",
+       "text_color": "FFFFFF",
+       "codes": [
+        {
+         "type": "Netex_PrivateCode",
+         "value": "800853021"
+        },
+        {
+         "type": "source",
+         "value": "FR1:Line:C01737:"
+        }
+       ],
+       "physical_modes": [
+        {
+         "id": "physical_mode:LocalTrain",
+         "name": "Train Transilien",
+         "co2_emission_rate": {
+          "value": 6.5999999046,
+          "unit": "gCO₂e/passenger-km"
+         }
+        }
+       ],
+       "commercial_mode": {
+        "id": "commercial_mode:LocalTrain",
+        "name": "Train Transilien"
+       },
+       "network": {
+        "id": "network:IDFM:1046",
+        "name": "Transilien",
+        "links": [],
+        "codes": [
+         {
+          "type": "source",
+          "value": "FR1:Network:1046:LOC"
+         }
+        ]
+       },
+       "opening_time": "043520",
+       "closing_time": "014330",
+       "links": []
+      },
+      "embedded_type": "line"
+     },
+     "impacted_rail_section": {
+      "from": {
+       "id": "stop_area:IDFM:67292",
+       "name": "Persan - Beaumont (Persan)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:67292",
+        "name": "Persan - Beaumont",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "288"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:67292:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Persan - Beaumont (Persan)",
+        "coord": {
+         "lon": "2.279246",
+         "lat": "49.147884"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      },
+      "to": {
+       "id": "stop_area:IDFM:66079",
+       "name": "Sarcelles - Saint-Brice (Saint-Brice-sous-Forêt)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:66079",
+        "name": "Sarcelles - Saint-Brice",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "305"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:66079:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Sarcelles - Saint-Brice (Saint-Brice-sous-Forêt)",
+        "coord": {
+         "lon": "2.369491",
+         "lat": "48.995509"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      }
+     }
+    },
+    {
+     "pt_object": {
+      "id": "line:IDFM:C01737",
+      "name": "Transilien Train Transilien H",
+      "quality": 0,
+      "line": {
+       "id": "line:IDFM:C01737",
+       "name": "H",
+       "code": "H",
+       "color": "84653D",
+       "text_color": "FFFFFF",
+       "codes": [
+        {
+         "type": "Netex_PrivateCode",
+         "value": "800853021"
+        },
+        {
+         "type": "source",
+         "value": "FR1:Line:C01737:"
+        }
+       ],
+       "physical_modes": [
+        {
+         "id": "physical_mode:LocalTrain",
+         "name": "Train Transilien",
+         "co2_emission_rate": {
+          "value": 6.5999999046,
+          "unit": "gCO₂e/passenger-km"
+         }
+        }
+       ],
+       "commercial_mode": {
+        "id": "commercial_mode:LocalTrain",
+        "name": "Train Transilien"
+       },
+       "network": {
+        "id": "network:IDFM:1046",
+        "name": "Transilien",
+        "links": [],
+        "codes": [
+         {
+          "type": "source",
+          "value": "FR1:Network:1046:LOC"
+         }
+        ]
+       },
+       "opening_time": "043520",
+       "closing_time": "014330",
+       "links": []
+      },
+      "embedded_type": "line"
+     },
+     "impacted_rail_section": {
+      "from": {
+       "id": "stop_area:IDFM:66079",
+       "name": "Sarcelles - Saint-Brice (Saint-Brice-sous-Forêt)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:66079",
+        "name": "Sarcelles - Saint-Brice",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "305"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:66079:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Sarcelles - Saint-Brice (Saint-Brice-sous-Forêt)",
+        "coord": {
+         "lon": "2.369491",
+         "lat": "48.995509"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      },
+      "to": {
+       "id": "stop_area:IDFM:67292",
+       "name": "Persan - Beaumont (Persan)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:67292",
+        "name": "Persan - Beaumont",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "288"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:67292:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Persan - Beaumont (Persan)",
+        "coord": {
+         "lon": "2.279246",
+         "lat": "49.147884"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      }
+     }
+    },
+    {
+     "pt_object": {
+      "id": "line:IDFM:C01737",
+      "name": "Transilien Train Transilien H",
+      "quality": 0,
+      "line": {
+       "id": "line:IDFM:C01737",
+       "name": "H",
+       "code": "H",
+       "color": "84653D",
+       "text_color": "FFFFFF",
+       "codes": [
+        {
+         "type": "Netex_PrivateCode",
+         "value": "800853021"
+        },
+        {
+         "type": "source",
+         "value": "FR1:Line:C01737:"
+        }
+       ],
+       "physical_modes": [
+        {
+         "id": "physical_mode:LocalTrain",
+         "name": "Train Transilien",
+         "co2_emission_rate": {
+          "value": 6.5999999046,
+          "unit": "gCO₂e/passenger-km"
+         }
+        }
+       ],
+       "commercial_mode": {
+        "id": "commercial_mode:LocalTrain",
+        "name": "Train Transilien"
+       },
+       "network": {
+        "id": "network:IDFM:1046",
+        "name": "Transilien",
+        "links": [],
+        "codes": [
+         {
+          "type": "source",
+          "value": "FR1:Network:1046:LOC"
+         }
+        ]
+       },
+       "opening_time": "043520",
+       "closing_time": "014330",
+       "links": []
+      },
+      "embedded_type": "line"
+     },
+     "impacted_rail_section": {
+      "from": {
+       "id": "stop_area:IDFM:67000",
+       "name": "Montsoult - Maffliers (Montsoult)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:67000",
+        "name": "Montsoult - Maffliers",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "311"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:67000:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Montsoult - Maffliers (Montsoult)",
+        "coord": {
+         "lon": "2.322624",
+         "lat": "49.066245"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      },
+      "to": {
+       "id": "stop_area:IDFM:67177",
+       "name": "Luzarches (Luzarches)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:67177",
+        "name": "Luzarches",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "241"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:67177:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Luzarches (Luzarches)",
+        "coord": {
+         "lon": "2.421195",
+         "lat": "49.117608"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      }
+     }
+    }
+   ],
+   "uri": "6758be89-2333-4a63-a1d7-adc1548abf23",
+   "disruption_uri": "7ffaca81-9a55-477d-8b26-415a3d835de0",
+   "contributor": "shortterm.tr_idfm",
+   "properties": [
+    {
+     "key": "sirisx_version",
+     "type": "string",
+     "value": "793805142859"
+    }
+   ],
+   "reference": "6f41208a-a410-450c-8e48-69c5e47199a9"
+  },
+  {
+   "id": "7d388857-f367-4f09-8aab-764b9232f8a7",
+   "disruption_id": "c07e8c30-5c22-4448-93df-ad8dfc494e75",
+   "impact_id": "7d388857-f367-4f09-8aab-764b9232f8a7",
+   "application_periods": [
+    {
+     "begin": "20261118T233500",
+     "end": "20261119T043500"
+    },
+    {
+     "begin": "20261121T233500",
+     "end": "20261122T043500"
+    },
+    {
+     "begin": "20261117T233500",
+     "end": "20261118T043500"
+    },
+    {
+     "begin": "20261120T233500",
+     "end": "20261121T043500"
+    },
+    {
+     "begin": "20261119T233500",
+     "end": "20261120T043500"
+    },
+    {
+     "begin": "20261116T233500",
+     "end": "20261117T043500"
+    }
+   ],
+   "publication_period": {
+    "begin": "20261017T233500",
+    "end": "20261122T043500"
+   },
+   "status": "future",
+   "updated_at": "20261030T085242",
+   "cause": "travaux",
+   "category": "Incidents",
+   "severity": {
+    "name": "perturbée",
+    "effect": "SIGNIFICANT_DELAYS",
+    "color": "#EF662F",
+    "priority": 30
+   },
+   "messages": [
+    {
+     "text": "<p><b>P&#233;riode </b>: en semaine &#224; partir de 23h35</p><p><b>Dates </b>: du 16 au 20 novembre &#224; partir de 23h35</p><p>Du 16 au 20 novembre&nbsp; &#224; partir de 23h35, le trafic est interrompu entre Epinay Villetaneuse et Ermont Eaubonne.</p><p>Un dispositif de bus de remplacement est mis en place et dessert toutes les gares du parcours.</p><p><u>Derniers trains :</u></p><p>Paris &lt;&gt; Pontoise : 22h41</p><p>Pontoise &lt;&gt; Paris : 22h36</p><p>Paris &lt;&gt; Persan via Valmondois : 22h56</p><p>Persan via Valmondois &lt;&gt; Paris : 22h05<br><br><br>Les horaires du calculateur d'itin&#233;raire tiennent compte des travaux.<br><br><b>Motif :</b> travaux sur le r&#233;seau ferr&#233;.</p>",
+     "channel": {
+      "content_type": "text/html",
+      "id": "3ae8df3e-7488-11e8-ac3b-005056a47b86",
+      "name": "moteur",
+      "types": [
+       "web"
+      ]
+     }
+    },
+    {
+     "text": "<p><b>P&#233;riode </b>: en semaine &#224; partir de 23h35</p><p><b>Dates </b>: du 16 au 20 novembre &#224; partir de 23h35</p><p>Du 16 au 20 novembre&nbsp; &#224; partir de 23h35, le trafic est interrompu entre Epinay Villetaneuse et Ermont Eaubonne.</p><p>Un dispositif de bus de remplacement est mis en place et dessert toutes les gares du parcours.</p><p><u>Derniers trains :</u></p><p>Paris &lt;&gt; Pontoise : 22h41</p><p>Pontoise &lt;&gt; Paris : 22h36</p><p>Paris &lt;&gt; Persan via Valmondois : 22h56</p><p>Persan via Valmondois &lt;&gt; Paris : 22h05<br><br><br>Les horaires du calculateur d'itin&#233;raire tiennent compte des travaux.<br><br><b>Motif :</b> travaux sur le r&#233;seau ferr&#233;.</p>",
+     "channel": {
+      "content_type": "text/html",
+      "id": "fccd7438-7a06-11e8-ab20-005056a47b86",
+      "name": "email",
+      "types": [
+       "email"
+      ]
+     }
+    },
+    {
+     "text": "Arrêt(s) non desservi(s)",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "a4be1e42-d27d-11ef-abd9-0a58a9feac02",
+      "name": "cbiv",
+      "types": [
+       "pids"
+      ]
+     }
+    },
+    {
+     "text": "LigneH:16-20/11 à partir de 23h35,trafic interrompu Epinay/Ermont",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "17eac900-7a07-11e8-a990-005056a47b86",
+      "name": "notification",
+      "types": [
+       "notification"
+      ]
+     }
+    },
+    {
+     "text": "LigneH:16-20/11 à partir de 23h35,trafic interrompu Epinay/Ermont",
+     "channel": {
+      "content_type": "text/plain",
+      "id": "d9dbc5a6-7a06-11e8-8b8c-005056a44da2",
+      "name": "titre",
+      "types": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "impacted_objects": [
+    {
+     "pt_object": {
+      "id": "line:IDFM:C01737",
+      "name": "Transilien Train Transilien H",
+      "quality": 0,
+      "line": {
+       "id": "line:IDFM:C01737",
+       "name": "H",
+       "code": "H",
+       "color": "84653D",
+       "text_color": "FFFFFF",
+       "codes": [
+        {
+         "type": "Netex_PrivateCode",
+         "value": "800853021"
+        },
+        {
+         "type": "source",
+         "value": "FR1:Line:C01737:"
+        }
+       ],
+       "physical_modes": [
+        {
+         "id": "physical_mode:LocalTrain",
+         "name": "Train Transilien",
+         "co2_emission_rate": {
+          "value": 6.5999999046,
+          "unit": "gCO₂e/passenger-km"
+         }
+        }
+       ],
+       "commercial_mode": {
+        "id": "commercial_mode:LocalTrain",
+        "name": "Train Transilien"
+       },
+       "network": {
+        "id": "network:IDFM:1046",
+        "name": "Transilien",
+        "links": [],
+        "codes": [
+         {
+          "type": "source",
+          "value": "FR1:Network:1046:LOC"
+         }
+        ]
+       },
+       "opening_time": "043520",
+       "closing_time": "014330",
+       "links": []
+      },
+      "embedded_type": "line"
+     },
+     "impacted_rail_section": {
+      "from": {
+       "id": "stop_area:IDFM:65227",
+       "name": "Épinay - Villetaneuse (Épinay-sur-Seine)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:65227",
+        "name": "Épinay - Villetaneuse",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "472"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:65227:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Épinay - Villetaneuse (Épinay-sur-Seine)",
+        "coord": {
+         "lon": "2.327941",
+         "lat": "48.95841"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      },
+      "to": {
+       "id": "stop_area:IDFM:65669",
+       "name": "Ermont - Eaubonne (Ermont)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:65669",
+        "name": "Ermont - Eaubonne",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "298"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:65669:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Ermont - Eaubonne (Ermont)",
+        "coord": {
+         "lon": "2.270756",
+         "lat": "48.980355"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      }
+     }
+    },
+    {
+     "pt_object": {
+      "id": "line:IDFM:C01737",
+      "name": "Transilien Train Transilien H",
+      "quality": 0,
+      "line": {
+       "id": "line:IDFM:C01737",
+       "name": "H",
+       "code": "H",
+       "color": "84653D",
+       "text_color": "FFFFFF",
+       "codes": [
+        {
+         "type": "Netex_PrivateCode",
+         "value": "800853021"
+        },
+        {
+         "type": "source",
+         "value": "FR1:Line:C01737:"
+        }
+       ],
+       "physical_modes": [
+        {
+         "id": "physical_mode:LocalTrain",
+         "name": "Train Transilien",
+         "co2_emission_rate": {
+          "value": 6.5999999046,
+          "unit": "gCO₂e/passenger-km"
+         }
+        }
+       ],
+       "commercial_mode": {
+        "id": "commercial_mode:LocalTrain",
+        "name": "Train Transilien"
+       },
+       "network": {
+        "id": "network:IDFM:1046",
+        "name": "Transilien",
+        "links": [],
+        "codes": [
+         {
+          "type": "source",
+          "value": "FR1:Network:1046:LOC"
+         }
+        ]
+       },
+       "opening_time": "043520",
+       "closing_time": "014330",
+       "links": []
+      },
+      "embedded_type": "line"
+     },
+     "impacted_rail_section": {
+      "from": {
+       "id": "stop_area:IDFM:65669",
+       "name": "Ermont - Eaubonne (Ermont)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:65669",
+        "name": "Ermont - Eaubonne",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "298"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:65669:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Ermont - Eaubonne (Ermont)",
+        "coord": {
+         "lon": "2.270756",
+         "lat": "48.980355"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      },
+      "to": {
+       "id": "stop_area:IDFM:65227",
+       "name": "Épinay - Villetaneuse (Épinay-sur-Seine)",
+       "quality": 0,
+       "stop_area": {
+        "id": "stop_area:IDFM:65227",
+        "name": "Épinay - Villetaneuse",
+        "codes": [
+         {
+          "type": "TN_PA",
+          "value": "472"
+         },
+         {
+          "type": "source",
+          "value": "FR::multimodalStopPlace:65227:FR1"
+         }
+        ],
+        "timezone": "Europe/Paris",
+        "label": "Épinay - Villetaneuse (Épinay-sur-Seine)",
+        "coord": {
+         "lon": "2.327941",
+         "lat": "48.95841"
+        },
+        "links": []
+       },
+       "embedded_type": "stop_area"
+      }
+     }
+    }
+   ],
+   "uri": "7d388857-f367-4f09-8aab-764b9232f8a7",
+   "disruption_uri": "c07e8c30-5c22-4448-93df-ad8dfc494e75",
+   "contributor": "shortterm.tr_idfm",
+   "properties": [
+    {
+     "key": "sirisx_version",
+     "type": "string",
+     "value": "793346704311"
+    }
+   ],
+   "reference": "192ad27c-7591-4b01-bace-4cfab605d7d7"
+  }
+ ],
+ "context": {
+  "current_datetime": "20261114T161359",
+  "timezone": "Europe/Paris"
+ },
+ "line_reports": [
+  {
+   "line": {
+    "id": "line:IDFM:C01737",
+    "name": "H",
+    "code": "H",
+    "color": "84653D",
+    "text_color": "FFFFFF",
+    "codes": [
+     {
+      "type": "Netex_PrivateCode",
+      "value": "800853021"
+     },
+     {
+      "type": "source",
+      "value": "FR1:Line:C01737:"
+     }
+    ],
+    "physical_modes": [
+     {
+      "id": "physical_mode:LocalTrain",
+      "name": "Train Transilien",
+      "co2_emission_rate": {
+       "value": 6.5999999046,
+       "unit": "gCO₂e/passenger-km"
+      }
+     }
+    ],
+    "commercial_mode": {
+     "id": "commercial_mode:LocalTrain",
+     "name": "Train Transilien"
+    },
+    "network": {
+     "id": "network:IDFM:1046",
+     "name": "Transilien",
+     "links": [],
+     "codes": [
+      {
+       "type": "source",
+       "value": "FR1:Network:1046:LOC"
+      }
+     ]
+    },
+    "opening_time": "043520",
+    "closing_time": "014330",
+    "links": [
+     {
+      "templated": false,
+      "rel": "disruptions",
+      "internal": true,
+      "type": "disruption",
+      "id": "7d388857-f367-4f09-8aab-764b9232f8a7"
+     },
+     {
+      "templated": false,
+      "rel": "disruptions",
+      "internal": true,
+      "type": "disruption",
+      "id": "61865c0e-052b-4668-baec-2f26c6718681"
+     },
+     {
+      "templated": false,
+      "rel": "disruptions",
+      "internal": true,
+      "type": "disruption",
+      "id": "6758be89-2333-4a63-a1d7-adc1548abf23"
+     }
+    ]
+   },
+   "pt_objects": [
+    {
+     "id": "line:IDFM:C01737",
+     "name": "Transilien Train Transilien H",
+     "quality": 0,
+     "line": {
+      "id": "line:IDFM:C01737",
+      "name": "H",
+      "code": "H",
+      "color": "84653D",
+      "text_color": "FFFFFF",
+      "codes": [
+       {
+        "type": "Netex_PrivateCode",
+        "value": "800853021"
+       },
+       {
+        "type": "source",
+        "value": "FR1:Line:C01737:"
+       }
+      ],
+      "physical_modes": [
+       {
+        "id": "physical_mode:LocalTrain",
+        "name": "Train Transilien",
+        "co2_emission_rate": {
+         "value": 6.5999999046,
+         "unit": "gCO₂e/passenger-km"
+        }
+       }
+      ],
+      "commercial_mode": {
+       "id": "commercial_mode:LocalTrain",
+       "name": "Train Transilien"
+      },
+      "network": {
+       "id": "network:IDFM:1046",
+       "name": "Transilien",
+       "links": [],
+       "codes": [
+        {
+         "type": "source",
+         "value": "FR1:Network:1046:LOC"
+        }
+       ]
+      },
+      "opening_time": "043520",
+      "closing_time": "014330",
+      "links": [
+       {
+        "templated": false,
+        "rel": "disruptions",
+        "internal": true,
+        "type": "disruption",
+        "id": "7d388857-f367-4f09-8aab-764b9232f8a7"
+       },
+       {
+        "templated": false,
+        "rel": "disruptions",
+        "internal": true,
+        "type": "disruption",
+        "id": "61865c0e-052b-4668-baec-2f26c6718681"
+       },
+       {
+        "templated": false,
+        "rel": "disruptions",
+        "internal": true,
+        "type": "disruption",
+        "id": "6758be89-2333-4a63-a1d7-adc1548abf23"
+       }
+      ]
+     },
+     "embedded_type": "line"
+    }
+   ]
+  }
+ ],
+ "warnings": [
+  {
+   "id": "beta_endpoint",
+   "message": "This service is under construction. You can help through github.com/hove-io/navitia"
+  }
+ ],
+ "links": [
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/stop_areas/{stop_area.id}",
+   "templated": true,
+   "rel": "stop_areas",
+   "type": "stop_area"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/disruptions/{disruption.id}",
+   "templated": true,
+   "rel": "disruptions",
+   "type": "disruption"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/addresses/{address.id}",
+   "templated": true,
+   "rel": "addresses",
+   "type": "address"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/commercial_modes/{commercial_mode.id}",
+   "templated": true,
+   "rel": "commercial_modes",
+   "type": "commercial_mode"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/disruptions/{disruptions.id}",
+   "templated": true,
+   "rel": "disruptions",
+   "type": "disruptions"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/routes/{routes.id}",
+   "templated": true,
+   "rel": "routes",
+   "type": "routes"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/networks/{network.id}",
+   "templated": true,
+   "rel": "networks",
+   "type": "network"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/lines/{line.id}",
+   "templated": true,
+   "rel": "lines",
+   "type": "line"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/stop_points/{stop_point.id}",
+   "templated": true,
+   "rel": "stop_points",
+   "type": "stop_point"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/physical_modes/{physical_modes.id}",
+   "templated": true,
+   "rel": "physical_modes",
+   "type": "physical_modes"
+  },
+  {
+   "href": "https://api-idfm.go.navitia.io/v1/coverage/idfm/lines/line:IDFM:C01737/line_reports?count=100&disable_geojson=true",
+   "type": "first",
+   "templated": false
+  }
+ ]
+}

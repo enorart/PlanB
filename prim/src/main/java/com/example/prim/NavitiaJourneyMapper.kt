@@ -4,6 +4,7 @@ import com.example.core.config.stableId
 import com.example.core.model.LineStop
 import com.example.core.model.Place
 import com.example.core.model.RideCheck
+import com.example.core.model.RideStop
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.core.model.TransitLine
@@ -207,7 +208,18 @@ object NavitiaJourneyMapper {
             // Trains : le sens se déduit du rapprochement par journeyRef, pas besoin de filtre ni de fréquence.
             directionFilter = if (isTrain) null else info?.direction?.withoutCommune(),
             fallbackHeadway = if (isTrain) null else FALLBACK_HEADWAY[mode] ?: DEFAULT_FALLBACK_HEADWAY,
+            via = viaOf(section),
         )
+    }
+
+    /**
+     * Gares traversées, dans l'ordre (info trafic). Vide si une zone manque (réponse sans `depth=2`) :
+     * un parcours incomplet ferait croire qu'une section n'est pas sur le trajet.
+     */
+    private fun viaOf(section: SectionDto): List<RideStop> {
+        val stops = section.stopDateTimes.map { it.stopPoint }
+        val via = stops.mapNotNull { sp -> sp?.stopArea?.id?.let { RideStop(it, NavitiaIds.stopAreaRef(sp.codes)) } }
+        return if (via.size == stops.size && via.size >= 2) via else emptyList()
     }
 
     /** Libellé court : « H », « RER D », « M14 », « T8 », « Bus 153 ». */

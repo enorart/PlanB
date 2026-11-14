@@ -90,5 +90,19 @@ sealed interface Segment {
          */
         @SerialName("fallback_headway_s") @Serializable(with = DurationSecondsSerializer::class)
         val fallbackHeadway: Duration? = null,
+        /**
+         * Gares traversées dans l'ordre, de la montée à la descente comprises (fourni par Navitia à la configuration).
+         * Sert seulement à savoir si une perturbation touche ce trajet. Vide = inconnu (option plus ancienne).
+         */
+        @SerialName("via") val via: List<RideStop> = emptyList(),
     ) : Segment
 }
+
+/** Gare traversée par un trajet. */
+@Serializable
+data class RideStop(
+    /** Zone Navitia, ex. "stop_area:IDFM:65227" (format des sections de perturbation). */
+    @SerialName("zone") val zone: String,
+    /** Zone d'arrêt stop-monitoring, ex. "STIF:StopArea:SP:43078:" (null si inconnue). */
+    @SerialName("stop_ref") val stopRef: String? = null,
+)

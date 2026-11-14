@@ -43,7 +43,11 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
   vérifié par 1 appel Navitia (`checkRide` : une ligne, `max_nb_transfers=0`, zones `stop_area`), enregistrement
   bloqué si un train est impossible. Prochaines pistes dans `PROGRESS.md`.
 - Geofencing, serveur intermédiaire.
-- Navitia sert uniquement à configurer les options (`NavitiaClient`, `TripSearchSource`), jamais au rafraîchissement.
+- Navitia sert à configurer les options (`NavitiaClient`, `TripSearchSource`) et à l'**info trafic** : à chaque
+  « Rafraîchir », 1 appel `lines/{id}/line_reports` par ligne du déplacement (`DisruptionsSource`, choix de
+  l'utilisatrice du 14/11/2026, sans cache). Filtrage pur dans `AlertFilter` : ascenseurs toujours masqués, actuelles
+  sur le trajet (bandeau dans l'option), « sur tes lignes » (pertinence non prouvée, replié), travaux à 7 jours sur le
+  trajet (replié). Le parcours d'un train est connu par `Ride.via` (zones Navitia ordonnées, `journeys` avec `depth=2`).
   Lignes et gares par ligne gardées en mémoire pour la session (`CachingTripSearch`).
 
 ## 3. Stack technique

@@ -113,6 +113,9 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | AllerFixturesPlanTest | Bout en bout : itinéraires attendus |
 | prim | NavitiaJourneyMapperTest | Itinéraire Navitia → option : identifiants, marges, doublons, bout en bout avec le moteur |
 | prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution) |
+| core | AlertFilterTest | Info trafic : section sur le trajet ou non, ascenseurs, travaux à 7 jours, doublons |
+| prim | NavitiaDisruptionTest | `line_reports` réels (H, RER C, RER D, M14), parcours `via`, bout en bout |
+| app | AlertFormatTest | Plages d'une perturbation (« jusqu'à 16:30 », nuits répétées) |
 | core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options |
 | core | CachingTripSearchTest | Lignes et gares appelées une fois, recherches jamais en cache, échec non mémorisé |
 | app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia |
@@ -329,7 +332,7 @@ Quotas PRIM :
 | API | Quota | Usage dans l'app |
 |---|---|---|
 | Prochains passages (stop-monitoring) | 1 000 requêtes/jour | 1 appel par arrêt et par rafraîchissement |
-| Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options |
+| Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options, et 1 appel par ligne et par rafraîchissement (info trafic) |
 
 ## Frontend 
 
@@ -372,12 +375,27 @@ Coût en appels :
 - prochains passages : 1 appel par gare et par rafraîchissement (ex. 9 gares, soit environ 111 rafraîchissements
   par jour) ;
 - Navitia : 1 appel par recherche de lieu ou de propositions, et 1 appel pour la liste des lignes à exclure
-  (à la demande, une fois par écran). Changer un filtre ne coûte rien. Le quota restant est affiché pendant la création.
+  (à la demande, une fois par écran). Changer un filtre ne coûte rien. Le quota restant est affiché pendant la création ;
+- info trafic : 1 appel Navitia par ligne et par rafraîchissement (ex. 4 lignes, soit environ 250 rafraîchissements
+  par jour : le quota des prochains passages reste le plus limitant).
+
+### Info trafic
+
+À chaque rafraîchissement, l'info trafic de chaque ligne du déplacement est lue (`line_reports` Navitia) puis filtrée
+par `AlertFilter` (`:core`, fonction pure), pour ne montrer que ce qui concerne le trajet :
+
+| Groupe | Contenu | Affichage                                                              |
+|---|---|------------------------------------------------------------------------|
+| Sur le trajet | En cours (ou qui commence dans 2 h), sur une section traversée par un train de l'option, ou à sa gare de montée / descente | Bandeau d'une ligne dans la carte de l'option (et de la recommandation) |
+| Sur tes lignes | En cours, sur une ligne empruntée, sans preuve que le trajet est touché | Bouton « Info » sous la carte « Partir à »                             |
+| Travaux à venir | Travaux des 7 prochains jours sur le trajet | Bouton « Travaux » sous la carte « Partir à »                          |
+| Masqué | Ascenseurs et escaliers, sections hors du trajet, perturbations passées | —                                                                      |
+
 
 ### Recherche d'options (Navitia)
 
-Navitia ne sert qu'à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais
-lors d'un rafraîchissement. Les options produites utilisent les identifiants de stop-monitoring, et le moteur calcul en temps réel.
+Navitia sert à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais pour les
+horaires d'un rafraîchissement (seule l'info trafic y est lue, voir « Info trafic »). Les options produites utilisent les identifiants de stop-monitoring, et le moteur calcul en temps réel.
 
 ```mermaid
 sequenceDiagram

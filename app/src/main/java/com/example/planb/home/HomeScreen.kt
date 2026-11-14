@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.core.engine.Alert
 import com.example.core.engine.Recommendation
 import com.example.core.model.Itinerary
 import com.example.core.model.Journey
@@ -43,6 +45,7 @@ import com.example.planb.ui.PARIS
 import com.example.planb.ui.createLabel
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
+import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 private val HHMMSS = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(PARIS)
@@ -72,6 +75,13 @@ private fun HomeContent(
     onSelectJourney: (Journey) -> Unit,
     onConfigure: () -> Unit,
 ) {
+    var sheet by remember { mutableStateOf<AlertSheetContent?>(null) }
+    val alerts = state.alerts
+    val now = state.fetchedAt ?: Instant.now()
+    sheet?.let { content ->
+        val names = state.journey?.options.orEmpty().associate { it.id to it.name }
+        AlertSheet(content, names, now, onDismiss = { sheet = null })
+    }
     LazyColumn(
         // Toute la hauteur : le geste fonctionne aussi sous les cartes.
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -110,8 +120,31 @@ private fun HomeContent(
                 }
             }
         }
-        item { RecommendationCard(state.recommendation, loading = state.loading) }
-        items(state.plans, key = { it.option.id }) { OptionCard(it, recommended = it == state.recommendation?.plan) }
+        item {
+            val rec = state.recommendation
+            val recAlerts = rec?.let { alerts.byOption[it.plan.option.id] }.orEmpty()
+            RecommendationCard(rec, loading = state.loading, alerts = recAlerts) {
+                sheet = AlertSheetContent("Info trafic · ${rec?.plan?.option?.name}", recAlerts)
+            }
+        }
+        // Le reste de l'info trafic, juste sous « Partir à » : deux petits boutons, masqués s'il n'y a rien.
+        if (alerts.onLines.isNotEmpty() || alerts.upcomingWorks.isNotEmpty() || alerts.failedLines.isNotEmpty()) {
+            item {
+                AlertButtons(
+                    infoCount = alerts.onLines.size,
+                    worksCount = alerts.upcomingWorks.size,
+                    failedLines = alerts.failedLines,
+                    onInfo = { sheet = AlertSheetContent("$INFO_EMOJI Infos sur tes lignes", alerts.onLines) },
+                    onWorks = { sheet = AlertSheetContent("$WORKS_EMOJI Travaux des 7 prochains jours", alerts.upcomingWorks) },
+                )
+            }
+        }
+        items(state.plans, key = { it.option.id }) { plan ->
+            val optionAlerts = alerts.byOption[plan.option.id].orEmpty()
+            OptionCard(plan, recommended = plan == state.recommendation?.plan, alerts = optionAlerts) {
+                sheet = AlertSheetContent("Info trafic · ${plan.option.name}", optionAlerts)
+            }
+        }
     }
 }
 
@@ -131,7 +164,7 @@ private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect
 }
 
 @Composable
-private fun RecommendationCard(rec: Recommendation?, loading: Boolean) {
+private fun RecommendationCard(rec: Recommendation?, loading: Boolean, alerts: List<Alert>, onAlerts: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -150,6 +183,7 @@ private fun RecommendationCard(rec: Recommendation?, loading: Boolean) {
                             if (rec.itinerary.isEstimated) " · en partie estimé" else "",
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    AlertBanner(alerts, onAlerts)
                 }
                 loading -> Text("Calcul en cours…")
                 else -> Text("Aucune option possible pour le moment.", color = MaterialTheme.colorScheme.error)
@@ -164,7 +198,7 @@ private fun RecommendationCard(rec: Recommendation?, loading: Boolean) {
  * (clé = id de l'option) lors des rafraîchissements et de la rotation de l'écran.
  */
 @Composable
-private fun OptionCard(plan: OptionPlan, recommended: Boolean) {
+private fun OptionCard(plan: OptionPlan, recommended: Boolean, alerts: List<Alert>, onAlerts: () -> Unit) {
     var expanded by rememberSaveable(plan.option.id) { mutableStateOf(false) }
     val itinerary = plan.itineraries.firstOrNull()
     Card(
@@ -182,6 +216,7 @@ private fun OptionCard(plan: OptionPlan, recommended: Boolean) {
                 }
                 StatusBadge(plan.status)
             }
+            AlertBanner(alerts, onAlerts)
             if (itinerary != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

@@ -1,12 +1,14 @@
 package com.example.prim
 
 import com.example.core.model.ApiQuota
+import com.example.core.model.Disruption
 import com.example.core.model.LineStop
 import com.example.core.model.Place
 import com.example.core.model.RideCheck
 import com.example.core.model.SearchFilters
 import com.example.core.model.TransitLine
 import com.example.core.model.TripProposal
+import com.example.core.source.DisruptionsSource
 import com.example.core.source.TripSearchSource
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
@@ -19,14 +21,14 @@ import java.util.Locale
 
 /**
  * Calculateur d'itinéraires Navitia de PRIM (même clé que stop-monitoring, quota séparé de 1 000/jour).
- * Sert uniquement à configurer les options : aucun appel automatique.
+ * Sert à configurer les options, et à l'info trafic des lignes empruntées (à chaque rafraîchissement).
  */
 class NavitiaClient(
     private val apiKey: ApiKeyProvider,
     private val httpClient: HttpClient = PrimClient.defaultHttpClient(),
     private val baseUrl: String = "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia",
     private val zone: ZoneId = ZoneId.of("Europe/Paris"),
-) : TripSearchSource {
+) : TripSearchSource, DisruptionsSource {
 
     @Volatile
     override var lastQuota: ApiQuota? = null
@@ -96,6 +98,21 @@ class NavitiaClient(
     }
 
     /**
+     * Info trafic d'une ligne : 1 appel, à chaque rafraîchissement (choix de l'utilisatrice, 14/11/2026).
+     * Réponse lourde (RER C : 2,4 Mo, 150 Ko compressés), surtout à cause des parcours des sections, non lus.
+     */
+    override suspend fun lineReports(lineRef: String): List<Disruption> {
+        val line = navitiaLine(lineRef)
+        val response = httpClient.primGet("$baseUrl/lines/$line/line_reports", apiKey) {
+            parameter("count", 100)
+            parameter("disable_geojson", true)
+            parameter("depth", 0)
+        }
+        val body = read(response, allowNotFound = false)
+        return decodePrim { NavitiaDisruptionMapper.toDisruptions(NavitiaDisruptionMapper.parseLineReports(body), zone) }
+    }
+
+    /**
      * Appel `journeys` à l'heure [at], horaire théorique, sans tracés. Null si Navitia ne trouve aucune solution
      * (il répond alors 404 avec un corps d'erreur).
      */
@@ -106,6 +123,8 @@ class NavitiaClient(
             parameter("data_freshness", "base_schedule")
             // Sans les tracés, la réponse passe d'environ 1,4 Mo à 0,4 Mo.
             parameter("disable_geojson", true)
+            // Zone de chaque gare traversée (stop_date_times), pour savoir si une perturbation touche le trajet.
+            parameter("depth", 2)
             block()
         }
         val body = read(response, allowNotFound = true)
