@@ -4,6 +4,8 @@ import com.example.core.engine.TripPhase
 import com.example.core.engine.TripStatus
 import com.example.core.model.ChangeReason
 import com.example.core.model.Leg
+import com.example.core.model.Segment
+import com.example.core.model.TrackedTrip
 import com.example.core.model.TripChange
 import com.example.planb.home.StepKind
 import com.example.planb.home.TimelineStep
@@ -137,3 +139,14 @@ internal fun TripStatus.notificationTitle(): String = "Arrivée ${itinerary.arri
 
 /** Texte de la notification : le problème s'il y en a un, sinon la phase en cours. */
 internal fun TripStatus.notificationText(now: Instant): String = problem ?: phaseText(now)
+
+/** Rattrapage : bouton « Départ de 17:53 ». */
+internal fun TrackedTrip.catchUpLabel(): String = "Départ de ${leaveAt.hhmm()}"
+
+/** Rattrapage : ligne de la liste « Autre départ » (« Départ 17:23 · H 17:31 → arrivée 18:15 »). */
+internal fun TrackedTrip.catchUpLine(): String {
+    val first = rides.firstOrNull()
+    val line = first?.let { option.segments.getOrNull(it.segmentIndex) as? Segment.Ride }
+    val ride = if (first != null && line != null) " · ${line.lineLabel} ${first.plannedDeparture.hhmm()}" else ""
+    return "Départ ${leaveAt.hhmm()}$ride → arrivée ${plannedArrival.hhmm()}"
+}

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +22,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -44,8 +48,11 @@ import com.example.core.model.Itinerary
 import com.example.core.model.Journey
 import com.example.core.model.OptionPlan
 import com.example.core.model.PlanStatus
+import com.example.core.model.TrackedTrip
 import com.example.core.config.JourneyRole
 import com.example.planb.tracking.TrackingState
+import com.example.planb.tracking.catchUpLabel
+import com.example.planb.tracking.catchUpLine
 import com.example.planb.tracking.notificationTitle
 import com.example.planb.ui.PARIS
 import com.example.planb.ui.createLabel
@@ -69,12 +76,14 @@ fun HomeScreen(
     onConfigure: () -> Unit,
     onTrack: (OptionPlan, Itinerary) -> Unit,
     modifier: Modifier = Modifier,
+    /** Rattrapage : suivre un trajet conseillé plus tôt et déjà commencé (« Déjà en route ? »). */
+    onCatchUp: (TrackedTrip) -> Unit = {},
     /** Suivi en cours : bandeau en haut de l'écran, et l'option suivie n'a plus de bouton « Suivre ». */
     tracking: TrackingState? = null,
     onOpenTracking: () -> Unit = {},
 ) {
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = modifier) {
-        HomeContent(state, onRefresh, onSelectJourney, onConfigure, onTrack, tracking, onOpenTracking)
+        HomeContent(state, onRefresh, onSelectJourney, onConfigure, onTrack, tracking, onOpenTracking, onCatchUp)
     }
 }
 
@@ -87,9 +96,14 @@ private fun HomeContent(
     onTrack: (OptionPlan, Itinerary) -> Unit,
     tracking: TrackingState?,
     onOpenTracking: () -> Unit,
+    onCatchUp: (TrackedTrip) -> Unit,
 ) {
     val trackedOptionId = tracking?.status?.trip?.option?.id
     var sheet by remember { mutableStateOf<AlertSheetContent?>(null) }
+    var otherDepartures by remember { mutableStateOf<List<TrackedTrip>?>(null) }
+    otherDepartures?.let { trips ->
+        OtherDeparturesSheet(trips, onPick = { otherDepartures = null; onCatchUp(it) }, onDismiss = { otherDepartures = null })
+    }
     val alerts = state.alerts
     val now = state.fetchedAt ?: Instant.now()
     sheet?.let { content ->
@@ -163,6 +177,9 @@ private fun HomeContent(
                 plan, recommended = plan == state.recommendation?.plan, alerts = optionAlerts,
                 tracked = plan.option.id == trackedOptionId,
                 onTrack = { onTrack(plan, it) },
+                recent = state.recentDepartures[plan.option.id].orEmpty(),
+                onCatchUp = onCatchUp,
+                onOtherDepartures = { otherDepartures = it },
             ) {
                 sheet = AlertSheetContent("Info trafic · ${plan.option.name}", optionAlerts)
             }
@@ -234,6 +251,10 @@ private fun OptionCard(
     alerts: List<Alert>,
     tracked: Boolean,
     onTrack: (Itinerary) -> Unit,
+    /** Départs récents déjà passés de cette option (rattrapage), du plus récent au plus ancien. */
+    recent: List<TrackedTrip>,
+    onCatchUp: (TrackedTrip) -> Unit,
+    onOtherDepartures: (List<TrackedTrip>) -> Unit,
     onAlerts: () -> Unit,
 ) {
     var expanded by rememberSaveable(plan.option.id) { mutableStateOf(false) }
@@ -274,12 +295,52 @@ private fun OptionCard(
                             OutlinedButton(onClick = { onTrack(itinerary) }, modifier = Modifier.padding(top = 8.dp)) {
                                 Text(TRACK_LABEL)
                             }
+                            CatchUpRow(recent, onCatchUp, onOtherDepartures)
                         }
                     }
                 }
             }
+            // Option sans itinéraire (ex. dernier train déjà pris) : rien à déplier, le rattrapage est affiché directement.
+            if (itinerary == null && !tracked) CatchUpRow(recent, onCatchUp, onOtherDepartures)
             plan.problems.forEach {
                 Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+/**
+ * Rattrapage : « Déjà en route ? [Départ de 17:53] Autre départ ». Rien si aucun départ récent n'est connu
+ * (l'app n'avait rien calculé avant le départ).
+ */
+@Composable
+private fun CatchUpRow(recent: List<TrackedTrip>, onCatchUp: (TrackedTrip) -> Unit, onOther: (List<TrackedTrip>) -> Unit) {
+    val latest = recent.firstOrNull() ?: return
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        Text("Déjà en route ?", style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.width(8.dp))
+        FilledTonalButton(onClick = { onCatchUp(latest) }) { Text(latest.catchUpLabel()) }
+        if (recent.size > 1) {
+            TextButton(onClick = { onOther(recent) }) { Text("Autre départ") }
+        }
+    }
+}
+
+/** Liste des départs récents d'une option ; un appui démarre le suivi. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OtherDeparturesSheet(trips: List<TrackedTrip>, onPick: (TrackedTrip) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Déjà en route ? · ${trips.first().option.name}", style = MaterialTheme.typography.titleLarge)
+            Text("Choisis le départ que tu as pris.", style = MaterialTheme.typography.bodyMedium)
+            trips.forEach { trip ->
+                TextButton(onClick = { onPick(trip) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(trip.catchUpLine(), modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     }

@@ -90,12 +90,19 @@ class TripTrackingController(
     }
 
     /** « Suivre ce trajet » : remplace un éventuel suivi en cours. */
-    fun start(journeyId: String, option: RouteOption, itinerary: Itinerary) {
+    fun start(journeyId: String, option: RouteOption, itinerary: Itinerary) =
+        resume(tracker.start(journeyId, option, itinerary, clock.instant()))
+
+    /**
+     * Rattrapage (« Déjà en route ? ») : suit un trajet conseillé plus tôt par l'accueil (historique du rattrapage),
+     * déjà commencé. Le calcul reprend les trains choisis à l'époque : un train parti est retrouvé à sa gare de descente.
+     */
+    fun resume(trip: TrackedTrip) {
         val now = clock.instant()
-        val trip = tracker.start(journeyId, option, itinerary, now)
+        val started = trip.copy(startedAt = now)
         lastDisruptions = null
         // Enregistré au premier rafraîchissement (lancé aussitôt).
-        _state.value = TrackingState(tracker.track(trip, emptyMap(), now))
+        _state.value = TrackingState(tracker.track(started, emptyMap(), now))
         runLoop()
     }
 

@@ -3,10 +3,12 @@ package com.example.planb
 import android.app.Application
 import android.content.Context
 import com.example.core.config.FileJourneyRepository
+import com.example.core.config.FileRecentDeparturesRepository
 import com.example.core.config.FileTrackedTripRepository
 import com.example.core.config.JourneyStore
 import com.example.core.engine.AlertFilter
 import com.example.core.engine.OptionSelector
+import com.example.core.engine.RecentDepartures
 import com.example.core.engine.RoutePlanner
 import com.example.core.engine.SelectionCriterion
 import com.example.core.engine.TripTracker
@@ -80,8 +82,17 @@ class AppContainer(context: Context) {
      * Trajet suivi (« Suivre ce trajet »), partagé par l'écran et la notification. Enregistré dans
      * `files/tracked_trip.json` : un suivi en cours reprend après l'arrêt de l'application.
      */
+    private val tracker = TripTracker(planner)
+
+    /**
+     * Rattrapage (« Déjà en route ? ») : itinéraires conseillés par l'accueil ces 2 dernières heures, enregistrés dans
+     * `files/recent_departures.json` (aucun appel en plus).
+     */
+    val recentDepartures = RecentDepartures(tracker)
+    val recentDeparturesRepository = FileRecentDeparturesRepository(File(context.filesDir, "recent_departures.json"))
+
     val tracking = TripTrackingController(
-        tracker = TripTracker(planner),
+        tracker = tracker,
         repository = FileTrackedTripRepository(File(context.filesDir, "tracked_trip.json")),
         passages = passagesSource,
         disruptions = disruptionsSource,

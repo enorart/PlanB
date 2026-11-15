@@ -6,12 +6,14 @@ import com.example.core.engine.JourneyAlerts
 import com.example.core.engine.Recommendation
 import com.example.core.model.Journey
 import com.example.core.model.OptionPlan
+import com.example.core.model.TrackedTrip
 import com.example.core.source.DisruptionsSnapshot
 import com.example.core.source.PassagesSnapshot
 import com.example.core.source.fetchDisruptions
 import com.example.core.source.fetchSnapshot
 import com.example.planb.AppContainer
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,8 @@ data class HomeUiState(
     val fetchedAt: Instant? = null,
     /** Info trafic du déplacement affiché (vide tant qu'elle n'a pas été lue). */
     val alerts: JourneyAlerts = JourneyAlerts(),
+    /** Rattrapage : départs conseillés récemment et déjà passés, par option (id), du plus récent au plus ancien. */
+    val recentDepartures: Map<String, List<TrackedTrip>> = emptyMap(),
 )
 
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
@@ -51,8 +55,20 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** Info trafic lue au même rafraîchissement que [snapshot]. */
     private var disruptions: DisruptionsSnapshot? = null
 
+    /** Historique du rattrapage (itinéraires conseillés ces 2 dernières heures). */
+    private var history: List<TrackedTrip> = emptyList()
+
     init {
         viewModelScope.launch { container.journeyStore.load() }
+        // Rattrapage : historique relu au démarrage, puis départs récents mis à jour chaque minute
+        // (un départ conseillé devient « déjà en route » une fois son heure passée).
+        viewModelScope.launch {
+            history = container.recentDepartures.merge(container.recentDeparturesRepository.load(), history)
+            while (true) {
+                updateRecentDepartures()
+                delay(60_000)
+            }
+        }
         // Les trajets modifiés dans les Paramètres arrivent ici directement.
         viewModelScope.launch {
             container.journeyStore.journeys.filterNotNull().collect { onJourneysChanged(it) }
@@ -114,6 +130,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun selectJourney(journey: Journey) {
         if (journey == _state.value.journey) return
         _state.update { it.copy(journey = journey) }
+        updateRecentDepartures()
         recomputeOrRefresh(journey)
     }
 
@@ -149,6 +166,17 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 alerts = disruptions?.let { d -> container.alertFilter.filter(journey, d, now) } ?: JourneyAlerts(),
             )
         }
+        // Rattrapage : chaque conseil est gardé (aucun appel en plus).
+        history = container.recentDepartures.record(history, journey.id, plans, now)
+        val saved = history
+        viewModelScope.launch { container.recentDeparturesRepository.save(saved) }
+        updateRecentDepartures()
+    }
+
+    private fun updateRecentDepartures() {
+        val journey = _state.value.journey ?: return
+        val recent = container.recentDepartures.candidatesByOption(history, journey.id, container.clock.instant())
+        _state.update { it.copy(recentDepartures = recent) }
     }
 
     private companion object {

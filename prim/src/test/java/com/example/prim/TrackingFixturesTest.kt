@@ -1,5 +1,6 @@
 package com.example.prim
 
+import com.example.core.engine.RecentDepartures
 import com.example.core.engine.RoutePlanner
 import com.example.core.engine.TripPhase
 import com.example.core.engine.TripTracker
@@ -69,6 +70,20 @@ class TrackingFixturesTest {
         assertEquals(Duration.ofSeconds(57), s.arrivalDelay)
         assertTrue(s.trip.changes.isEmpty())
         assertNull(s.problem)
+    }
+
+    @Test
+    fun `rattrapage - conseil de 16_16 garde, suivi demarre a 16_34 deja a bord`() {
+        val recent = RecentDepartures(tracker)
+        val plan = planner.plan(option, before, utc("16:16:00"), maxItineraries = 1)
+        val history = recent.record(emptyList(), "aller", listOf(plan), utc("16:16:00"))
+        // 16:34 : le H est parti ; l'accueil ne le propose plus, l'historique si.
+        val candidate = recent.candidates(history, "aller", option.id, utc("16:34:00")).single()
+        assertEquals(utc("16:21:58"), candidate.leaveAt)
+        val s = tracker.track(candidate.copy(startedAt = utc("16:34:00")), during.filterKeys { it == Stops.GARE_DU_NORD }, utc("16:34:00"))
+        assertEquals(TripPhase.ON_BOARD, s.phase)
+        assertEquals(utc("17:04:15"), s.itinerary.arrival)
+        assertTrue(s.trip.changes.isEmpty())
     }
 
     private val later = snapshot("1657", Stops.GARE_DU_NORD to "gare-du-nord")

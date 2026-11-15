@@ -95,6 +95,12 @@ class TrackingFormatTest {
     }
 
     @Test
+    fun `rattrapage - bouton et ligne de la liste`() {
+        assertEquals("Départ de 08:50", trip.catchUpLabel())
+        assertEquals("Départ 08:50 · L1 09:00 → arrivée 09:41", trip.catchUpLine())
+    }
+
+    @Test
     fun `notification - arrivee et retard en titre, probleme prioritaire`() {
         assertEquals("Arrivée 09:41 · à l'heure", status("08:10").notificationTitle())
         val broken = status("08:10", visits + (B to listOf(arr(B, "L1", "t1", "09:10"))))

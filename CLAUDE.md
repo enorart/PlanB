@@ -39,6 +39,9 @@ Inclus :
   correspondances, train supprimé → train suivant de la même option). Moteur pur `TripTracker` (`:core`), état partagé
   `TripTrackingController` (`:app`), enregistré dans `files/tracked_trip.json`. Seul **service au premier plan**
   autorisé : `TripTrackingService` (type `specialUse`, notification « Trajet en cours »), le temps d'un suivi.
+  **Rattrapage** (« Déjà en route ? », dans le détail de chaque option, jamais sur la carte « Partir à ») : chaque
+  conseil de l'accueil est gardé 2 h (`RecentDepartures`, `files/recent_departures.json`, aucun appel en plus) ; un
+  départ passé depuis moins de 90 min peut être suivi. Sans historique, pas de bouton.
 
 Exclus de la v1 (ne pas implémenter sans demande explicite) :
 - Widget, AlarmManager, WorkManager, autre service au premier plan que celui du suivi (→ v2).

@@ -125,7 +125,8 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | core | TripTrackerTest | Suivi : train parti gardé, retard, correspondance ratée, train supprimé, données absentes, rester à bord, gares restantes |
 | core | FileTrackedTripRepositoryTest | Suivi enregistré : relecture identique, effacement, fichier illisible |
 | app | TripTrackingControllerTest | Gares restantes seulement, cadence, info trafic toutes les 10 min, changement signalé, fin, reprise |
-| app | TrackingFormatTest | Textes du suivi : retard, phase, « J'ai raté ce train », chronologie, notification |
+| app | TrackingFormatTest | Textes du suivi : retard, phase, « J'ai raté ce train », chronologie, notification, rattrapage |
+| core | RecentDeparturesTest | Rattrapage : historique des conseils, même train dédoublonné, fenêtre de 90 min, purge à 2 h, métro estimé |
 
 Les réponses réelles de l'API utilisées par les tests sont dans `prim/src/test/resources/fixtures/`.
 
@@ -340,6 +341,12 @@ et ses heures prévues (`TrackedTrip`, fichier `files/tracked_trip.json`). À ch
 - **pas encore parti** : l'heure de départ suit le premier train (un train en retard laisse partir plus tard) ; elle
   est figée une fois l'heure passée ;
 - « J'ai raté ce train » (`markMissed`) : un autre train est cherché à partir de maintenant ;
+- **rattrapage** (« Déjà en route ? ») : un train parti n'étant plus listé à sa gare de montée, un trajet commencé
+  sans avoir appuyé ne peut pas être retrouvé dans les données temps réel. Chaque calcul de l'accueil garde donc le
+  prochain itinéraire de chaque option (`RecentDepartures.record`, `files/recent_departures.json`, 2 h, aucun appel en
+  plus ; même premier train = version la plus récente ; un seul départ estimé par fréquence par option). Un départ
+  passé depuis moins de 90 min, dont le trajet n'est pas terminé, peut être suivi (`TripTrackingController.resume`) :
+  le calcul habituel retrouve le train parti à sa gare de descente ;
 - la phase (`TripPhase` : pas parti, marche, correspondance, sur le quai, à bord, arrivé) se déduit de l'heure, sans
   localisation. Le suivi se termine 10 min après l'arrivée.
 
@@ -397,6 +404,11 @@ Un **service au premier plan** (`TripTrackingService`, type `specialUse`) garde 
 affiche une notification permanente silencieuse (« Arrivée 18:45 · à l'heure »), plus une notification sonore à
 chaque changement de train. La permission des notifications est demandée au premier suivi (Android 13+) ; refusée,
 le suivi fonctionne dans l'application. Un suivi en cours reprend à la réouverture de l'application.
+
+**Rattrapage** : dans le détail déplié d'une option (pas sur la carte « Partir à »), sous « Suivre ce trajet »,
+« Déjà en route ? [Départ de HH:MM » démarre le suivi du dernier départ conseillé déjà passé ; « Autre départ » ouvre
+la liste des départs récents (90 dernières minutes) s'il y en a plusieurs. 
+**Rien n'est affiché si l'app n'avait rien calculé avant le départ.**
 
 L'application gère **deux déplacements au plus : l'Aller et le Retour** (`JourneyRole`, porté par l'id `aller` /
 `retour` ; format JSON inchangé). Créer un trajet d'un rôle déjà présent le remplace (`withJourney`).

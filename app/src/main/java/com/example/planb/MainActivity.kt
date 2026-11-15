@@ -185,6 +185,10 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
     var showOptions by rememberSaveable { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val context = LocalContext.current
+    // allowed() est toujours vrai avant Android 13 : la demande n'a lieu qu'à partir d'Android 13.
+    val askNotifications = {
+        if (!TrackingNotifications.allowed(context)) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     val current = tracking
     if (current != null && !showOptions) {
@@ -205,11 +209,13 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
         onConfigure = { navigator.navigate(Screen.NewJourney(createRequest(JourneyRole.OUTBOUND, state.journeys))) },
         onTrack = { plan, itinerary ->
             val journey = state.journey ?: return@HomeScreen
-            // allowed() est toujours vrai avant Android 13 : la demande n'a lieu qu'à partir d'Android 13.
-            if (!TrackingNotifications.allowed(context)) {
-                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            askNotifications()
             container.tracking.start(journey.id, plan.option, itinerary)
+            showOptions = false
+        },
+        onCatchUp = { trip ->
+            askNotifications()
+            container.tracking.resume(trip)
             showOptions = false
         },
         tracking = current,

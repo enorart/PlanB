@@ -178,6 +178,24 @@ class TripTrackingControllerTest {
     }
 
     @Test
+    fun `rattrapage - un trajet conseille plus tot est suivi deja a bord`() = runTest(StandardTestDispatcher()) {
+        val itinerary = planner.plan(option, visits, clock.instant(), maxItineraries = 1).itineraries.single()
+        val advised = TripTracker(planner).start("aller", option, itinerary, t("07:45"))
+        // 08:10 : t1 est parti de A (plus listé), l'utilisatrice n'avait pas appuyé sur « Suivre ce trajet ».
+        clock.now = t("08:10")
+        passages.visits = visits + (A to listOf(dep(A, "L1", "t2", "08:30")))
+        val c = controller()
+        c.resume(advised)
+        runCurrent()
+        val status = c.state.value!!.status
+        assertEquals(com.example.core.engine.TripPhase.ON_BOARD, status.phase)
+        assertEquals(listOf("t1", "d2"), status.itinerary.rideLegs.map { it.journeyRef })
+        assertEquals(t("08:10"), repository.saved!!.startedAt)
+        // Seules les gares restantes sont interrogées.
+        assertEquals(setOf(B, C), passages.calls.toSet())
+    }
+
+    @Test
     fun `boucle - rafraichissement automatique selon la cadence`() = runTest(StandardTestDispatcher()) {
         started()
         passages.calls.clear()
