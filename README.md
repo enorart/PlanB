@@ -113,10 +113,19 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | AllerFixturesPlanTest | Bout en bout : itinéraires attendus |
 | prim | NavitiaJourneyMapperTest | Itinéraire Navitia → option : identifiants, marges, doublons, bout en bout avec le moteur |
 | prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution) |
+| core | AlertFilterTest | Info trafic : section sur le trajet ou non, ascenseurs, travaux à 7 jours, doublons |
+| prim | NavitiaDisruptionTest | `line_reports` réels (H, RER C, RER D, M14), parcours `via`, bout en bout |
+| app | AlertFormatTest | Plages d'une perturbation (« jusqu'à 16:30 », nuits répétées) |
+| app | ItineraryFormatTest | Durées en minutes d'horloge (somme = durée affichée), chronologie, départ suivant |
+| app | StopErrorsTest | Erreurs réseau par gare : message unique, noms des gares |
 | core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options |
 | core | CachingTripSearchTest | Lignes et gares appelées une fois, recherches jamais en cache, échec non mémorisé |
 | app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia |
 | app | OptionEditorViewModelTest | Option créée à la main (H + H), train impossible, modification sans appel, doublon |
+| core | TripTrackerTest | Suivi : train parti gardé, retard, correspondance ratée, train supprimé, données absentes, rester à bord, gares restantes |
+| core | FileTrackedTripRepositoryTest | Suivi enregistré : relecture identique, effacement, fichier illisible |
+| app | TripTrackingControllerTest | Gares restantes seulement, cadence, info trafic toutes les 10 min, changement signalé, fin, reprise |
+| app | TrackingFormatTest | Textes du suivi : retard, phase, « J'ai raté ce train », chronologie, notification |
 
 Les réponses réelles de l'API utilisées par les tests sont dans `prim/src/test/resources/fixtures/`.
 
@@ -295,8 +304,7 @@ Pour une option (`RoutePlanner.plan`) :
    - **Rester à bord** : si le train du trajet précédent dessert aussi l'arrêt de descente suivant
      (même `journeyRef`, arrêt confirmé en temps réel), on reste dedans : pas de correspondance. 
    - C'est utile pour les cas d'un train qui ne s'arrete pas à l'arret et qui demande de reprendre un autre train de la meme ligne.
-   - **Correspondance ratée** (`RideLeg.next`) : pour chaque train pris en correspondance, affiche le départ suivant de la même ligne vers la même descente.
-   l'utilisateur juge le risque d'une marge courte.
+   - **Correspondance ratée** (`RideLeg.next`) : pour chaque train pris en correspondance, le départ suivant de la même ligne vers la même descente : l'utilisateur juge le risque d'une marge courte.
    - **Partir le plus tard possible** : pour chaque option, seuls les itinéraires non dominés sont gardés
      (un itinéraire qui part plus tôt et arrive au même moment ou plus tard est écarté). Les départs du
      premier train sont explorés sur `searchWindow` (90 min). Mieux vaut attendre chez soi que sur un quai.
@@ -315,6 +323,31 @@ Choix de la meilleure option :
 - à 1 minute près, départage par : moins de correspondances, puis temps réel plutôt qu'estimé ;
 - `rank` classe les options de la meilleure à la moins bonne, les options impossibles en dernier.
 
+### Suivi du trajet en cours
+
+« Suivre ce trajet » fige l'itinéraire affiché : `TripTracker.start` enregistre, pour chaque train, son `journeyRef`
+et ses heures prévues (`TrackedTrip`, fichier `files/tracked_trip.json`). À chaque rafraîchissement,
+`TripTracker.track` (fonction pure) recalcule le trajet **sans chercher le prochain départ depuis maintenant** :
+
+- **train déjà parti** : figé. Arrivée = temps réel à la gare de descente, sinon dernière valeur connue (un train
+  parti n'est plus listé à sa gare de montée, un train arrivé disparaît de sa gare de descente) ;
+- **train pas encore pris** : gardé tant qu'il reste valable (mêmes règles que le moteur). Il est remplacé par le
+  premier train suivant (`TripChange`) s'il est supprimé, ne dessert plus la descente, ou si la correspondance est
+  ratée (arrivée précédente arrondie + marge > départ) ;
+- **pas de preuve, pas de changement** : sans les données de la gare de montée (réseau, premier calcul), les
+  dernières valeurs sont gardées ;
+- **rester à bord** : pas de marge de correspondance, le train reste le même ;
+- **pas encore parti** : l'heure de départ suit le premier train (un train en retard laisse partir plus tard) ; elle
+  est figée une fois l'heure passée ;
+- « J'ai raté ce train » (`markMissed`) : un autre train est cherché à partir de maintenant ;
+- la phase (`TripPhase` : pas parti, marche, correspondance, sur le quai, à bord, arrivé) se déduit de l'heure, sans
+  localisation. Le suivi se termine 10 min après l'arrivée.
+
+Coût : seules les gares encore utiles sont interrogées (gare de descente du train en cours, montée et descente des
+suivants), toutes les 60 s dans les 5 min avant un départ ou une arrivée suivie d'une correspondance, toutes les
+3 min sinon, aucun appel pendant la marche finale ; info trafic des lignes restantes au démarrage puis toutes les
+10 min. Ordre de grandeur : 50 à 80 appels stop-monitoring pour un trajet d'1 h.
+
 ### API PRIM
 
 - Endpoint utilisé : `GET https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=<id>`,
@@ -329,7 +362,7 @@ Quotas PRIM :
 | API | Quota | Usage dans l'app |
 |---|---|---|
 | Prochains passages (stop-monitoring) | 1 000 requêtes/jour | 1 appel par arrêt et par rafraîchissement |
-| Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options |
+| Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options, et 1 appel par ligne et par rafraîchissement (info trafic) |
 
 ## Frontend 
 
@@ -351,7 +384,19 @@ flowchart LR
     E[Éditeur d'option<br/>trains, marches, marges,<br/>vérification Navitia]
     N -- Enregistrer --> L
     E -- Enregistrer --> L
+    H -- Suivre ce trajet --> T[Trajet en cours<br/>arrivée, étape en cours,<br/>changements, info trafic]
+    T -- Voir les autres options --> H
+    T -- Arrêter le suivi / arrivée --> H
 ```
+
+**Trajet en cours** (« Suivre ce trajet », sur la carte « Partir à » et dans le détail de chaque option) : remplace
+l'accueil tant que le suivi dure. Arrivée à jour et retard, phrase « où en suis-je », chronologie (étapes passées
+grisées, étape en cours surlignée, heure prévue barrée si un train a changé), derniers changements de train, info
+trafic des lignes restantes, boutons « J'ai raté ce train », « Arrêter le suivi », « Voir les autres options ».
+Un **service au premier plan** (`TripTrackingService`, type `specialUse`) garde les rafraîchissements écran éteint et
+affiche une notification permanente silencieuse (« Arrivée 18:45 · à l'heure »), plus une notification sonore à
+chaque changement de train. La permission des notifications est demandée au premier suivi (Android 13+) ; refusée,
+le suivi fonctionne dans l'application. Un suivi en cours reprend à la réouverture de l'application.
 
 L'application gère **deux déplacements au plus : l'Aller et le Retour** (`JourneyRole`, porté par l'id `aller` /
 `retour` ; format JSON inchangé). Créer un trajet d'un rôle déjà présent le remplace (`withJourney`).
@@ -372,12 +417,27 @@ Coût en appels :
 - prochains passages : 1 appel par gare et par rafraîchissement (ex. 9 gares, soit environ 111 rafraîchissements
   par jour) ;
 - Navitia : 1 appel par recherche de lieu ou de propositions, et 1 appel pour la liste des lignes à exclure
-  (à la demande, une fois par écran). Changer un filtre ne coûte rien. Le quota restant est affiché pendant la création.
+  (à la demande, une fois par écran). Changer un filtre ne coûte rien. Le quota restant est affiché pendant la création ;
+- info trafic : 1 appel Navitia par ligne et par rafraîchissement (ex. 4 lignes, soit environ 250 rafraîchissements
+  par jour : le quota des prochains passages reste le plus limitant).
+
+### Info trafic
+
+À chaque rafraîchissement, l'info trafic de chaque ligne du déplacement est lue (`line_reports` Navitia) puis filtrée
+par `AlertFilter` (`:core`, fonction pure), pour ne montrer que ce qui concerne le trajet :
+
+| Groupe | Contenu | Affichage                                                              |
+|---|---|------------------------------------------------------------------------|
+| Sur le trajet | En cours (ou qui commence dans 2 h), sur une section traversée par un train de l'option, ou à sa gare de montée / descente | Bandeau d'une ligne dans la carte de l'option (et de la recommandation) |
+| Sur tes lignes | En cours, sur une ligne empruntée, sans preuve que le trajet est touché | Bouton « Info » sous la carte « Partir à »                             |
+| Travaux à venir | Travaux des 7 prochains jours sur le trajet | Bouton « Travaux » sous la carte « Partir à »                          |
+| Masqué | Ascenseurs et escaliers, sections hors du trajet, perturbations passées | —                                                                      |
+
 
 ### Recherche d'options (Navitia)
 
-Navitia ne sert qu'à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais
-lors d'un rafraîchissement. Les options produites utilisent les identifiants de stop-monitoring, et le moteur calcul en temps réel.
+Navitia sert à **construire** les options : un appel par recherche lancée par l'utilisateur, jamais pour les
+horaires d'un rafraîchissement (seule l'info trafic y est lue, voir « Info trafic »). Les options produites utilisent les identifiants de stop-monitoring, et le moteur calcul en temps réel.
 
 ```mermaid
 sequenceDiagram

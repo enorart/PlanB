@@ -89,6 +89,8 @@ internal data class SectionDto(
     /** Heure locale (Europe/Paris), format 20261109T080540. */
     @SerialName("departure_date_time") val departureDateTime: String? = null,
     @SerialName("arrival_date_time") val arrivalDateTime: String? = null,
+    /** Gares traversées dans l'ordre, montée et descente comprises. */
+    @SerialName("stop_date_times") val stopDateTimes: List<StopDateTimeDto> = emptyList(),
 )
 
 @Serializable
@@ -135,4 +137,75 @@ internal data class StopPointDto(
 internal data class StopPointsResponseDto(
     @SerialName("stop_points") val stopPoints: List<StopPointDto> = emptyList(),
     @SerialName("error") val error: NavitiaErrorDto? = null,
+)
+
+/** Gare traversée d'une section (`stop_date_times`) ; la zone n'est présente qu'avec `depth=2`. */
+@Serializable
+internal data class StopDateTimeDto(
+    @SerialName("stop_point") val stopPoint: StopPointDto? = null,
+)
+
+// Info trafic (`lines/{id}/line_reports`), vérifiée le 14/11/2026 sur H, RER C, RER D et M14.
+
+@Serializable
+internal data class LineReportsResponseDto(
+    @SerialName("disruptions") val disruptions: List<DisruptionDto> = emptyList(),
+    @SerialName("error") val error: NavitiaErrorDto? = null,
+)
+
+@Serializable
+internal data class DisruptionDto(
+    /** Identifiant de l'impact (une perturbation peut en avoir plusieurs). */
+    @SerialName("id") val id: String? = null,
+    @SerialName("disruption_id") val disruptionId: String? = null,
+    /** "travaux", "perturbation"… */
+    @SerialName("cause") val cause: String? = null,
+    /** Ex. ["Ascenseur"], ["Actualité"]. */
+    @SerialName("tags") val tags: List<String>? = null,
+    @SerialName("severity") val severity: SeverityDto? = null,
+    @SerialName("application_periods") val applicationPeriods: List<PeriodDto> = emptyList(),
+    @SerialName("messages") val messages: List<MessageDto> = emptyList(),
+    @SerialName("impacted_objects") val impactedObjects: List<ImpactedObjectDto> = emptyList(),
+    /** Heure locale, format 20261114T154849. */
+    @SerialName("updated_at") val updatedAt: String? = null,
+)
+
+@Serializable
+internal data class SeverityDto(
+    /** NO_SERVICE, REDUCED_SERVICE, SIGNIFICANT_DELAYS, DETOUR, OTHER_EFFECT… */
+    @SerialName("effect") val effect: String? = null,
+)
+
+@Serializable
+internal data class PeriodDto(
+    @SerialName("begin") val begin: String? = null,
+    @SerialName("end") val end: String? = null,
+)
+
+@Serializable
+internal data class MessageDto(
+    @SerialName("text") val text: String? = null,
+    @SerialName("channel") val channel: ChannelDto? = null,
+)
+
+@Serializable
+internal data class ChannelDto(
+    @SerialName("name") val name: String? = null,
+    /** "title", "web", "notification", "email", "sms", "pids"… */
+    @SerialName("types") val types: List<String> = emptyList(),
+)
+
+@Serializable
+internal data class ImpactedObjectDto(
+    /** Ligne, zone (`stop_area`) ou quai (`stop_point`). */
+    @SerialName("pt_object") val ptObject: NavitiaPlaceDto? = null,
+    @SerialName("impacted_section") val impactedSection: ImpactedSectionDto? = null,
+    @SerialName("impacted_rail_section") val impactedRailSection: ImpactedSectionDto? = null,
+)
+
+/** Section touchée, entre deux zones (`stop_area:IDFM:N`). Les `routes` (très volumineuses) ne sont pas lues. */
+@Serializable
+internal data class ImpactedSectionDto(
+    @SerialName("from") val from: NavitiaPlaceDto? = null,
+    @SerialName("to") val to: NavitiaPlaceDto? = null,
 )

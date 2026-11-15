@@ -84,11 +84,11 @@ class ItineraryFormatTest {
         val rerD = itinerary.rideLegs[1]   // départ 08:33:30
         assertEquals("Aucun autre départ connu", rerD.missedText())
         assertEquals(
-            "Suivant à 08:45 (+12 min)",
+            "Plan B : Suivant à 08:45 (+12 min)",
             rerD.copy(next = NextDeparture(at("08:45:10"), estimated = false)).missedText(),
         )
         assertEquals(
-            "Suivant au plus tard à 08:37 (+4 min)",
+            "Plan B : Suivant au plus tard à 08:37 (+4 min)",
             rerD.copy(next = NextDeparture(at("08:37:30"), estimated = true)).missedText(),
         )
         val rides = itinerary.timeline().filter { it.kind == StepKind.RIDE }

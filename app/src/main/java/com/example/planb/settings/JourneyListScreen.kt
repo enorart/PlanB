@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.example.core.config.JourneyRole
 import com.example.core.config.byRole
 import com.example.core.config.refreshCost
+import com.example.core.source.lineRefs
 import com.example.core.model.Journey
 import com.example.core.model.RouteOption
 import com.example.planb.ui.count
@@ -128,12 +129,13 @@ private fun JourneyCard(
     }
 }
 
-/** « 7 gares interrogées quand ce trajet est rafraîchi (quota 1 000) ». */
+/** « 7 gares et 4 lignes (info trafic) interrogées quand ce trajet est rafraîchi (quota 1 000 chacun) ». */
 internal fun costText(journey: Journey): String {
     val cost = journey.refreshCost
     if (cost == 0) return "Aucune gare à interroger."
-    return "${count(cost, "gare")} ${plural(cost, "interrogée")} quand ce trajet est rafraîchi " +
-        "(quota $DEFAULT_DAILY_QUOTA_TEXT)"
+    val lines = journey.lineRefs.size
+    return "${count(cost, "gare")} et ${count(lines, "ligne")} (info trafic) ${plural(cost + lines, "interrogée")} " +
+        "quand ce trajet est rafraîchi (quota $DEFAULT_DAILY_QUOTA_TEXT chacun)"
 }
 
 private const val DEFAULT_DAILY_QUOTA_TEXT = "1 000"

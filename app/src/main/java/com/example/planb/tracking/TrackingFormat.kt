@@ -1,0 +1,139 @@
+package com.example.planb.tracking
+
+import com.example.core.engine.TripPhase
+import com.example.core.engine.TripStatus
+import com.example.core.model.ChangeReason
+import com.example.core.model.Leg
+import com.example.core.model.TripChange
+import com.example.planb.home.StepKind
+import com.example.planb.home.TimelineStep
+import com.example.planb.home.timeline
+import com.example.planb.ui.clockDuration
+import com.example.planb.ui.hhmm
+import com.example.planb.ui.pretty
+import java.time.Instant
+
+// ---------------------------------------------------------------------------------------------
+// Textes du suivi d'un trajet, partagés par l'écran « Trajet en cours » et la notification.
+// Toutes les durées sont des minutes d'horloge entre heures affichées (comme sur l'accueil).
+// ---------------------------------------------------------------------------------------------
+
+/** « à l'heure », « +3 min », « 2 min d'avance » (écart en minutes d'horloge). */
+internal fun delayText(planned: Instant, actual: Instant): String {
+    val late = !actual.isBefore(planned)
+    val gap = if (late) clockDuration(planned, actual) else clockDuration(actual, planned)
+    return when {
+        gap.isZero -> "à l'heure"
+        late -> "+${gap.pretty()}"
+        else -> "${gap.pretty()} d'avance"
+    }
+}
+
+internal val TripStatus.arrivalDelayText: String get() = delayText(trip.plannedArrival, itinerary.arrival)
+
+/**
+ * Prochain train à prendre (celui que l'on peut avoir « raté ») : null dans un train (on ne rate pas la suite
+ * avant d'être descendu) ou à l'arrivée.
+ */
+internal fun TripStatus.upcomingRide(): Leg.RideLeg? {
+    val from = when (phase) {
+        TripPhase.NOT_LEFT -> 0
+        TripPhase.WALKING, TripPhase.TRANSFER, TripPhase.WAITING -> currentLegIndex ?: return null
+        TripPhase.ON_BOARD, TripPhase.ARRIVED -> return null
+    }
+    return itinerary.legs.drop(from).filterIsInstance<Leg.RideLeg>().firstOrNull()
+}
+
+/** Index du segment du prochain train à prendre (pour « J'ai raté ce train »), null s'il n'y en a pas. */
+internal fun TripStatus.upcomingRideIndex(): Int? = upcomingRide()?.let { ride -> itinerary.legs.indexOf(ride) }
+
+private fun Leg.RideLeg.departureText(): String = buildString {
+    append("${segment.lineLabel} ${departure.hhmm()}")
+    if (departureEstimated) append(" (estimé)")
+    platform?.let { append(" voie $it") }
+}
+
+/** Où en est-on, en une phrase. */
+internal fun TripStatus.phaseText(now: Instant): String {
+    val current = currentLegIndex?.let { itinerary.legs[it] }
+    return when (phase) {
+        TripPhase.NOT_LEFT -> {
+            val wait = clockDuration(now, itinerary.leaveAt)
+            if (wait.isZero) "Pars maintenant" else "Pars à ${itinerary.leaveAt.hhmm()} (dans ${wait.pretty()})"
+        }
+        TripPhase.WALKING -> {
+            val next = upcomingRide()
+            "Marche${(current as? Leg.WalkLeg)?.segment?.label?.let { " · $it" }.orEmpty()}" +
+                next?.let { " · ${it.departureText()}" }.orEmpty()
+        }
+        TripPhase.TRANSFER -> {
+            val ride = current as Leg.RideLeg
+            if (ride.staysOnBoard) "Reste dans le train à ${ride.segment.boardLabel}"
+            else "Correspondance à ${ride.segment.boardLabel} · ${ride.departureText()}"
+        }
+        TripPhase.WAITING -> {
+            val ride = current as Leg.RideLeg
+            val wait = clockDuration(now, ride.departure)
+            ride.departureText() + if (wait.isZero) ", départ imminent" else ", dans ${wait.pretty()}"
+        }
+        TripPhase.ON_BOARD -> {
+            val ride = current as Leg.RideLeg
+            "Dans le ${ride.segment.lineLabel} → ${ride.segment.alightLabel}, arrivée ${ride.arrival.hhmm()}"
+        }
+        TripPhase.ARRIVED -> "Trajet terminé"
+    }
+}
+
+/** « 18:07 · RER D de 18:13 supprimé → 18:21 ». */
+internal fun TripChange.text(): String {
+    val what = when (reason) {
+        ChangeReason.CANCELLED -> "supprimé"
+        ChangeReason.MISSED_CONNECTION -> "raté (correspondance)"
+        ChangeReason.MISSED_BY_USER -> "raté"
+    }
+    val then = newDeparture?.let { "→ ${it.hhmm()}" } ?: "→ aucun autre train"
+    return "${at.hhmm()} · $lineLabel de ${previousDeparture.hhmm()} $what $then"
+}
+
+/** Message de notification d'alerte pour un changement de train. */
+internal fun TripChange.alertText(): String {
+    val what = when (reason) {
+        ChangeReason.CANCELLED -> "$lineLabel de ${previousDeparture.hhmm()} supprimé"
+        ChangeReason.MISSED_CONNECTION -> "Correspondance ratée pour le $lineLabel de ${previousDeparture.hhmm()}"
+        ChangeReason.MISSED_BY_USER -> "$lineLabel de ${previousDeparture.hhmm()} raté"
+    }
+    return what + (newDeparture?.let { " : prends celui de ${it.hhmm()}" } ?: " : aucun autre train trouvé")
+}
+
+internal enum class StepState { PAST, CURRENT, UPCOMING }
+
+/** Étape de la chronologie du suivi : état (passée, en cours, à venir) et heure prévue si elle a changé. */
+internal data class TrackedStep(val step: TimelineStep, val state: StepState, val plannedTime: Instant?)
+
+/**
+ * Chronologie de l'accueil ([timeline]), avec l'étape en cours (d'après l'heure) et, pour chaque train, l'heure
+ * prévue au moment du clic quand elle diffère d'au moins une minute d'horloge.
+ */
+internal fun TripStatus.trackedTimeline(now: Instant): List<TrackedStep> {
+    val steps = itinerary.timeline()
+    val ridePlans = trip.rides.map { it.plannedDeparture }.iterator()
+    return steps.mapIndexed { i, step ->
+        val end = steps.getOrNull(i + 1)?.time
+        val state = when {
+            step.kind == StepKind.ARRIVAL -> if (now >= step.time) StepState.CURRENT else StepState.UPCOMING
+            end != null && now >= end -> StepState.PAST
+            now >= step.time -> StepState.CURRENT
+            else -> StepState.UPCOMING
+        }
+        val planned = if (step.kind == StepKind.RIDE && ridePlans.hasNext()) {
+            ridePlans.next().takeIf { it.hhmm() != step.time.hhmm() }
+        } else null
+        TrackedStep(step, state, planned)
+    }
+}
+
+/** Titre de la notification : « Arrivée 18:35 · +3 min ». */
+internal fun TripStatus.notificationTitle(): String = "Arrivée ${itinerary.arrival.hhmm()} · $arrivalDelayText"
+
+/** Texte de la notification : le problème s'il y en a un, sinon la phase en cours. */
+internal fun TripStatus.notificationText(now: Instant): String = problem ?: phaseText(now)

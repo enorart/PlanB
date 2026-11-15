@@ -34,16 +34,25 @@ Inclus :
   → choix des options), « Ajouter une option » (options déjà présentes masquées, par
   `RouteOption.signature`), coût en appels par rafraîchissement, réglage des marches / marges / fréquence.
   Navigation sans bibliothèque (`AppNavigator`).
+- **Suivi du trajet en cours** (demande de l'utilisatrice du 15/11/2026) : « Suivre ce trajet » fige l'itinéraire
+  choisi (trains par `journeyRef`) et l'écran « Trajet en cours » le tient à jour jusqu'à l'arrivée (retards,
+  correspondances, train supprimé → train suivant de la même option). Moteur pur `TripTracker` (`:core`), état partagé
+  `TripTrackingController` (`:app`), enregistré dans `files/tracked_trip.json`. Seul **service au premier plan**
+  autorisé : `TripTrackingService` (type `specialUse`, notification « Trajet en cours »), le temps d'un suivi.
 
 Exclus de la v1 (ne pas implémenter sans demande explicite) :
-- Widget, AlarmManager, WorkManager, foreground service (→ v2).
+- Widget, AlarmManager, WorkManager, autre service au premier plan que celui du suivi (→ v2).
 - Room (le stockage reste un fichier JSON versionné, `FileJourneyRepository`).
 - Bus (exclus des propositions Navitia pour l'instant).
 - Éditeur de segments (fait, session 10) : option créée à la main ou modifiée (`OptionEditorViewModel`), chaque train
   vérifié par 1 appel Navitia (`checkRide` : une ligne, `max_nb_transfers=0`, zones `stop_area`), enregistrement
   bloqué si un train est impossible. Prochaines pistes dans `PROGRESS.md`.
 - Geofencing, serveur intermédiaire.
-- Navitia sert uniquement à configurer les options (`NavitiaClient`, `TripSearchSource`), jamais au rafraîchissement.
+- Navitia sert à configurer les options (`NavitiaClient`, `TripSearchSource`) et à l'**info trafic** : à chaque
+  « Rafraîchir », 1 appel `lines/{id}/line_reports` par ligne du déplacement (`DisruptionsSource`, choix de
+  l'utilisatrice du 14/11/2026, sans cache). Filtrage pur dans `AlertFilter` : ascenseurs toujours masqués, actuelles
+  sur le trajet (bandeau dans l'option), « sur tes lignes » (pertinence non prouvée, replié), travaux à 7 jours sur le
+  trajet (replié). Le parcours d'un train est connu par `Ride.via` (zones Navitia ordonnées, `journeys` avec `depth=2`).
   Lignes et gares par ligne gardées en mémoire pour la session (`CachingTripSearch`).
 
 ## 3. Stack technique
@@ -63,8 +72,9 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
 ```
 :core   (module Kotlin/JVM pur — AUCUNE dépendance Android)
          model/      Journey, RouteOption, Segment, Visit, résultats de calcul
-         engine/     RoutePlanner (moteur d'enchaînement), sélection de la meilleure option
-         source/     interface PassagesSource
+         engine/     RoutePlanner (moteur d'enchaînement), sélection de la meilleure option,
+                     TripTracker (suivi d'un trajet commencé), AlertFilter
+         source/     interfaces PassagesSource, DisruptionsSource, TrackedTripRepository
          config/     JourneyConfigCodec (JSON versionné), FileJourneyRepository (stockage local)
 :prim   (module Kotlin/JVM pur)
          PrimClient (Ktor), DTO SIRI Lite, mapping DTO → model de :core
@@ -72,7 +82,8 @@ Exclus de la v1 (ne pas implémenter sans demande explicite) :
          NavitiaClient + NavitiaJourneyMapper (itinéraire → RouteOption), implémente TripSearchSource
 :app    (module Android)
          AppContainer, écrans Compose (home/ : Prochains départs, settings/ : Mes trajets,
-         preferences/ : Paramètres et clé API chiffrée, onboarding/ : premier lancement), ViewModels
+         preferences/ : Paramètres et clé API chiffrée, onboarding/ : premier lancement,
+         tracking/ : Trajet en cours, service au premier plan et notifications), ViewModels
 ```
 
 Règles :
@@ -83,7 +94,9 @@ Règles :
   au déplacement actif, dédoublonner, un appel par arrêt (en parallèle), puis lancer le moteur.
 - « Rafraîchir » ne concerne **que le déplacement affiché**. En changeant de déplacement, l'instantané est réutilisé
   s'il a moins de 60 s et couvre toutes ses gares (`PassagesSnapshot.canServe`) ; sinon ce déplacement est
-  rafraîchi. Aucun rafraîchissement en arrière-plan en v1.
+  rafraîchi. Aucun rafraîchissement en arrière-plan, **sauf pendant un suivi** : seules les gares et lignes encore
+  utiles au trajet suivi (`TripTracker.remainingStopRefs` / `remainingLineRefs`), toutes les 60 s à l'approche d'un
+  départ ou d'une correspondance, 3 min sinon ; info trafic toutes les 10 min.
 
 ## 5. Modèle de données (esquisse)
 

@@ -28,6 +28,11 @@ class DefaultJourneysAssetTest {
             assertTrue(option.name, option.segments.first() is Segment.Walk)
             assertTrue(option.name, option.segments.last() is Segment.Walk)
             assertTrue(option.name, option.segments.any { it is Segment.Ride })
+            // Gares traversées connues (info trafic), de la montée à la descente.
+            option.segments.filterIsInstance<Segment.Ride>().forEach { ride ->
+                assertEquals(option.name, ride.boardStopRef, ride.via.first().stopRef)
+                assertEquals(option.name, ride.alightStopRef, ride.via.last().stopRef)
+            }
         }
         // Identifiants d'options uniques (clé de l'état déplié à l'écran).
         val ids = journeys.flatMap { it.options }.map { it.id }

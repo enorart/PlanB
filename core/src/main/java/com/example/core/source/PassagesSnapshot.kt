@@ -33,8 +33,11 @@ data class PassagesSnapshot(
  * Interroge chaque arrêt du déplacement une seule fois (dédoublonné, en parallèle).
  * Un arrêt en échec n'empêche pas les autres : son erreur est reportée dans [PassagesSnapshot.errors].
  */
-suspend fun PassagesSource.fetchSnapshot(journey: Journey, clock: Clock): PassagesSnapshot = coroutineScope {
-    val stopRefs = journey.stopRefs
+suspend fun PassagesSource.fetchSnapshot(journey: Journey, clock: Clock): PassagesSnapshot =
+    fetchSnapshot(journey.stopRefs, clock)
+
+/** Interroge chacun des arrêts [stopRefs] (ex. les gares restantes d'un trajet suivi), comme ci-dessus. */
+suspend fun PassagesSource.fetchSnapshot(stopRefs: Set<String>, clock: Clock): PassagesSnapshot = coroutineScope {
     val results = stopRefs.map { ref ->
         async {
             ref to try {
