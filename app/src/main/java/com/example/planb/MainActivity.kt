@@ -210,12 +210,15 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
         onTrack = { plan, itinerary ->
             val journey = state.journey ?: return@HomeScreen
             askNotifications()
-            container.tracking.start(journey.id, plan.option, itinerary)
+            // Données de l'accueil de moins de 60 s : le suivi démarre sans nouvel appel.
+            val fresh = vm.freshData()
+            container.tracking.start(journey.id, plan.option, itinerary, fresh?.first, fresh?.second)
             showOptions = false
         },
         onCatchUp = { trip ->
             askNotifications()
-            container.tracking.resume(trip)
+            val fresh = vm.freshData()
+            container.tracking.resume(trip, fresh?.first, fresh?.second)
             showOptions = false
         },
         tracking = current,

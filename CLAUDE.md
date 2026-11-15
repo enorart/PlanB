@@ -98,8 +98,10 @@ Règles :
 - « Rafraîchir » ne concerne **que le déplacement affiché**. En changeant de déplacement, l'instantané est réutilisé
   s'il a moins de 60 s et couvre toutes ses gares (`PassagesSnapshot.canServe`) ; sinon ce déplacement est
   rafraîchi. Aucun rafraîchissement en arrière-plan, **sauf pendant un suivi** : seules les gares et lignes encore
-  utiles au trajet suivi (`TripTracker.remainingStopRefs` / `remainingLineRefs`), toutes les 60 s à l'approche d'un
-  départ ou d'une correspondance, 3 min sinon ; info trafic toutes les 10 min.
+  utiles au trajet suivi (`TripTracker.remainingStopRefs` / `remainingLineRefs`), toutes les 60 s dans les 5 min qui
+  précèdent un départ ou une correspondance, 5 min sinon ; info trafic toutes les 10 min. Démarrage du suivi : données
+  de l'accueil de moins de 60 s réutilisées. Rafraîchissement manuel (accueil et suivi) : 30 s minimum entre deux
+  appels (anti-rebond, simple recalcul en dessous).
 
 ## 5. Modèle de données (esquisse)
 

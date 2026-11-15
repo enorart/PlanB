@@ -101,10 +101,37 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /**
-     * Bouton « Rafraîchir » : interroge toujours l'API (jamais sans clé PRIM : l'appel échouerait).
-     * Coût : 1 appel stop-monitoring par gare et 1 appel Navitia par ligne du déplacement.
+     * Bouton « Rafraîchir » ou geste « tirer vers le bas ». Anti-rebond : si les données couvrent le déplacement et ont
+     * moins de [MANUAL_MIN_INTERVAL], on recalcule seulement (l'heure a avancé), sans appel.
      */
     fun refresh() {
+        val journey = _state.value.journey ?: return
+        val current = snapshot
+        val traffic = disruptions
+        if (current != null && current.canServe(journey, container.clock.instant(), MANUAL_MIN_INTERVAL) &&
+            traffic != null && traffic.covers(journey)
+        ) {
+            compute(journey, current)
+        } else {
+            fetch()
+        }
+    }
+
+    /**
+     * Données de l'accueil encore assez récentes pour démarrer un suivi sans nouvel appel (moins de 60 s) ;
+     * null sinon. Le suivi vérifie lui-même qu'elles couvrent ses gares et ses lignes.
+     */
+    fun freshData(): Pair<PassagesSnapshot, DisruptionsSnapshot?>? {
+        val current = snapshot ?: return null
+        val age = Duration.between(current.fetchedAt, container.clock.instant())
+        return if (age <= SNAPSHOT_MAX_AGE) current to disruptions else null
+    }
+
+    /**
+     * Interroge l'API (jamais sans clé PRIM : l'appel échouerait).
+     * Coût : 1 appel stop-monitoring par gare et 1 appel Navitia par ligne du déplacement.
+     */
+    private fun fetch() {
         val journey = _state.value.journey ?: return
         if (_state.value.loading || container.apiKeyStore.apiKey.value == null) return
         _state.update { it.copy(loading = true) }
@@ -121,7 +148,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 compute(current, fresh)
             } else {
                 _state.update { it.copy(loading = false) }
-                refresh()
+                fetch()
             }
         }
     }
@@ -146,7 +173,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         ) {
             compute(journey, current)
         } else {
-            refresh()
+            fetch()
         }
     }
 
@@ -182,5 +209,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private companion object {
         /** Durée de validité des données temps réel (CLAUDE.md : cache 30 à 60 s). */
         val SNAPSHOT_MAX_AGE: Duration = Duration.ofSeconds(60)
+
+        /** Anti-rebond du rafraîchissement manuel. */
+        val MANUAL_MIN_INTERVAL: Duration = Duration.ofSeconds(30)
     }
 }

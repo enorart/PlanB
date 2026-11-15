@@ -10,7 +10,9 @@ import com.example.core.model.Segment
 import com.example.core.model.TrackedTrip
 import com.example.core.model.TripChange
 import com.example.core.model.Visit
+import com.example.core.source.DisruptionsSnapshot
 import com.example.core.source.DisruptionsSource
+import com.example.core.source.PassagesSnapshot
 import com.example.core.source.PassagesSource
 import com.example.core.source.TrackedTripRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -204,6 +206,56 @@ class TripTrackingControllerTest {
         assertEquals(3, passages.calls.size)
     }
 
+    private fun TestScope.startedWith(seed: PassagesSnapshot?, traffic: DisruptionsSnapshot? = null): TripTrackingController {
+        val c = controller()
+        val itinerary = planner.plan(option, visits, clock.instant(), maxItineraries = 1).itineraries.single()
+        c.start("aller", option, itinerary, seed, traffic)
+        runCurrent()
+        return c
+    }
+
+    @Test
+    fun `demarrage - donnees de l'accueil de moins de 60 s reutilisees, aucun appel`() = runTest(StandardTestDispatcher()) {
+        val seed = PassagesSnapshot(visits, emptyMap(), t("07:44"))
+        val trafficSeed = DisruptionsSnapshot(mapOf("L1" to emptyList(), "L2" to emptyList()), emptyMap(), t("07:44"))
+        val c = startedWith(seed, trafficSeed)
+        assertTrue(passages.calls.isEmpty())
+        assertTrue(traffic.calls.isEmpty())
+        assertEquals(t("07:44"), c.state.value!!.fetchedAt)
+        assertEquals(listOf("t1", "d2"), c.state.value!!.status.itinerary.rideLegs.map { it.journeyRef })
+        // Données réutilisées une seule fois : le rafraîchissement suivant interroge l'API.
+        clock.now = t("07:50")
+        c.refresh()
+        runCurrent()
+        assertEquals(setOf(A, B, C), passages.calls.toSet())
+    }
+
+    @Test
+    fun `demarrage - donnees de l'accueil trop anciennes ou incompletes, appel`() = runTest(StandardTestDispatcher()) {
+        // Plus de 60 s (07:43 → 07:45).
+        startedWith(PassagesSnapshot(visits, emptyMap(), t("07:43")))
+        assertEquals(3, passages.calls.size)
+        passages.calls.clear()
+        // Une gare en erreur dans les données de l'accueil : on interroge.
+        startedWith(PassagesSnapshot(visits - C, mapOf(C to "Réseau indisponible"), t("07:45")))
+        assertEquals(3, passages.calls.size)
+    }
+
+    @Test
+    fun `rafraichissement manuel - anti-rebond de 30 s, recalcul sans appel`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        passages.calls.clear()
+        clock.now = Instant.parse("2026-11-09T07:45:29Z")
+        c.refresh()
+        runCurrent()
+        assertTrue(passages.calls.isEmpty())
+        assertNotNull(c.state.value)
+        clock.now = Instant.parse("2026-11-09T07:45:30Z")
+        c.refresh()
+        runCurrent()
+        assertEquals(3, passages.calls.size)
+    }
+
     @Test
     fun `cadence - rapide a l'approche d'un depart ou d'une correspondance, lente sinon`() = runTest(StandardTestDispatcher()) {
         val c = started()
@@ -213,5 +265,9 @@ class TripTrackingControllerTest {
         // Dans L1 (08:10), arrivée à B 08:30 suivie d'une correspondance : rapide à partir de 08:25.
         assertEquals(TripTrackingController.SLOW, TripTrackingController.nextRefreshDelay(status, t("08:10")))
         assertEquals(TripTrackingController.FAST, TripTrackingController.nextRefreshDelay(status, t("08:26")))
+        // 07:52 : départ 08:00, fenêtre d'approche à 07:55 → réveil dans 3 min, pas 5.
+        assertEquals(Duration.ofMinutes(3), TripTrackingController.nextRefreshDelay(status, t("07:52")))
+        // 07:54 : à 1 min de la fenêtre → 1 min (jamais moins que le rythme rapide).
+        assertEquals(TripTrackingController.FAST, TripTrackingController.nextRefreshDelay(status, Instant.parse("2026-11-09T07:54:30Z")))
     }
 }

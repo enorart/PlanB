@@ -12,6 +12,7 @@ import com.example.core.model.TrackedTrip
 import com.example.core.model.TripChange
 import com.example.core.source.DisruptionsSnapshot
 import com.example.core.source.DisruptionsSource
+import com.example.core.source.PassagesSnapshot
 import com.example.core.source.PassagesSource
 import com.example.core.source.TrackedTripRepository
 import com.example.core.source.fetchDisruptions
@@ -52,9 +53,10 @@ data class TrackingState(
  * Suivi du trajet en cours, partagé par toute l'application (écran, notification, service) : un seul suivi à la fois,
  * enregistré à chaque calcul pour survivre à l'arrêt de l'application.
  *
- * Coût : seules les gares encore utiles sont interrogées ([TripTracker.remainingStopRefs]), toutes les 60 s à
- * l'approche d'un départ, toutes les 3 min sinon, sans aucun appel pendant la marche finale ; info trafic des lignes
- * restantes au démarrage puis toutes les 10 min.
+ * Coût : seules les gares encore utiles sont interrogées ([TripTracker.remainingStopRefs]), toutes les 60 s dans les
+ * 5 min qui précèdent un départ ou une correspondance, toutes les 5 min sinon, sans aucun appel pendant la marche
+ * finale ; info trafic des lignes restantes au démarrage puis toutes les 10 min. Au démarrage, les données de l'accueil
+ * de moins de 60 s sont réutilisées ; un rafraîchissement manuel moins de 30 s après le précédent ne coûte rien.
  */
 class TripTrackingController(
     private val tracker: TripTracker,
@@ -79,6 +81,9 @@ class TripTrackingController(
     private var loop: Job? = null
     private var lastDisruptions: DisruptionsSnapshot? = null
 
+    /** Données de l'accueil passées au démarrage : servent au premier calcul au lieu d'un appel (si assez récentes). */
+    private var seed: PassagesSnapshot? = null
+
     /** Relit le suivi enregistré (au démarrage de l'application) et reprend les rafraîchissements. */
     fun restore() {
         scope.launch {
@@ -89,18 +94,29 @@ class TripTrackingController(
         }
     }
 
-    /** « Suivre ce trajet » : remplace un éventuel suivi en cours. */
-    fun start(journeyId: String, option: RouteOption, itinerary: Itinerary) =
-        resume(tracker.start(journeyId, option, itinerary, clock.instant()))
+    /**
+     * « Suivre ce trajet » : remplace un éventuel suivi en cours. [passagesSeed] / [trafficSeed] : données de l'accueil,
+     * réutilisées pour le premier calcul si elles ont moins de [SEED_MAX_AGE] et couvrent les gares (lignes) utiles.
+     */
+    fun start(
+        journeyId: String,
+        option: RouteOption,
+        itinerary: Itinerary,
+        passagesSeed: PassagesSnapshot? = null,
+        trafficSeed: DisruptionsSnapshot? = null,
+    ) = resume(tracker.start(journeyId, option, itinerary, clock.instant()), passagesSeed, trafficSeed)
 
     /**
      * Rattrapage (« Déjà en route ? ») : suit un trajet conseillé plus tôt par l'accueil (historique du rattrapage),
      * déjà commencé. Le calcul reprend les trains choisis à l'époque : un train parti est retrouvé à sa gare de descente.
      */
-    fun resume(trip: TrackedTrip) {
+    fun resume(trip: TrackedTrip, passagesSeed: PassagesSnapshot? = null, trafficSeed: DisruptionsSnapshot? = null) {
         val now = clock.instant()
         val started = trip.copy(startedAt = now)
-        lastDisruptions = null
+        seed = passagesSeed?.takeIf { it.isFresh(now) }
+        // Info trafic de l'accueil : la prochaine lecture aura lieu 10 min après la sienne.
+        val lines = tracker.remainingLineRefs(started, now)
+        lastDisruptions = trafficSeed?.takeIf { it.isFresh(now) && lines.all { l -> l in it.byLine } }
         // Enregistré au premier rafraîchissement (lancé aussitôt).
         _state.value = TrackingState(tracker.track(started, emptyMap(), now))
         runLoop()
@@ -114,9 +130,24 @@ class TripTrackingController(
         runLoop()
     }
 
-    /** Rafraîchissement demandé (geste « tirer vers le bas ») : relance la boucle immédiatement. */
+    /**
+     * Rafraîchissement demandé (geste « tirer vers le bas ») : relance la boucle immédiatement, sauf si les données ont
+     * moins de [MANUAL_MIN_INTERVAL] (anti-rebond) ; le trajet est alors seulement recalculé, sans appel.
+     */
     fun refresh() {
-        if (_state.value != null) runLoop()
+        val current = _state.value ?: return
+        val fetchedAt = current.fetchedAt
+        if (fetchedAt != null && Duration.between(fetchedAt, clock.instant()) < MANUAL_MIN_INTERVAL) {
+            scope.launch { recomputeLocally() }
+        } else {
+            runLoop()
+        }
+    }
+
+    /** Recalcul sans appel (les dernières valeurs connues sont gardées) : l'heure a avancé, la phase peut changer. */
+    private suspend fun recomputeLocally() = mutex.withLock {
+        val current = _state.value ?: return@withLock
+        publish(tracker.track(current.status.trip, emptyMap(), clock.instant()), current.fetchedAt, current.stopErrors)
     }
 
     fun stop() {
@@ -150,7 +181,14 @@ class TripTrackingController(
 
         if (stops.isNotEmpty() || trafficDue) _state.update { it?.copy(loading = true) }
         val traffic = if (trafficDue) scope.async { disruptions.fetchDisruptions(lines, clock) } else null
-        val snapshot = if (stops.isNotEmpty()) passages.fetchSnapshot(stops, clock) else null
+        // Données de l'accueil (une seule fois, au démarrage) si elles couvrent toutes les gares utiles.
+        val reused = seed?.takeIf { s -> s.isFresh(now) && stops.all { it in s.visitsByStop } }
+        seed = null
+        val snapshot = when {
+            stops.isEmpty() -> null
+            reused != null -> reused
+            else -> passages.fetchSnapshot(stops, clock)
+        }
         traffic?.await()?.let { lastDisruptions = it }
 
         // Le suivi a pu être arrêté ou remplacé pendant les appels.
@@ -196,21 +234,36 @@ class TripTrackingController(
     companion object {
         val TRAFFIC_EVERY: Duration = Duration.ofMinutes(10)
         val FAST: Duration = Duration.ofSeconds(60)
-        val SLOW: Duration = Duration.ofMinutes(3)
+        val SLOW: Duration = Duration.ofMinutes(5)
+
+        /** Données de l'accueil réutilisées au démarrage du suivi si elles ont moins de cet âge. */
+        val SEED_MAX_AGE: Duration = Duration.ofSeconds(60)
+
+        /** Anti-rebond : intervalle minimal entre deux rafraîchissements manuels. */
+        val MANUAL_MIN_INTERVAL: Duration = Duration.ofSeconds(30)
 
         /** À moins de ce délai d'un départ (ou d'une arrivée suivie d'une correspondance), rafraîchir vite. */
         val APPROACH: Duration = Duration.ofMinutes(5)
 
         /**
          * Délai avant le prochain rafraîchissement : rapide à l'approche d'un moment où la correspondance se joue
-         * (départ d'un train pas encore pris, arrivée d'un train suivi d'un autre), lent sinon.
+         * (départ d'un train pas encore pris, arrivée d'un train suivi d'un autre), lent sinon. Le délai lent est raccourci
+         * pour se réveiller au début de la fenêtre d'approche (sinon on pourrait y entrer avec une seule minute d'avance).
          */
         fun nextRefreshDelay(status: TripStatus, now: Instant): Duration {
             val rides = status.itinerary.rideLegs
             val keyMoments = rides.filter { it.departure > now }.map { it.departure } +
                 rides.dropLast(1).filter { it.arrival > now }.map { it.arrival }
             val soonest = keyMoments.minOrNull() ?: return if (status.phase == TripPhase.ARRIVED) FAST else SLOW
-            return if (Duration.between(now, soonest) <= APPROACH) FAST else SLOW
+            val untilApproach = Duration.between(now, soonest) - APPROACH
+            return when {
+                untilApproach <= Duration.ZERO -> FAST
+                untilApproach < SLOW -> maxOf(untilApproach, FAST)
+                else -> SLOW
+            }
         }
+
+        private fun PassagesSnapshot.isFresh(now: Instant) = Duration.between(fetchedAt, now) <= SEED_MAX_AGE
+        private fun DisruptionsSnapshot.isFresh(now: Instant) = Duration.between(fetchedAt, now) <= SEED_MAX_AGE
     }
 }

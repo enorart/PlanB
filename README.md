@@ -352,8 +352,10 @@ et ses heures prévues (`TrackedTrip`, fichier `files/tracked_trip.json`). À ch
 
 Coût : seules les gares encore utiles sont interrogées (gare de descente du train en cours, montée et descente des
 suivants), toutes les 60 s dans les 5 min avant un départ ou une arrivée suivie d'une correspondance, toutes les
-3 min sinon, aucun appel pendant la marche finale ; info trafic des lignes restantes au démarrage puis toutes les
-10 min. Ordre de grandeur : 50 à 80 appels stop-monitoring pour un trajet d'1 h.
+5 min sinon, aucun appel pendant la marche finale ; info
+trafic des lignes restantes au démarrage puis toutes les 10 min.
+- Démarrage : les données de l'accueil de moins de 60 s (gares et info trafic) servent au premier calcul, sans appel.
+- Rafraîchissement manuel (accueil et suivi) : 30 s minimum entre deux appels ; en dessous, simple recalcul sans appel.
 
 ### API PRIM
 
