@@ -35,8 +35,12 @@ val Journey.lineRefs: Set<String>
  * Interroge chaque ligne du déplacement une seule fois (en parallèle). Une ligne en échec n'empêche pas les autres :
  * son erreur est reportée dans [DisruptionsSnapshot.errors].
  */
-suspend fun DisruptionsSource.fetchDisruptions(journey: Journey, clock: Clock): DisruptionsSnapshot = coroutineScope {
-    val results = journey.lineRefs.map { ref ->
+suspend fun DisruptionsSource.fetchDisruptions(journey: Journey, clock: Clock): DisruptionsSnapshot =
+    fetchDisruptions(journey.lineRefs, clock)
+
+/** Info trafic des lignes [lineRefs] (ex. les lignes restantes d'un trajet suivi), comme ci-dessus. */
+suspend fun DisruptionsSource.fetchDisruptions(lineRefs: Set<String>, clock: Clock): DisruptionsSnapshot = coroutineScope {
+    val results = lineRefs.map { ref ->
         async {
             ref to try {
                 Result.success(lineReports(ref))

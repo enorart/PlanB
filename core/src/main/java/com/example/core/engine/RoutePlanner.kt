@@ -170,7 +170,7 @@ class RoutePlanner(
     }
 
     /** Ajoute le départ qui suit celui-ci parmi [candidates] (mêmes règles : bon sens, non annulé, dessert la descente). */
-    private fun Leg.RideLeg.withNextFrom(candidates: Sequence<Leg.RideLeg>): Leg.RideLeg {
+    internal fun Leg.RideLeg.withNextFrom(candidates: Sequence<Leg.RideLeg>): Leg.RideLeg {
         val following = candidates.firstOrNull { it.departure > departure } ?: return this
         return copy(next = NextDeparture(following.departure, following.departureEstimated))
     }
@@ -180,7 +180,7 @@ class RoutePlanner(
      * « rester à bord » : pas de marge de correspondance, l'attente est le temps d'arrêt en gare.
      * Ex. : le samedi, le H de Taverny s'arrête aussi à Saint-Denis → inutile de changer à Épinay.
      */
-    private fun stayOnBoardLeg(data: RideData, previous: Leg.RideLeg): Leg.RideLeg? {
+    internal fun stayOnBoardLeg(data: RideData, previous: Leg.RideLeg): Leg.RideLeg? {
         val journeyRef = previous.journeyRef ?: return null
         // Uniquement si l'arrêt est CONFIRMÉ en temps réel : rester à bord d'un train qui, finalement,
         // ne s'arrête pas (ex. H de Taverny en semaine à Saint-Denis) ferait rater la destination.
@@ -197,7 +197,7 @@ class RoutePlanner(
      * une marge de 5 min signifie « 5 minutes d'horloge » (arrivée 18:02:10 → prêt à 18:07:00),
      * cohérent avec l'affichage HH:mm. La marge étant volontairement large, ces secondes sont absorbées.
      */
-    private fun readyAfterTransfer(arrival: Instant, margin: Duration): Instant {
+    internal fun readyAfterTransfer(arrival: Instant, margin: Duration): Instant {
         val base = if (roundArrivalToMinute) arrival.truncatedTo(ChronoUnit.MINUTES) else arrival
         return maxOf(arrival, base + margin) // jamais prêt avant d'être arrivé
     }
@@ -207,7 +207,7 @@ class RoutePlanner(
      * prêt (index de la descente, sens prouvés, fréquence observée). Les départs possibles à partir d'une heure donnée
      * en sont déduits ([candidateLegs]).
      */
-    private inner class RideData(private val ride: Segment.Ride, visitsByStop: Map<String, List<Visit>>) {
+    internal inner class RideData(private val ride: Segment.Ride, visitsByStop: Map<String, List<Visit>>) {
         /** Passages de la ligne à la montée, y compris annulés ou déjà partis (preuves de sens). */
         private val lineVisits = visitsByStop[ride.boardStopRef].orEmpty().filter { it.lineRef == ride.lineRef }
 
@@ -219,6 +219,12 @@ class RoutePlanner(
 
         private val alightVisits = visitsByStop[ride.alightStopRef].orEmpty().filter { it.lineRef == ride.lineRef }
         private val alightByJourney = alightVisits.filter { it.journeyRef != null }.associateBy { it.journeyRef }
+
+        /** Passage du train [journeyRef] à l'arrêt de descente (null s'il n'y est pas ou plus listé). */
+        fun alightVisit(journeyRef: String): Visit? = alightByJourney[journeyRef]
+
+        /** Passage du train [journeyRef] à l'arrêt de montée (null s'il n'y est pas ou plus listé). */
+        fun boardVisit(journeyRef: String): Visit? = lineVisits.firstOrNull { it.journeyRef == journeyRef }
 
         // Horizon calculé sur les ARRIVÉES uniquement : à un terminus (ex. M14 à Pleyel), les départs
         // listés ne disent rien des trains qui arrivent.
