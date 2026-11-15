@@ -70,4 +70,34 @@ class TrackingFixturesTest {
         assertTrue(s.trip.changes.isEmpty())
         assertNull(s.problem)
     }
+
+    private val later = snapshot("1657", Stops.GARE_DU_NORD to "gare-du-nord")
+    private val arrived = snapshot("1706", Stops.GARE_DU_NORD to "gare-du-nord")
+
+    @Test
+    fun `constat - un train arrive n'est plus liste a sa gare de descente`() {
+        val ref = "67c-4953-a8ff-2634b313dacd"
+        assertEquals(utc("17:03:28"), later.getValue(Stops.GARE_DU_NORD).single { it.journeyRef!!.contains(ref) }.arrivalTime)
+        assertTrue(arrived.getValue(Stops.GARE_DU_NORD).none { it.journeyRef!!.contains(ref) })
+    }
+
+    @Test
+    fun `suivi jusqu'a l'arrivee - derniere arrivee connue gardee quand le train disparait`() {
+        val itinerary = planner.plan(option, before, utc("16:16:00"), maxItineraries = 1).itineraries.single()
+        var trip = tracker.start("aller", option, itinerary, utc("16:16:00"))
+        trip = tracker.track(trip, during.filterKeys { it == Stops.GARE_DU_NORD }, utc("16:34:00")).trip
+        // 16:57 : le retard s'est résorbé, arrivée annoncée à 17:03:28.
+        trip = tracker.track(trip, later, utc("16:57:00")).trip
+        assertEquals(utc("17:03:28"), trip.rides.single().arrival)
+
+        // 17:06 : le train est arrivé et n'est plus listé ; l'arrivée connue est gardée, rien n'est remplacé.
+        val s = tracker.track(trip, arrived, utc("17:06:00"))
+        assertEquals(TripPhase.ARRIVED, s.phase)
+        assertEquals(utc("17:03:28"), s.itinerary.arrival)
+        assertTrue(s.trip.changes.isEmpty())
+        assertNull(s.problem)
+        assertTrue(tracker.remainingStopRefs(s.trip, utc("17:06:00")).isEmpty())
+        // Fin du suivi 10 min après l'arrivée.
+        assertTrue(!s.finished && tracker.track(s.trip, emptyMap(), utc("17:13:28")).finished)
+    }
 }
