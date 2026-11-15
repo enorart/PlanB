@@ -1,7 +1,6 @@
 package com.example.planb
 
 import android.Manifest
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -206,7 +205,8 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
         onConfigure = { navigator.navigate(Screen.NewJourney(createRequest(JourneyRole.OUTBOUND, state.journeys))) },
         onTrack = { plan, itinerary ->
             val journey = state.journey ?: return@HomeScreen
-            if (!TrackingNotifications.allowed(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // allowed() est toujours vrai avant Android 13 : la demande n'a lieu qu'à partir d'Android 13.
+            if (!TrackingNotifications.allowed(context)) {
                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             container.tracking.start(journey.id, plan.option, itinerary)

@@ -28,7 +28,6 @@ internal object TrackingNotifications {
     private const val CHANNEL_ALERTS = "tracking_alerts"
 
     fun createChannels(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ONGOING, "Trajet en cours", NotificationManager.IMPORTANCE_LOW).apply {

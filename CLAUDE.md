@@ -265,6 +265,10 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 
 - Code et identifiants en anglais ; textes affichés et commentaires métier en français.
 - Petits commits, un sujet par commit.
+- **Git : user fait lui-même les commits et les branches.** Claude Code ne lance jamais `git commit`,
+  `git switch -c`, `git checkout -b`, `git branch`, `git push`, ni aucune commande qui modifie l'historique ou les
+  branches, même si un plan validé prévoit « un commit par étape ». Il laisse les modifications dans la copie de
+  travail et peut proposer des messages de commit.
 - Ne pas ajouter de dépendance sans justification.
 - Toute ambiguïté sur les données PRIM : inspecter une vraie réponse plutôt que deviner.
 
