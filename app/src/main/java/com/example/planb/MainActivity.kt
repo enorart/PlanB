@@ -1,9 +1,13 @@
 package com.example.planb
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,8 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -42,6 +50,9 @@ import com.example.planb.settings.OptionEditorScreen
 import com.example.planb.settings.OptionEditorViewModel
 import com.example.planb.settings.JourneysViewModel
 import com.example.planb.settings.addOptionsRequest
+import com.example.planb.tracking.TrackingNotifications
+import com.example.planb.tracking.TrackingScreen
+import com.example.planb.tracking.TripTrackingService
 import com.example.planb.settings.createRequest
 import com.example.planb.ui.createLabel
 import com.example.planb.ui.theme.PlanBTheme
@@ -82,6 +93,12 @@ private fun OnboardingRoute(container: AppContainer) {
 private fun PlanBApp(container: AppContainer) {
     val navigator: AppNavigator = viewModel()
     val stack by navigator.stack.collectAsState()
+    // Suivi en cours (nouveau, ou repris à l'ouverture de l'app) : service au premier plan et notification.
+    val trackingActive = container.tracking.state.collectAsState().value != null
+    val context = LocalContext.current
+    LaunchedEffect(trackingActive) {
+        if (trackingActive) TripTrackingService.start(context)
+    }
     val screen = stack.last()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -156,15 +173,47 @@ private fun Screen.title(): String = when (this) {
     is Screen.EditOption -> if (optionId == null) "Nouvelle option" else "Modifier l'option"
 }
 
+/**
+ * Accueil : « Trajet en cours » tant qu'un suivi est actif (avec « Voir les autres options »), sinon « Prochains
+ * départs ». « Suivre ce trajet » demande la permission des notifications la première fois (Android 13+) ; refusée,
+ * le suivi fonctionne quand même dans l'application.
+ */
 @Composable
 private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier: Modifier) {
     val vm: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(container) } })
     val state by vm.state.collectAsState()
+    val tracking by container.tracking.state.collectAsState()
+    var showOptions by rememberSaveable { mutableStateOf(false) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val context = LocalContext.current
+
+    val current = tracking
+    if (current != null && !showOptions) {
+        TrackingScreen(
+            current,
+            onRefresh = container.tracking::refresh,
+            onMissed = container.tracking::markMissed,
+            onStop = container.tracking::stop,
+            onShowOptions = { showOptions = true },
+            modifier = modifier,
+        )
+        return
+    }
     HomeScreen(
         state,
         onRefresh = vm::refresh,
         onSelectJourney = vm::selectJourney,
         onConfigure = { navigator.navigate(Screen.NewJourney(createRequest(JourneyRole.OUTBOUND, state.journeys))) },
+        onTrack = { plan, itinerary ->
+            val journey = state.journey ?: return@HomeScreen
+            if (!TrackingNotifications.allowed(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            container.tracking.start(journey.id, plan.option, itinerary)
+            showOptions = false
+        },
+        tracking = current,
+        onOpenTracking = { showOptions = false },
         modifier = modifier,
     )
 }

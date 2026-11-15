@@ -3,11 +3,13 @@ package com.example.planb
 import android.app.Application
 import android.content.Context
 import com.example.core.config.FileJourneyRepository
+import com.example.core.config.FileTrackedTripRepository
 import com.example.core.config.JourneyStore
 import com.example.core.engine.AlertFilter
 import com.example.core.engine.OptionSelector
 import com.example.core.engine.RoutePlanner
 import com.example.core.engine.SelectionCriterion
+import com.example.core.engine.TripTracker
 import com.example.core.source.CachingTripSearch
 import com.example.core.source.DisruptionsSource
 import com.example.core.source.JourneyRepository
@@ -15,9 +17,13 @@ import com.example.core.source.PassagesSource
 import com.example.core.source.TripSearchSource
 import com.example.planb.preferences.ApiKeyStore
 import com.example.planb.preferences.KeystoreApiKeyStore
+import com.example.planb.tracking.TripTrackingController
 import com.example.prim.ApiKeyProvider
 import com.example.prim.NavitiaClient
 import com.example.prim.PrimClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.time.Clock
 
@@ -66,6 +72,23 @@ class AppContainer(context: Context) {
      * qu'en correspondance). Alternative : SelectionCriterion.EARLIEST_ARRIVAL.
      */
     val selector = OptionSelector(SelectionCriterion.SHORTEST_DURATION)
+
+    /** Portée de l'application : vit autant que le processus (le service de suivi le garde en vie). */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Trajet suivi (« Suivre ce trajet »), partagé par l'écran et la notification. Enregistré dans
+     * `files/tracked_trip.json` : un suivi en cours reprend après l'arrêt de l'application.
+     */
+    val tracking = TripTrackingController(
+        tracker = TripTracker(planner),
+        repository = FileTrackedTripRepository(File(context.filesDir, "tracked_trip.json")),
+        passages = passagesSource,
+        disruptions = disruptionsSource,
+        alertFilter = alertFilter,
+        clock = clock,
+        scope = appScope,
+    ).also { it.restore() }
 }
 
 class PlanBApplication : Application() {

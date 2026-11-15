@@ -3,6 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Suivi du trajet en cours : service au premier plan et notification « Trajet en cours ». -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".PlanBApplication"
@@ -26,6 +30,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Type specialUse : aucune localisation utilisée, seulement les horaires temps réel des gares du trajet. -->
+        <service
+            android:name=".tracking.TripTrackingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Suivi en temps réel du trajet en transports en commun choisi par l'utilisateur (retards, correspondances, trains supprimés), jusqu'à l'arrivée." />
+        </service>
     </application>
 
 </manifest>

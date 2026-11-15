@@ -1,7 +1,9 @@
 package com.example.planb.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -33,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.core.engine.Alert
 import com.example.core.engine.Recommendation
@@ -41,6 +45,8 @@ import com.example.core.model.Journey
 import com.example.core.model.OptionPlan
 import com.example.core.model.PlanStatus
 import com.example.core.config.JourneyRole
+import com.example.planb.tracking.TrackingState
+import com.example.planb.tracking.notificationTitle
 import com.example.planb.ui.PARIS
 import com.example.planb.ui.createLabel
 import com.example.planb.ui.hhmm
@@ -61,10 +67,14 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onSelectJourney: (Journey) -> Unit,
     onConfigure: () -> Unit,
+    onTrack: (OptionPlan, Itinerary) -> Unit,
     modifier: Modifier = Modifier,
+    /** Suivi en cours : bandeau en haut de l'écran, et l'option suivie n'a plus de bouton « Suivre ». */
+    tracking: TrackingState? = null,
+    onOpenTracking: () -> Unit = {},
 ) {
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = modifier) {
-        HomeContent(state, onRefresh, onSelectJourney, onConfigure)
+        HomeContent(state, onRefresh, onSelectJourney, onConfigure, onTrack, tracking, onOpenTracking)
     }
 }
 
@@ -74,7 +84,11 @@ private fun HomeContent(
     onRefresh: () -> Unit,
     onSelectJourney: (Journey) -> Unit,
     onConfigure: () -> Unit,
+    onTrack: (OptionPlan, Itinerary) -> Unit,
+    tracking: TrackingState?,
+    onOpenTracking: () -> Unit,
 ) {
+    val trackedOptionId = tracking?.status?.trip?.option?.id
     var sheet by remember { mutableStateOf<AlertSheetContent?>(null) }
     val alerts = state.alerts
     val now = state.fetchedAt ?: Instant.now()
@@ -104,6 +118,7 @@ private fun HomeContent(
             }
             return@LazyColumn
         }
+        tracking?.let { item { TrackingBanner(it, onOpenTracking) } }
         item {
             if (state.journeys.size > 1) JourneySelector(state.journeys, journey, onSelectJourney)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +138,10 @@ private fun HomeContent(
         item {
             val rec = state.recommendation
             val recAlerts = rec?.let { alerts.byOption[it.plan.option.id] }.orEmpty()
-            RecommendationCard(rec, loading = state.loading, alerts = recAlerts) {
+            RecommendationCard(
+                rec, loading = state.loading, alerts = recAlerts,
+                onTrack = rec?.takeIf { it.plan.option.id != trackedOptionId }?.let { r -> { onTrack(r.plan, r.itinerary) } },
+            ) {
                 sheet = AlertSheetContent("Info trafic · ${rec?.plan?.option?.name}", recAlerts)
             }
         }
@@ -141,7 +159,11 @@ private fun HomeContent(
         }
         items(state.plans, key = { it.option.id }) { plan ->
             val optionAlerts = alerts.byOption[plan.option.id].orEmpty()
-            OptionCard(plan, recommended = plan == state.recommendation?.plan, alerts = optionAlerts) {
+            OptionCard(
+                plan, recommended = plan == state.recommendation?.plan, alerts = optionAlerts,
+                tracked = plan.option.id == trackedOptionId,
+                onTrack = { onTrack(plan, it) },
+            ) {
                 sheet = AlertSheetContent("Info trafic · ${plan.option.name}", optionAlerts)
             }
         }
@@ -164,7 +186,14 @@ private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect
 }
 
 @Composable
-private fun RecommendationCard(rec: Recommendation?, loading: Boolean, alerts: List<Alert>, onAlerts: () -> Unit) {
+private fun RecommendationCard(
+    rec: Recommendation?,
+    loading: Boolean,
+    alerts: List<Alert>,
+    /** Null : option déjà suivie (pas de bouton). */
+    onTrack: (() -> Unit)?,
+    onAlerts: () -> Unit,
+) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -184,6 +213,7 @@ private fun RecommendationCard(rec: Recommendation?, loading: Boolean, alerts: L
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     AlertBanner(alerts, onAlerts)
+                    onTrack?.let { Button(onClick = it) { Text(TRACK_LABEL) } }
                 }
                 loading -> Text("Calcul en cours…")
                 else -> Text("Aucune option possible pour le moment.", color = MaterialTheme.colorScheme.error)
@@ -198,7 +228,14 @@ private fun RecommendationCard(rec: Recommendation?, loading: Boolean, alerts: L
  * (clé = id de l'option) lors des rafraîchissements et de la rotation de l'écran.
  */
 @Composable
-private fun OptionCard(plan: OptionPlan, recommended: Boolean, alerts: List<Alert>, onAlerts: () -> Unit) {
+private fun OptionCard(
+    plan: OptionPlan,
+    recommended: Boolean,
+    alerts: List<Alert>,
+    tracked: Boolean,
+    onTrack: (Itinerary) -> Unit,
+    onAlerts: () -> Unit,
+) {
     var expanded by rememberSaveable(plan.option.id) { mutableStateOf(false) }
     val itinerary = plan.itineraries.firstOrNull()
     Card(
@@ -212,6 +249,9 @@ private fun OptionCard(plan: OptionPlan, recommended: Boolean, alerts: List<Aler
                     Text(plan.option.name, style = MaterialTheme.typography.titleLarge)
                     if (recommended) {
                         Text("Recommandée", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (tracked) {
+                        Text("Suivi en cours", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
                 StatusBadge(plan.status)
@@ -227,7 +267,16 @@ private fun OptionCard(plan: OptionPlan, recommended: Boolean, alerts: List<Aler
                     )
                     Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                AnimatedVisibility(visible = expanded) { ItineraryDetail(itinerary) }
+                AnimatedVisibility(visible = expanded) {
+                    Column {
+                        ItineraryDetail(itinerary)
+                        if (!tracked) {
+                            OutlinedButton(onClick = { onTrack(itinerary) }, modifier = Modifier.padding(top = 8.dp)) {
+                                Text(TRACK_LABEL)
+                            }
+                        }
+                    }
+                }
             }
             plan.problems.forEach {
                 Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -235,6 +284,26 @@ private fun OptionCard(plan: OptionPlan, recommended: Boolean, alerts: List<Aler
         }
     }
 }
+
+/** Rappel du trajet suivi, quand on consulte les autres options. */
+@Composable
+private fun TrackingBanner(tracking: TrackingState, onOpen: () -> Unit) {
+    val status = tracking.status
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Trajet en cours · ${status.trip.option.name}", style = MaterialTheme.typography.titleSmall)
+                Text(status.notificationTitle(), style = MaterialTheme.typography.bodyMedium)
+            }
+            Text("Voir", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+internal const val TRACK_LABEL = "Suivre ce trajet"
 
 @Composable
 private fun StatusBadge(status: PlanStatus) {
@@ -276,21 +345,41 @@ private fun DurationSummary(it: Itinerary) {
     }
 }
 
+/**
+ * Une étape de la chronologie. Suivi d'un trajet : [past] grise l'étape, [current] la surligne, [plannedTime] affiche
+ * l'heure prévue barrée sous l'heure actuelle.
+ */
 @Composable
-private fun TimelineRow(step: TimelineStep) {
-    val color = when (step.kind) {
-        StepKind.RIDE -> MaterialTheme.colorScheme.primary
-        StepKind.TRANSFER, StepKind.WAIT -> MaterialTheme.colorScheme.tertiary
-        StepKind.WALK -> MaterialTheme.colorScheme.onSurfaceVariant
-        StepKind.ARRIVAL -> MaterialTheme.colorScheme.onSurface
+internal fun TimelineRow(step: TimelineStep, past: Boolean = false, current: Boolean = false, plannedTime: Instant? = null) {
+    val color = when {
+        past -> MaterialTheme.colorScheme.outline
+        else -> when (step.kind) {
+            StepKind.RIDE -> MaterialTheme.colorScheme.primary
+            StepKind.TRANSFER, StepKind.WAIT -> MaterialTheme.colorScheme.tertiary
+            StepKind.WALK -> MaterialTheme.colorScheme.onSurfaceVariant
+            StepKind.ARRIVAL -> MaterialTheme.colorScheme.onSurface
+        }
     }
-    Row(Modifier.fillMaxWidth()) {
-        Text(
-            step.time.hhmm(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(52.dp),
-        )
+    val rowModifier = if (current) {
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)).padding(4.dp)
+    } else Modifier.fillMaxWidth()
+    Row(rowModifier) {
+        Column(Modifier.width(52.dp)) {
+            Text(
+                step.time.hhmm(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (past) MaterialTheme.colorScheme.outline else Color.Unspecified,
+            )
+            plannedTime?.let {
+                Text(
+                    it.hhmm(),
+                    style = MaterialTheme.typography.bodySmall,
+                    textDecoration = TextDecoration.LineThrough,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 buildString {
@@ -301,7 +390,9 @@ private fun TimelineRow(step: TimelineStep) {
                 fontWeight = FontWeight.SemiBold,
                 color = color,
             )
-            step.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            step.detail?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = if (past) MaterialTheme.colorScheme.outline else Color.Unspecified)
+            }
         }
     }
 }

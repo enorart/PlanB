@@ -1,0 +1,209 @@
+package com.example.planb.tracking
+
+import com.example.core.engine.Alert
+import com.example.core.engine.AlertFilter
+import com.example.core.engine.TripPhase
+import com.example.core.engine.TripStatus
+import com.example.core.engine.TripTracker
+import com.example.core.model.Itinerary
+import com.example.core.model.Journey
+import com.example.core.model.RouteOption
+import com.example.core.model.TrackedTrip
+import com.example.core.model.TripChange
+import com.example.core.source.DisruptionsSnapshot
+import com.example.core.source.DisruptionsSource
+import com.example.core.source.PassagesSource
+import com.example.core.source.TrackedTripRepository
+import com.example.core.source.fetchDisruptions
+import com.example.core.source.fetchSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+
+/** État du suivi affiché (écran « Trajet en cours » et notification). */
+data class TrackingState(
+    val status: TripStatus,
+    val loading: Boolean = false,
+    val fetchedAt: Instant? = null,
+    /** Gares en erreur au dernier rafraîchissement → message. */
+    val stopErrors: Map<String, String> = emptyMap(),
+    /** Info trafic sur le trajet (lignes restantes). */
+    val alerts: List<Alert> = emptyList(),
+    /** Info trafic sur les lignes restantes, sans preuve que le trajet est touché. */
+    val lineAlerts: List<Alert> = emptyList(),
+)
+
+/**
+ * Suivi du trajet en cours, partagé par toute l'application (écran, notification, service) : un seul suivi à la fois,
+ * enregistré à chaque calcul pour survivre à l'arrêt de l'application.
+ *
+ * Coût : seules les gares encore utiles sont interrogées ([TripTracker.remainingStopRefs]), toutes les 60 s à
+ * l'approche d'un départ, toutes les 3 min sinon, sans aucun appel pendant la marche finale ; info trafic des lignes
+ * restantes au démarrage puis toutes les 10 min.
+ */
+class TripTrackingController(
+    private val tracker: TripTracker,
+    private val repository: TrackedTripRepository,
+    private val passages: PassagesSource,
+    private val disruptions: DisruptionsSource,
+    private val alertFilter: AlertFilter,
+    private val clock: Clock,
+    private val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow<TrackingState?>(null)
+
+    /** Suivi en cours ; null s'il n'y en a pas. */
+    val state: StateFlow<TrackingState?> = _state.asStateFlow()
+
+    private val _changes = MutableSharedFlow<TripChange>(extraBufferCapacity = 8)
+
+    /** Changements de train détectés pendant le suivi (notification d'alerte). */
+    val changes: SharedFlow<TripChange> = _changes.asSharedFlow()
+
+    private val mutex = Mutex()
+    private var loop: Job? = null
+    private var lastDisruptions: DisruptionsSnapshot? = null
+
+    /** Relit le suivi enregistré (au démarrage de l'application) et reprend les rafraîchissements. */
+    fun restore() {
+        scope.launch {
+            val trip = repository.load() ?: return@launch
+            if (_state.value != null) return@launch
+            publish(tracker.track(trip, emptyMap(), clock.instant()))
+            if (_state.value != null) runLoop()
+        }
+    }
+
+    /** « Suivre ce trajet » : remplace un éventuel suivi en cours. */
+    fun start(journeyId: String, option: RouteOption, itinerary: Itinerary) {
+        val now = clock.instant()
+        val trip = tracker.start(journeyId, option, itinerary, now)
+        lastDisruptions = null
+        // Enregistré au premier rafraîchissement (lancé aussitôt).
+        _state.value = TrackingState(tracker.track(trip, emptyMap(), now))
+        runLoop()
+    }
+
+    /** « J'ai raté ce train » (segment [segmentIndex]) : un autre train est cherché aussitôt. */
+    fun markMissed(segmentIndex: Int) {
+        val current = _state.value ?: return
+        val trip = tracker.markMissed(current.status.trip, segmentIndex, clock.instant())
+        _state.value = current.copy(status = current.status.copy(trip = trip))
+        runLoop()
+    }
+
+    /** Rafraîchissement demandé (geste « tirer vers le bas ») : relance la boucle immédiatement. */
+    fun refresh() {
+        if (_state.value != null) runLoop()
+    }
+
+    fun stop() {
+        loop?.cancel()
+        loop = null
+        lastDisruptions = null
+        _state.value = null
+        // Après la boucle annulée : un rafraîchissement en cours ne peut pas réécrire le suivi.
+        scope.launch { mutex.withLock { repository.save(null) } }
+    }
+
+    private fun runLoop() {
+        loop?.cancel()
+        loop = scope.launch {
+            while (isActive) {
+                val wait = refreshOnce() ?: break
+                delay(wait.toMillis())
+            }
+        }
+    }
+
+    /** Un rafraîchissement ; renvoie le délai avant le suivant, ou null si le suivi est terminé. */
+    private suspend fun refreshOnce(): Duration? = mutex.withLock {
+        val current = _state.value ?: return null
+        val trip = current.status.trip
+        val now = clock.instant()
+        val stops = tracker.remainingStopRefs(trip, now)
+        val lines = tracker.remainingLineRefs(trip, now)
+        val trafficDue = lines.isNotEmpty() &&
+            lastDisruptions?.let { Duration.between(it.fetchedAt, now) >= TRAFFIC_EVERY } != false
+
+        if (stops.isNotEmpty() || trafficDue) _state.update { it?.copy(loading = true) }
+        val traffic = if (trafficDue) scope.async { disruptions.fetchDisruptions(lines, clock) } else null
+        val snapshot = if (stops.isNotEmpty()) passages.fetchSnapshot(stops, clock) else null
+        traffic?.await()?.let { lastDisruptions = it }
+
+        // Le suivi a pu être arrêté ou remplacé pendant les appels.
+        val latest = _state.value ?: return null
+        if (latest.status.trip.startedAt != trip.startedAt) return Duration.ZERO
+        val status = tracker.track(latest.status.trip, snapshot?.visitsByStop.orEmpty(), clock.instant())
+        publish(status, snapshot?.fetchedAt ?: latest.fetchedAt, snapshot?.errors ?: latest.stopErrors)
+        if (_state.value == null) return null
+        nextRefreshDelay(status, clock.instant())
+    }
+
+    /** Publie [status], signale les nouveaux changements, enregistre ; arrête le suivi s'il est terminé. */
+    private suspend fun publish(
+        status: TripStatus,
+        fetchedAt: Instant? = null,
+        stopErrors: Map<String, String> = emptyMap(),
+    ) {
+        if (status.finished) {
+            loop = null
+            _state.value = null
+            repository.save(null)
+            return
+        }
+        val previous = _state.value?.status?.trip
+        if (previous != null && previous.startedAt == status.trip.startedAt) {
+            status.trip.changes.drop(previous.changes.size).forEach { _changes.tryEmit(it) }
+        }
+        val alerts = lastDisruptions?.let {
+            val journey = Journey(status.trip.journeyId, status.trip.option.name, listOf(status.trip.option))
+            alertFilter.filter(journey, it, clock.instant())
+        }
+        _state.value = TrackingState(
+            status = status,
+            loading = false,
+            fetchedAt = fetchedAt,
+            stopErrors = stopErrors,
+            alerts = alerts?.byOption?.get(status.trip.option.id).orEmpty(),
+            lineAlerts = alerts?.onLines.orEmpty(),
+        )
+        repository.save(status.trip)
+    }
+
+    companion object {
+        val TRAFFIC_EVERY: Duration = Duration.ofMinutes(10)
+        val FAST: Duration = Duration.ofSeconds(60)
+        val SLOW: Duration = Duration.ofMinutes(3)
+
+        /** À moins de ce délai d'un départ (ou d'une arrivée suivie d'une correspondance), rafraîchir vite. */
+        val APPROACH: Duration = Duration.ofMinutes(5)
+
+        /**
+         * Délai avant le prochain rafraîchissement : rapide à l'approche d'un moment où la correspondance se joue
+         * (départ d'un train pas encore pris, arrivée d'un train suivi d'un autre), lent sinon.
+         */
+        fun nextRefreshDelay(status: TripStatus, now: Instant): Duration {
+            val rides = status.itinerary.rideLegs
+            val keyMoments = rides.filter { it.departure > now }.map { it.departure } +
+                rides.dropLast(1).filter { it.arrival > now }.map { it.arrival }
+            val soonest = keyMoments.minOrNull() ?: return if (status.phase == TripPhase.ARRIVED) FAST else SLOW
+            return if (Duration.between(now, soonest) <= APPROACH) FAST else SLOW
+        }
+    }
+}

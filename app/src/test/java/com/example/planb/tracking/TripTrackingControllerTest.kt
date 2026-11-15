@@ -1,0 +1,199 @@
+package com.example.planb.tracking
+
+import com.example.core.engine.AlertFilter
+import com.example.core.engine.RoutePlanner
+import com.example.core.engine.TripTracker
+import com.example.core.model.ChangeReason
+import com.example.core.model.Disruption
+import com.example.core.model.RouteOption
+import com.example.core.model.Segment
+import com.example.core.model.TrackedTrip
+import com.example.core.model.TripChange
+import com.example.core.model.Visit
+import com.example.core.source.DisruptionsSource
+import com.example.core.source.PassagesSource
+import com.example.core.source.TrackedTripRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TripTrackingControllerTest {
+
+    private fun t(hhmm: String): Instant = Instant.parse("2026-11-09T$hhmm:00Z")
+
+    private class MutableClock(var now: Instant) : Clock() {
+        override fun instant(): Instant = now
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+        override fun withZone(zone: ZoneId?): Clock = this
+    }
+
+    private val A = "A"; private val B = "B"; private val C = "C"
+    private val option = RouteOption("o", "L1 + L2", listOf(
+        Segment.Walk(Duration.ofMinutes(10), "Maison → A"),
+        Segment.Ride("L1", "L1", A, B, "A", "B", typicalRide = Duration.ofMinutes(30)),
+        Segment.Ride("L2", "L2", B, C, "B", "C", typicalRide = Duration.ofMinutes(5), transferMargin = Duration.ofMinutes(5)),
+    ))
+
+    private fun dep(stop: String, line: String, ref: String, time: String, cancelled: Boolean = false) =
+        Visit(stop, line, ref, null, t(time), t(time), null, null, cancelled)
+
+    private fun arr(stop: String, line: String, ref: String, time: String) =
+        Visit(stop, line, ref, null, null, null, t(time), t(time), false)
+
+    private class FakePassages(var visits: Map<String, List<Visit>>) : PassagesSource {
+        val calls = mutableListOf<String>()
+        override suspend fun nextVisits(stopRef: String): List<Visit> {
+            calls += stopRef
+            return visits[stopRef].orEmpty()
+        }
+    }
+
+    private class FakeDisruptions : DisruptionsSource {
+        val calls = mutableListOf<String>()
+        override suspend fun lineReports(lineRef: String): List<Disruption> {
+            calls += lineRef
+            return emptyList()
+        }
+    }
+
+    private class MemoryRepository : TrackedTripRepository {
+        var saved: TrackedTrip? = null
+        override suspend fun load(): TrackedTrip? = saved
+        override suspend fun save(trip: TrackedTrip?) { saved = trip }
+    }
+
+    private val visits = mapOf(
+        A to listOf(dep(A, "L1", "t1", "08:00"), dep(A, "L1", "t2", "08:30")),
+        B to listOf(
+            arr(B, "L1", "t1", "08:30"), arr(B, "L1", "t2", "09:00"),
+            dep(B, "L2", "d2", "08:36"), dep(B, "L2", "d3", "08:46"),
+        ),
+        C to listOf(arr(C, "L2", "d2", "08:41"), arr(C, "L2", "d3", "08:51")),
+    )
+
+    private val planner = RoutePlanner()
+    private val clock = MutableClock(t("07:45"))
+    private val passages = FakePassages(visits)
+    private val traffic = FakeDisruptions()
+    private val repository = MemoryRepository()
+
+    private fun TestScope.controller() = TripTrackingController(
+        TripTracker(planner), repository, passages, traffic, AlertFilter(), clock,
+        scope = this.backgroundScope,
+    )
+
+    private fun TestScope.started(): TripTrackingController {
+        val c = controller()
+        val itinerary = planner.plan(option, visits, clock.instant(), maxItineraries = 1).itineraries.single()
+        c.start("aller", option, itinerary)
+        runCurrent()
+        return c
+    }
+
+    @Test
+    fun `demarrage - gares du trajet interrogees une fois, suivi enregistre`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        assertEquals(setOf(A, B, C), passages.calls.toSet())
+        assertEquals(3, passages.calls.size)
+        assertEquals(setOf("L1", "L2"), traffic.calls.toSet())
+        assertNotNull(c.state.value)
+        assertEquals(listOf("t1", "d2"), repository.saved!!.rides.map { it.journeyRef })
+    }
+
+    @Test
+    fun `dans le premier train - seules les gares restantes sont interrogees`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        traffic.calls.clear()
+        // Info trafic : toutes les 10 min seulement.
+        clock.now = t("07:50")
+        c.refresh()
+        runCurrent()
+        assertTrue(traffic.calls.isEmpty())
+        passages.calls.clear()
+        clock.now = t("08:10")
+        c.refresh()
+        runCurrent()
+        assertEquals(setOf(B, C), passages.calls.toSet())
+        assertEquals(setOf("L1", "L2"), traffic.calls.toSet())
+    }
+
+    @Test
+    fun `train remplace - changement signale`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        val seen = mutableListOf<TripChange>()
+        backgroundScope.launch { c.changes.collect { seen += it } }
+        runCurrent()
+        passages.visits = visits + (B to listOf(
+            arr(B, "L1", "t1", "08:30"), dep(B, "L2", "d2", "08:36", cancelled = true), dep(B, "L2", "d3", "08:46"),
+        ))
+        clock.now = t("08:10")
+        c.refresh()
+        runCurrent()
+        assertEquals(ChangeReason.CANCELLED, seen.single().reason)
+        assertEquals(t("08:51"), c.state.value!!.status.itinerary.arrival)
+    }
+
+    @Test
+    fun `arrivee depassee - suivi termine et efface`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        clock.now = t("08:52")
+        c.refresh()
+        runCurrent()
+        assertNull(c.state.value)
+        assertNull(repository.saved)
+    }
+
+    @Test
+    fun `arreter le suivi - etat et fichier effaces`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        c.stop()
+        runCurrent()
+        assertNull(c.state.value)
+        assertNull(repository.saved)
+    }
+
+    @Test
+    fun `reprise - le suivi enregistre est relu au demarrage de l'application`() = runTest(StandardTestDispatcher()) {
+        started()
+        val saved = repository.saved
+        val restored = controller()
+        restored.restore()
+        runCurrent()
+        assertEquals(saved!!.startedAt, restored.state.value!!.status.trip.startedAt)
+    }
+
+    @Test
+    fun `boucle - rafraichissement automatique selon la cadence`() = runTest(StandardTestDispatcher()) {
+        started()
+        passages.calls.clear()
+        // 07:45 : prochain départ 08:00, à plus de 5 min → 3 min.
+        advanceTimeBy(TripTrackingController.SLOW.toMillis() + 1)
+        assertEquals(3, passages.calls.size)
+    }
+
+    @Test
+    fun `cadence - rapide a l'approche d'un depart ou d'une correspondance, lente sinon`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        val status = c.state.value!!.status
+        assertEquals(TripTrackingController.SLOW, TripTrackingController.nextRefreshDelay(status, t("07:45")))
+        assertEquals(TripTrackingController.FAST, TripTrackingController.nextRefreshDelay(status, t("07:56")))
+        // Dans L1 (08:10), arrivée à B 08:30 suivie d'une correspondance : rapide à partir de 08:25.
+        assertEquals(TripTrackingController.SLOW, TripTrackingController.nextRefreshDelay(status, t("08:10")))
+        assertEquals(TripTrackingController.FAST, TripTrackingController.nextRefreshDelay(status, t("08:26")))
+    }
+}
