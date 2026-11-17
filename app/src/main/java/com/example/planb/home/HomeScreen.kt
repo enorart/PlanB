@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -305,9 +306,23 @@ private fun OptionCard(
             }
             // Option sans itinéraire (ex. dernier train déjà pris) : rien à déplier, le rattrapage est affiché directement.
             if (itinerary == null && !tracked) CatchUpRow(recent, onCatchUp, onOtherDepartures)
-            shownProblems(plan, hasAlertBanner = alerts.isNotEmpty(), stopErrors).forEach {
-                Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
+            ProblemBanner(shownProblems(plan, hasAlertBanner = alerts.isNotEmpty(), stopErrors))
+        }
+    }
+}
+
+/** Raisons d'échec d'une option, dans un bloc comme le bandeau d'info trafic. Rien sans raison. */
+@Composable
+private fun ProblemBanner(problems: List<String>) {
+    if (problems.isEmpty()) return
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            problems.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }

@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.core.config.JourneyRole
 import com.example.core.config.byRole
@@ -46,6 +48,8 @@ fun JourneyListScreen(
     modifier: Modifier = Modifier,
 ) {
     var deleting by remember { mutableStateOf<Journey?>(null) }
+    // Le ✕ d'une option est petit et proche de « Modifier » : confirmation avant suppression.
+    var deletingOption by remember { mutableStateOf<Pair<Journey, RouteOption>?>(null) }
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (journeys == null) {
@@ -65,7 +69,7 @@ fun JourneyListScreen(
                         onAddOptions = { onAddOptions(role, journey) },
                         onCreateOption = { onCreateOption(journey) },
                         onEditOption = { onEditOption(journey, it) },
-                        onDeleteOption = { onDeleteOption(journey, it) },
+                        onDeleteOption = { deletingOption = journey to it },
                         onDelete = { deleting = journey },
                     )
                 }
@@ -80,6 +84,18 @@ fun JourneyListScreen(
             text = { Text("Ses ${journey.options.size} options seront supprimées.") },
             confirmButton = { TextButton(onClick = { onDeleteJourney(journey); deleting = null }) { Text("Supprimer") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annuler") } },
+        )
+    }
+
+    deletingOption?.let { (journey, option) ->
+        AlertDialog(
+            onDismissRequest = { deletingOption = null },
+            title = { Text("Supprimer l'option « ${option.name} » ?") },
+            text = { Text("Elle sera retirée du trajet « ${journey.name} ».") },
+            confirmButton = {
+                TextButton(onClick = { onDeleteOption(journey, option); deletingOption = null }) { Text("Supprimer") }
+            },
+            dismissButton = { TextButton(onClick = { deletingOption = null }) { Text("Annuler") } },
         )
     }
 }
@@ -116,7 +132,10 @@ private fun JourneyCard(
                         OptionDetails(option)
                     }
                     TextButton(onClick = { onEditOption(option) }) { Text("Modifier") }
-                    TextButton(onClick = { onDeleteOption(option) }) { Text("✕") }
+                    TextButton(
+                        onClick = { onDeleteOption(option) },
+                        modifier = Modifier.semantics { contentDescription = "Supprimer l'option ${option.name}" },
+                    ) { Text("✕") }
                 }
             }
             HorizontalDivider()
