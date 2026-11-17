@@ -1,6 +1,7 @@
 package com.example.planb.home
 
 import com.example.core.model.Journey
+import com.example.core.model.OptionPlan
 import com.example.core.model.Segment
 
 /**
@@ -28,3 +29,11 @@ private fun stopLabels(journey: Journey): Map<String, String> {
     }
     return labels
 }
+
+/**
+ * Raisons d'échec d'une option à afficher sous sa carte. Si un bandeau d'info trafic l'explique déjà
+ * ([hasAlertBanner], ex. « H interrompu Épinay / Ermont »), « Aucun départ … trouvé » ferait doublon : masqué.
+ * Une erreur réseau sur une gare de l'option reste affichée (l'info trafic n'en est pas la cause).
+ */
+fun shownProblems(plan: OptionPlan, hasAlertBanner: Boolean, errors: Map<String, String>): List<String> =
+    if (hasAlertBanner && plan.option.stopRefs.none { it in errors }) emptyList() else plan.problems

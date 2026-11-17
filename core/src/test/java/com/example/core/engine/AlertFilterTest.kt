@@ -141,6 +141,29 @@ class AlertFilterTest {
     }
 
     @Test
+    fun `travaux de plusieurs nuits, premiere nuit en cours - bandeau et toujours dans les travaux`() {
+        // Cas réel (17/11/2026, 23:07) : « H interrompu Épinay / Ermont du 16 au 20/11 dès 23h35 ».
+        val j = journey("o1" to listOf(ride("A", "B", "C")))
+        val tonight = Period(now.plusSeconds(1800), now.plusSeconds(6 * 3600))
+        val works = disruption(
+            "1", section("A", "B"), effect = DisruptionEffect.NO_SERVICE, works = true,
+            periods = listOf(tonight, nightIn(1), nightIn(2)),
+        )
+        val alerts = filter.filter(j, snapshot(works), now)
+        assertEquals(listOf("1"), alerts.byOption["o1"]!!.map { it.disruption.id })
+        assertEquals(listOf("1"), alerts.upcomingWorks.map { it.disruption.id })
+    }
+
+    @Test
+    fun `travaux d'une seule plage en cours - pas dans les travaux a venir`() {
+        val j = journey("o1" to listOf(ride("A", "B", "C")))
+        val works = disruption("1", section("A", "B"), works = true, periods = listOf(Period(now.minusSeconds(600), now.plusSeconds(3600))))
+        val alerts = filter.filter(j, snapshot(works), now)
+        assertEquals(1, alerts.byOption["o1"]!!.size)
+        assertTrue(alerts.upcomingWorks.isEmpty())
+    }
+
+    @Test
     fun `travaux a venir hors du trajet - masques`() {
         val j = journey("o1" to listOf(ride("A", "B", "C")))
         val works = disruption("1", section("C", "X"), works = true, periods = listOf(nightIn(2)))

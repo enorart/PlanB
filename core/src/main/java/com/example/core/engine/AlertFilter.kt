@@ -83,8 +83,10 @@ class AlertFilter(
                     alert.optionIds.forEach { byOption.getOrPut(it) { mutableListOf() } += alert }
                 }
                 d.isCurrent(now) -> onLines += alertOf(all)
-                d.isWorks && onRoute.isNotEmpty() && d.isUpcoming(now) -> upcoming += alertOf(onRoute)
             }
+            // Indépendant de la plage en cours : des travaux de nuit sur plusieurs jours restent dans « Travaux »
+            // pendant la première nuit (les nuits suivantes sont encore à venir).
+            if (d.isWorks && onRoute.isNotEmpty() && d.isUpcoming(now)) upcoming += alertOf(onRoute)
         }
 
         val order = compareBy<Alert>({ it.disruption.effect.ordinal }, { it.disruption.nextBegin(now) })
@@ -103,8 +105,9 @@ class AlertFilter(
     private fun Disruption.isCurrent(now: Instant): Boolean =
         periods.any { it.end > now && it.begin <= now + currentLookahead }
 
+    /** Une plage commence après la fenêtre « actuelle » (déjà affichée en bandeau) et dans [upcomingWindow]. */
     private fun Disruption.isUpcoming(now: Instant): Boolean =
-        periods.any { it.begin > now && it.begin <= now + upcomingWindow }
+        periods.any { it.begin > now + currentLookahead && it.begin <= now + upcomingWindow }
 
     /** Début de la plage en cours ou de la prochaine (sert au tri). */
     private fun Disruption.nextBegin(now: Instant): Instant =

@@ -1,6 +1,7 @@
 package com.example.planb.home
 
 import com.example.core.model.Journey
+import com.example.core.model.OptionPlan
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import org.junit.Assert.assertEquals
@@ -32,6 +33,20 @@ class StopErrorsTest {
             stopErrorMessages(journey, errors),
         )
         assertEquals(listOf("Taverny : $offline"), stopErrorMessages(journey, mapOf("S:Taverny" to offline)))
+    }
+
+    private val impossible = OptionPlan(journey.options.single(), emptyList(), listOf("Aucun départ H trouvé à Taverny vers Épinay après 23:15."))
+
+    @Test
+    fun `option impossible sous un bandeau d'info trafic - raison masquee (doublon)`() {
+        assertEquals(emptyList<String>(), shownProblems(impossible, hasAlertBanner = true, errors = emptyMap()))
+        assertEquals(impossible.problems, shownProblems(impossible, hasAlertBanner = false, errors = emptyMap()))
+    }
+
+    @Test
+    fun `gare de l'option en erreur - raison gardee meme sous un bandeau`() {
+        val plan = impossible.copy(problems = listOf("Données indisponibles pour Taverny."))
+        assertEquals(plan.problems, shownProblems(plan, hasAlertBanner = true, errors = mapOf("S:Taverny" to offline)))
     }
 
     @Test
