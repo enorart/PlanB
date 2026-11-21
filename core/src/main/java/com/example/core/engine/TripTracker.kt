@@ -2,8 +2,10 @@ package com.example.core.engine
 
 import com.example.core.model.ArrivalSource
 import com.example.core.model.ChangeReason
+import com.example.core.model.EarlierTrain
 import com.example.core.model.Itinerary
 import com.example.core.model.Leg
+import com.example.core.model.NextDeparture
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.core.model.TrackedRide
@@ -82,6 +84,8 @@ class TripTracker(
                     arrivalEstimated = it.arrivalSource == ArrivalSource.ESTIMATED,
                     platform = it.platform,
                     staysOnBoard = it.staysOnBoard,
+                    nextDeparture = it.next?.departure,
+                    nextEstimated = it.next?.estimated ?: false,
                 )
             }
         }
@@ -92,9 +96,50 @@ class TripTracker(
     fun markMissed(trip: TrackedTrip, segmentIndex: Int, now: Instant): TrackedTrip = trip.copy(
         rides = trip.rides.map {
             if (it.segmentIndex != segmentIndex) it
-            else it.copy(journeyRef = null, staysOnBoard = false, notBefore = now, pendingChange = ChangeReason.MISSED_BY_USER)
+            else it.copy(
+                journeyRef = null, staysOnBoard = false, notBefore = now, pendingChange = ChangeReason.MISSED_BY_USER,
+                earlier = emptyList(), takenByUser = false, nextDeparture = null, nextEstimated = false,
+            )
         },
     )
+
+    /**
+     * « J'ai pris le train d'avant » : le train [journeyRef] (un des [TrackedRide.earlier] du segment [segmentIndex])
+     * remplace le train choisi. Les trains suivants pas encore pris sont cherchés à nouveau au prochain calcul, à
+     * partir de la nouvelle arrivée : la correspondance peut avancer, en chaîne. Sans effet si le train est inconnu.
+     */
+    fun markTakenEarlier(trip: TrackedTrip, segmentIndex: Int, journeyRef: String, now: Instant): TrackedTrip {
+        val ride = trip.ride(segmentIndex) ?: return trip
+        val train = ride.earlier.firstOrNull { it.journeyRef == journeyRef } ?: return trip
+        val seg = trip.option.segments[segmentIndex] as Segment.Ride
+        val change = TripChange(now, segmentIndex, seg.lineLabel, ChangeReason.TAKEN_EARLIER, ride.departure, train.departure)
+        return trip.copy(
+            rides = trip.rides.map {
+                when {
+                    it.segmentIndex == segmentIndex -> it.copy(
+                        journeyRef = train.journeyRef,
+                        departure = train.departure,
+                        arrival = train.arrival,
+                        departureEstimated = false,
+                        arrivalEstimated = train.arrivalEstimated,
+                        platform = train.platform ?: it.platform,
+                        staysOnBoard = false,
+                        notBefore = null,
+                        pendingChange = null,
+                        earlier = emptyList(),
+                        takenByUser = true,
+                        // Le train prévu devient le Plan B du train d'avant.
+                        nextDeparture = it.departure,
+                        nextEstimated = it.departureEstimated,
+                    )
+                    it.segmentIndex > segmentIndex && now < it.departure && !it.takenByUser ->
+                        it.copy(pendingChange = ChangeReason.EARLIER_CONNECTION, notBefore = null)
+                    else -> it
+                }
+            },
+            changes = trip.changes + change,
+        )
+    }
 
     fun track(trip: TrackedTrip, visitsByStop: Map<String, List<Visit>>, now: Instant): TripStatus {
         val segments = trip.option.segments
@@ -124,7 +169,11 @@ class TripTracker(
                 }
                 is Segment.Ride -> {
                     val tracked = rides[i] ?: return broken(trip, legs, leaveAt, "Suivi incomplet.", now)
-                    val readyAt = if (previousRide != null) planner.readyAfterTransfer(t, seg.transferMargin) else t
+                    val withMargin = if (previousRide != null) planner.readyAfterTransfer(t, seg.transferMargin) else t
+                    // Train d'avant pris par l'utilisatrice : la correspondance a été plus rapide que la marge.
+                    val readyAt = if (tracked.takenByUser && previousRide != null) {
+                        maxOf(t, minOf(withMargin, tracked.departure))
+                    } else withMargin
                     val transfer = Duration.between(t, readyAt)
                     val resolved = resolveRide(seg, tracked, previousRide, readyAt, transfer, visitsByStop, now)
                     if (resolved.change != null) changes += resolved.change
@@ -197,6 +246,44 @@ class TripTracker(
         now: Instant,
     ): Resolved {
         val data = planner.RideData(seg, visitsByStop)
+        val r = resolveTrain(seg, tracked, previousRide, correspondenceReadyAt, correspondenceTransfer, data, visitsByStop, now)
+        // Trains d'avant : relus tant que le train choisi n'est pas parti et que la gare de montée a répondu ; sinon la
+        // dernière liste est gardée (un train parti n'est plus listé à sa gare de montée).
+        val leg = r.leg ?: return r
+        if (previousRide == null || leg.staysOnBoard || r.tracked.takenByUser) return r
+        if (seg.boardStopRef !in visitsByStop || now >= leg.departure) return r
+        val listed = data.realLegs(readyAt = previousRide.arrival, transfer = Duration.ZERO)
+            .filter { it.journeyRef != null && it.journeyRef != leg.journeyRef && it.departure < leg.departure }
+            .map { EarlierTrain(it.journeyRef!!, it.departure, it.arrival, it.arrivalSource == ArrivalSource.ESTIMATED, it.platform) }
+            .toList()
+        // Un train d'avant déjà parti n'est plus listé : il reste proposé (on est peut-être dedans).
+        val listedRefs = listed.map { it.journeyRef }.toSet()
+        val gone = r.tracked.earlier.filter { it.journeyRef !in listedRefs && it.departure <= now }
+        val earlier = (listed + gone).filter { it.departure < leg.departure }.sortedByDescending { it.departure }
+        return Resolved(leg, r.tracked.copy(earlier = earlier), r.change, r.problem)
+    }
+
+    private fun resolveTrain(
+        seg: Segment.Ride,
+        trackedIn: TrackedRide,
+        previousRide: Leg.RideLeg?,
+        correspondenceReadyAt: Instant,
+        correspondenceTransfer: Duration,
+        data: RoutePlanner.RideData,
+        visitsByStop: Map<String, List<Visit>>,
+        now: Instant,
+    ): Resolved {
+        var tracked = trackedIn
+        if (tracked.pendingChange == ChangeReason.EARLIER_CONNECTION) {
+            when {
+                // Déjà parti (données en retard) : plus rien à avancer.
+                now >= tracked.departure -> tracked = tracked.copy(pendingChange = null)
+                // Sans les données de la gare de montée, impossible de chercher plus tôt : train actuel gardé, on attend.
+                seg.boardStopRef !in visitsByStop -> return Resolved(
+                    tracked.toLeg(seg, correspondenceReadyAt, correspondenceTransfer, tracked.departure), tracked,
+                )
+            }
+        }
         val ref = tracked.journeyRef
         val boardKnown = seg.boardStopRef in visitsByStop
         val alightKnown = seg.alightStopRef in visitsByStop
@@ -278,6 +365,13 @@ class TripTracker(
         val change = data.candidateLegs(from, transfer).firstOrNull()
         val leg = listOfNotNull(stay, change).minByOrNull { it.arrival }
             ?.let { if (it.staysOnBoard) it else it.withNext(data, from, transfer) }
+        if (reason == ChangeReason.EARLIER_CONNECTION) {
+            // Recherche plus tôt : changement noté seulement si le train change ; aucun train trouvé → train actuel.
+            if (leg == null) return Resolved(tracked.toLeg(seg, readyAt, transfer, tracked.departure), tracked.copy(pendingChange = null))
+            val same = leg.journeyRef == tracked.journeyRef && leg.departure == tracked.departure
+            val record = if (same) null else TripChange(now, tracked.segmentIndex, seg.lineLabel, reason, tracked.departure, leg.departure)
+            return Resolved(leg, tracked.updatedWith(leg).copy(pendingChange = null), record)
+        }
         val record = reason?.let {
             TripChange(now, tracked.segmentIndex, seg.lineLabel, it, tracked.departure, leg?.departure)
         }
@@ -305,12 +399,15 @@ class TripTracker(
         arrivalEstimated = leg.arrivalSource == ArrivalSource.ESTIMATED,
         platform = leg.platform ?: platform,
         staysOnBoard = leg.staysOnBoard,
+        nextDeparture = leg.next?.departure,
+        nextEstimated = leg.next?.estimated ?: false,
     )
 
     private fun TrackedRide.toLeg(seg: Segment.Ride, readyAt: Instant, transfer: Duration, departure: Instant) = Leg.RideLeg(
         seg, journeyRef, null, minOf(readyAt, departure), departure, maxOf(arrival, departure),
         if (arrivalEstimated) ArrivalSource.ESTIMATED else ArrivalSource.REAL_TIME, transfer,
         departureEstimated = departureEstimated, platform = platform, staysOnBoard = staysOnBoard,
+        next = nextDeparture?.takeIf { !staysOnBoard }?.let { NextDeparture(it, nextEstimated) },
     )
 
     private fun broken(trip: TrackedTrip, legs: List<Leg>, leaveAt: Instant, problem: String, now: Instant): TripStatus {

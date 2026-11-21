@@ -270,4 +270,26 @@ class TripTrackingControllerTest {
         // 07:54 : à 1 min de la fenêtre → 1 min (jamais moins que le rythme rapide).
         assertEquals(TripTrackingController.FAST, TripTrackingController.nextRefreshDelay(status, Instant.parse("2026-11-09T07:54:30Z")))
     }
+
+    @Test
+    fun `j'ai pris le train d'avant - suivi mis a jour, calcul relance aussitot`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        // 08:20, à bord de t1 : d1 (08:33) est dans la marge de 5 min (prêt à 08:35).
+        passages.visits = visits + (B to visits.getValue(B) + dep(B, "L2", "d1", "08:33")) +
+            (C to visits.getValue(C) + arr(C, "L2", "d1", "08:38"))
+        clock.now = t("08:20")
+        c.refresh()
+        runCurrent()
+        assertEquals(listOf("d1"), c.state.value!!.status.trip.ride(2)!!.earlier.map { it.journeyRef })
+
+        clock.now = t("08:34")
+        passages.calls.clear()
+        c.markTakenEarlier(2, "d1")
+        runCurrent()
+        assertTrue(passages.calls.isNotEmpty())   // nouveau calcul sans attendre la cadence
+        val status = c.state.value!!.status
+        assertEquals("d1", status.itinerary.rideLegs[1].journeyRef)
+        assertEquals(t("08:38"), status.itinerary.arrival)
+        assertEquals("d1", repository.saved!!.ride(2)!!.journeyRef)
+    }
 }

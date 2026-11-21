@@ -62,7 +62,8 @@ internal data class TimelineStep(
     val detail: String?,
 )
 
-internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
+/** [planB] : afficher « Plan B : Suivant à … » sous ce train (le suivi le masque pour un train déjà parti). */
+internal fun Itinerary.timeline(planB: (Leg.RideLeg) -> Boolean = { true }): List<TimelineStep> = buildList {
     for (leg in legs) {
         when (leg) {
             is Leg.WalkLeg -> add(TimelineStep(leg.start, StepKind.WALK, "Marche", leg.shown, leg.segment.label))
@@ -97,7 +98,7 @@ internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
                     } else if (leg.arrivalSource == ArrivalSource.ESTIMATED) {
                         append("\nArrivée estimée (hors temps réel)")
                     }
-                    if (!leg.staysOnBoard) append("\n${leg.missedText()}")
+                    if (!leg.staysOnBoard && planB(leg)) append("\n${leg.missedText()}")
                 }
                 add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail))
             }

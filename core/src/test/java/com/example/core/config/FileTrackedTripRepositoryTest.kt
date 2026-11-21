@@ -1,6 +1,7 @@
 package com.example.core.config
 
 import com.example.core.model.ChangeReason
+import com.example.core.model.EarlierTrain
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.core.model.TrackedRide
@@ -10,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -65,5 +67,23 @@ class FileTrackedTripRepositoryTest {
         assertNull(FileTrackedTripRepository(file).load())
         file.writeText(TrackedTripCodec.encode(trip).replace("\"version\":1", "\"version\":99"))
         assertNull(FileTrackedTripRepository(file).load())
+    }
+
+    @Test
+    fun `trains d'avant - relus a l'identique, fichier sans ces champs encore lisible`() = runBlocking {
+        val file = File(tmp.root, "tracked_trip.json")
+        val withEarlier = trip.copy(rides = trip.rides.map {
+            it.copy(earlier = listOf(EarlierTrain("e", t("16:29"), t("17:01"), platform = "1")), takenByUser = true)
+        })
+        FileTrackedTripRepository(file).save(withEarlier)
+        assertEquals(withEarlier, FileTrackedTripRepository(file).load())
+
+        // Suivi enregistré avant l'ajout des trains d'avant : valeurs par défaut.
+        val old = TrackedTripCodec.encode(trip).replace(",\"earlier\":[]", "").replace(",\"taken_by_user\":false", "")
+        assertFalse(old.contains("earlier") || old.contains("taken_by_user"))
+        file.writeText(old)
+        val loaded = FileTrackedTripRepository(file).load()!!
+        assertEquals(trip, loaded)
+        assertTrue(loaded.rides.single().earlier.isEmpty())
     }
 }

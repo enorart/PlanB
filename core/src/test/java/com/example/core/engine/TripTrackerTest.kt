@@ -1,6 +1,7 @@
 package com.example.core.engine
 
 import com.example.core.model.ChangeReason
+import com.example.core.model.EarlierTrain
 import com.example.core.model.Leg
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
@@ -184,6 +185,14 @@ class TripTrackerTest {
     }
 
     @Test
+    fun `calcul sans donnees - le dernier plan B connu est garde`() {
+        // Démarrage, anti-rebond, réouverture : aucune donnée, trains reconstruits depuis le suivi enregistré.
+        val s = tracker.track(started(), emptyMap(), t("07:46"))
+        assertEquals(t("08:30"), s.itinerary.rideLegs[0].next?.departure)   // t2
+        assertEquals(t("08:46"), s.itinerary.rideLegs[1].next?.departure)   // d3
+    }
+
+    @Test
     fun `deja parti - l'heure de depart ne bouge plus`() {
         val delayed = listOf(dep(A, L1, "t1", "08:04"), dep(A, L1, "t2", "08:30"))
         val s = tracker.track(started(), data(a = delayed), t("07:55"))
@@ -266,5 +275,105 @@ class TripTrackerTest {
         assertTrue((s.itinerary.legs[1] as Leg.RideLeg).staysOnBoard)
         assertEquals(t("08:36"), s.itinerary.arrival)
         assertTrue(s.trip.changes.isEmpty())
+    }
+
+    // --- « J'ai pris le train d'avant » ---
+
+    /** B sans d1 (parti) : il n'est plus listé à sa gare de montée. */
+    private val l2AtBWithoutD1 = listOf(dep(B, L2, "d2", "08:36"), dep(B, L2, "d3", "08:46"), dep(B, L2, "d4", "09:06"))
+
+    @Test
+    fun `train d'avant - memorise pendant la correspondance, garde une fois parti`() {
+        // 08:20, à bord de t1 (arrivée B 08:30, marge 5 min → d2 08:36) : d1 (08:33) est dans la marge.
+        val s = tracker.track(started(), data(a = emptyList()), t("08:20"))
+        assertEquals(listOf(EarlierTrain("d1", t("08:33"), t("08:38"))), s.trip.ride(2)!!.earlier)
+        assertTrue(s.trip.ride(1)!!.earlier.isEmpty())   // jamais pour le premier train
+        // 08:34 : d1 est parti, plus listé à B. La liste est gardée.
+        val later = tracker.track(s.trip, data(a = emptyList(), l2AtB = l2AtBWithoutD1), t("08:34"))
+        assertEquals(listOf("d1"), later.trip.ride(2)!!.earlier.map { it.journeyRef })
+    }
+
+    @Test
+    fun `train d'avant - pris par l'utilisatrice, suivi par sa gare de descente`() {
+        val s = tracker.track(started(), data(a = emptyList()), t("08:20"))
+        val taken = tracker.markTakenEarlier(s.trip, 2, "d1", t("08:34"))
+        assertEquals(t("08:36"), taken.ride(2)!!.nextDeparture)   // le train prévu devient le plan B
+        val change = taken.changes.last()
+        assertEquals(ChangeReason.TAKEN_EARLIER, change.reason)
+        assertEquals(t("08:36"), change.previousDeparture)
+        assertEquals(t("08:33"), change.newDeparture)
+
+        val after = tracker.track(taken, data(a = emptyList(), l2AtB = l2AtBWithoutD1), t("08:34"))
+        val leg = after.itinerary.rideLegs[1]
+        assertEquals("d1", leg.journeyRef)
+        assertEquals(t("08:38"), after.itinerary.arrival)
+        assertEquals(Duration.ofMinutes(3), leg.transfer)   // correspondance réelle, pas la marge de 5 min
+        assertEquals(Duration.ZERO, leg.wait)
+        assertEquals(TripPhase.ON_BOARD, after.phase)
+        with(after.itinerary) { assertEquals(duration, walkTime + rideTime + transferTime + waitTime) }
+        assertEquals(1, after.trip.changes.size)   // pas de « correspondance ratée » malgré la marge
+        assertNull(after.problem)
+    }
+
+    @Test
+    fun `train d'avant - inconnu, sans effet`() {
+        val trip = started()
+        assertEquals(trip, tracker.markTakenEarlier(trip, 2, "d1", t("08:20")))   // pas encore mémorisé
+    }
+
+    @Test
+    fun `rate ce train - les trains d'avant sont oublies`() {
+        val s = tracker.track(started(), data(a = emptyList()), t("08:20"))
+        assertTrue(tracker.markMissed(s.trip, 2, t("08:37")).ride(2)!!.earlier.isEmpty())
+    }
+
+    private val E = "E"; private val D = "D"; private val L3 = "L3"
+
+    /** L1 + L2 + L3, sans marche (segments 0, 1, 2) : L3 part de E (à côté de C), marge 2 min. */
+    private val chain = RouteOption("c", "L1 + L2 + L3", listOf(
+        ride1, ride2,
+        Segment.Ride(L3, "L3", E, D, "E", "D", typicalRide = Duration.ofMinutes(10), transferMargin = Duration.ofMinutes(2)),
+    ))
+
+    /** L3 : e1 08:41 (attrapable après d1, arrivée C 08:38), e2 08:45 (après d2, arrivée 08:41). */
+    private fun chainData(e: List<Visit> = listOf(dep(E, L3, "e1", "08:41"), dep(E, L3, "e2", "08:45"))) =
+        data() + mapOf(E to e, D to listOf(arr(D, L3, "e1", "08:51"), arr(D, L3, "e2", "08:55")))
+
+    private fun chainTrip(): TrackedTrip {
+        val itinerary = planner.plan(chain, chainData(), now = t("07:45"), maxItineraries = 1).itineraries.single()
+        val trip = tracker.start("aller", chain, itinerary, t("07:45"))
+        assertEquals(listOf("t1", "d2", "e2"), trip.rides.map { it.journeyRef })
+        return tracker.track(trip, chainData(), t("08:20")).trip
+    }
+
+    @Test
+    fun `train d'avant - la correspondance suivante avance en chaine`() {
+        val taken = tracker.markTakenEarlier(chainTrip(), 1, "d1", t("08:34"))
+        val s = tracker.track(taken, chainData(), t("08:34"))
+        assertEquals(listOf("t1", "d1", "e1"), s.itinerary.rideLegs.map { it.journeyRef })
+        assertEquals(t("08:51"), s.itinerary.arrival)
+        assertEquals(listOf(ChangeReason.TAKEN_EARLIER, ChangeReason.EARLIER_CONNECTION), s.trip.changes.map { it.reason })
+        assertEquals(t("08:41"), s.trip.changes.last().newDeparture)
+        assertNull(s.trip.ride(2)!!.pendingChange)
+    }
+
+    @Test
+    fun `train d'avant - correspondance suivante inchangee, aucun changement note`() {
+        val onlyE2 = listOf(dep(E, L3, "e2", "08:45"))
+        val taken = tracker.markTakenEarlier(chainTrip(), 1, "d1", t("08:34"))
+        val s = tracker.track(taken, chainData(e = onlyE2), t("08:34"))
+        assertEquals("e2", s.itinerary.rideLegs[2].journeyRef)
+        assertEquals(listOf(ChangeReason.TAKEN_EARLIER), s.trip.changes.map { it.reason })
+    }
+
+    @Test
+    fun `train d'avant - gare suivante indisponible, train garde en attendant`() {
+        val taken = tracker.markTakenEarlier(chainTrip(), 1, "d1", t("08:34"))
+        val s = tracker.track(taken, chainData() - E, t("08:34"))
+        assertEquals("e2", s.itinerary.rideLegs[2].journeyRef)
+        assertEquals(ChangeReason.EARLIER_CONNECTION, s.trip.ride(2)!!.pendingChange)
+        assertNull(s.problem)
+        // Données revenues : la correspondance avance.
+        assertEquals("e1", tracker.track(s.trip, chainData(), t("08:35")).itinerary.rideLegs[2].journeyRef)
     }
 }

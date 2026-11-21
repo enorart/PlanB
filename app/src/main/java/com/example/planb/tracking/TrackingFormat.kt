@@ -3,6 +3,7 @@ package com.example.planb.tracking
 import com.example.core.engine.TripPhase
 import com.example.core.engine.TripStatus
 import com.example.core.model.ChangeReason
+import com.example.core.model.EarlierTrain
 import com.example.core.model.Leg
 import com.example.core.model.Segment
 import com.example.core.model.TrackedTrip
@@ -49,6 +50,33 @@ internal fun TripStatus.upcomingRide(): Leg.RideLeg? {
 /** Index du segment du prochain train à prendre (pour « J'ai raté ce train »), null s'il n'y en a pas. */
 internal fun TripStatus.upcomingRideIndex(): Int? = upcomingRide()?.let { ride -> itinerary.legs.indexOf(ride) }
 
+/** Trains d'avant proposés pour le segment [segmentIndex] (« J'ai pris le train d'avant »), du plus proche au plus ancien. */
+internal data class EarlierChoice(val segmentIndex: Int, val lineLabel: String, val trains: List<EarlierTrain>)
+
+/**
+ * « J'ai pris le train d'avant » : proposé pendant la correspondance, sur le quai ou à bord du train choisi (on ne
+ * regarde pas toujours son téléphone avant de monter), tant que le train d'avant n'est pas arrivé. Jamais pour le
+ * premier train ni après l'avoir déjà indiqué.
+ */
+internal fun TripStatus.earlierChoice(now: Instant): EarlierChoice? {
+    val index = currentLegIndex ?: return null
+    if (phase !in setOf(TripPhase.TRANSFER, TripPhase.WAITING, TripPhase.ON_BOARD)) return null
+    val leg = itinerary.legs.getOrNull(index) as? Leg.RideLeg ?: return null
+    val ride = trip.ride(index)?.takeUnless { it.takenByUser } ?: return null
+    val trains = ride.earlier.filter { it.arrival > now }
+    return if (trains.isEmpty()) null else EarlierChoice(index, leg.segment.lineLabel, trains)
+}
+
+/** Bouton : « J'ai pris le RER C de 08:19 ». */
+internal fun EarlierChoice.buttonLabel(): String = "J'ai pris le $lineLabel de ${trains.first().departure.hhmm()}"
+
+/** Ligne de la liste : « RER C 08:19 → arrivée 08:35 · voie 2 ». */
+internal fun EarlierTrain.line(lineLabel: String): String = buildString {
+    append("$lineLabel ${departure.hhmm()} → arrivée ${arrival.hhmm()}")
+    if (arrivalEstimated) append(" (estimée)")
+    platform?.let { append(" · voie $it") }
+}
+
 private fun Leg.RideLeg.departureText(): String = buildString {
     append("${segment.lineLabel} ${departure.hhmm()}")
     if (departureEstimated) append(" (estimé)")
@@ -92,6 +120,8 @@ internal fun TripChange.text(): String {
         ChangeReason.CANCELLED -> "supprimé"
         ChangeReason.MISSED_CONNECTION -> "raté (correspondance)"
         ChangeReason.MISSED_BY_USER -> "raté"
+        ChangeReason.TAKEN_EARLIER -> "remplacé par le train d'avant"
+        ChangeReason.EARLIER_CONNECTION -> "avancé"
     }
     val then = newDeparture?.let { "→ ${it.hhmm()}" } ?: "→ aucun autre train"
     return "${at.hhmm()} · $lineLabel de ${previousDeparture.hhmm()} $what $then"
@@ -103,6 +133,8 @@ internal fun TripChange.alertText(): String {
         ChangeReason.CANCELLED -> "$lineLabel de ${previousDeparture.hhmm()} supprimé"
         ChangeReason.MISSED_CONNECTION -> "Correspondance ratée pour le $lineLabel de ${previousDeparture.hhmm()}"
         ChangeReason.MISSED_BY_USER -> "$lineLabel de ${previousDeparture.hhmm()} raté"
+        ChangeReason.TAKEN_EARLIER -> "$lineLabel de ${previousDeparture.hhmm()} remplacé par le train d'avant"
+        ChangeReason.EARLIER_CONNECTION -> "Correspondance plus tôt pour le $lineLabel de ${previousDeparture.hhmm()}"
     }
     return what + (newDeparture?.let { " : prends celui de ${it.hhmm()}" } ?: " : aucun autre train trouvé")
 }
@@ -117,7 +149,8 @@ internal data class TrackedStep(val step: TimelineStep, val state: StepState, va
  * prévue au moment du clic quand elle diffère d'au moins une minute d'horloge.
  */
 internal fun TripStatus.trackedTimeline(now: Instant): List<TrackedStep> {
-    val steps = itinerary.timeline()
+    // Un train déjà parti ne peut plus être raté : pas de Plan B sous lui.
+    val steps = itinerary.timeline(planB = { now < it.departure })
     val ridePlans = trip.rides.map { it.plannedDeparture }.iterator()
     return steps.mapIndexed { i, step ->
         val end = steps.getOrNull(i + 1)?.time

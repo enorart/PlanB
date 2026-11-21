@@ -196,6 +196,7 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
             current,
             onRefresh = container.tracking::refresh,
             onMissed = container.tracking::markMissed,
+            onTakenEarlier = container.tracking::markTakenEarlier,
             onStop = container.tracking::stop,
             onShowOptions = { showOptions = true },
             modifier = modifier,

@@ -56,6 +56,31 @@ data class TrackedRide(
     @SerialName("not_before") @Serializable(with = InstantIsoSerializer::class) val notBefore: Instant? = null,
     /** Train à choisir à nouveau au prochain calcul, pour cette raison (« J'ai raté ce train »). */
     @SerialName("pending_change") val pendingChange: ChangeReason? = null,
+    /**
+     * Correspondance seulement : trains de la même ligne qui desservent la descente, partant après l'arrivée réelle du
+     * train précédent mais avant le train choisi (dans la marge), du plus proche du train choisi au plus ancien.
+     * Mémorisés tant qu'ils sont listés à la gare de montée (un train parti n'y est plus) : « J'ai pris le train
+     * d'avant » reste possible une fois à bord.
+     */
+    @SerialName("earlier") val earlier: List<EarlierTrain> = emptyList(),
+    /** Train indiqué par l'utilisatrice (« J'ai pris le train d'avant ») : jamais remplacé pour correspondance ratée. */
+    @SerialName("taken_by_user") val takenByUser: Boolean = false,
+    /**
+     * Dernier départ suivant connu (Plan B, « Suivant à … ») : gardé pour les calculs sans données (démarrage,
+     * rafraîchissement anti-rebond, gare en erreur), où il ne peut pas être recalculé.
+     */
+    @SerialName("next_departure") @Serializable(with = InstantIsoSerializer::class) val nextDeparture: Instant? = null,
+    @SerialName("next_estimated") val nextEstimated: Boolean = false,
+)
+
+/** Train plus tôt que le train choisi, attrapable si la correspondance est plus rapide que la marge. */
+@Serializable
+data class EarlierTrain(
+    @SerialName("journey_ref") val journeyRef: String,
+    @SerialName("departure") @Serializable(with = InstantIsoSerializer::class) val departure: Instant,
+    @SerialName("arrival") @Serializable(with = InstantIsoSerializer::class) val arrival: Instant,
+    @SerialName("arrival_estimated") val arrivalEstimated: Boolean = false,
+    @SerialName("platform") val platform: String? = null,
 )
 
 @Serializable
@@ -68,6 +93,12 @@ enum class ChangeReason {
 
     /** L'utilisatrice a indiqué avoir raté le train. */
     @SerialName("missed_by_user") MISSED_BY_USER,
+
+    /** L'utilisatrice a indiqué avoir pris un train plus tôt que celui prévu (correspondance plus rapide que la marge). */
+    @SerialName("taken_earlier") TAKEN_EARLIER,
+
+    /** Correspondance avancée grâce à un train d'avant pris plus tôt dans le trajet. */
+    @SerialName("earlier_connection") EARLIER_CONNECTION,
 }
 
 /** Remplacement d'un train pendant le suivi. [newDeparture] null : aucun autre train trouvé. */

@@ -11,6 +11,8 @@ import com.example.core.model.Visit
 import com.example.planb.home.StepKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -105,5 +107,47 @@ class TrackingFormatTest {
         assertEquals("Arrivée 09:41 · à l'heure", status("08:10").notificationTitle())
         val broken = status("08:10", visits + (B to listOf(arr(B, "L1", "t1", "09:10"))))
         assertEquals("Aucun L2 à B vers C après 10:15.", broken.notificationText(t("08:10")))
+    }
+
+    @Test
+    fun `train d'avant - propose pendant la correspondance et a bord, jusqu'a son arrivee`() {
+        // d1 (08:33 → 08:38) et d0 (08:31 → 08:37) dans la marge : t1 arrive à B à 08:30, prêt à 08:35 → d2.
+        val withEarlier = visits + (B to visits.getValue(B) + dep(B, "L2", "d1", "08:33", platform = "4") + dep(B, "L2", "d0", "08:31")) +
+            (C to visits.getValue(C) + arr(C, "L2", "d1", "08:38") + arr(C, "L2", "d0", "08:37"))
+        val onL1 = tracker.track(trip, withEarlier, t("08:10"))
+        assertNull(onL1.earlierChoice(t("08:10")))   // dans le premier train : rien
+        val transfer = tracker.track(onL1.trip, withEarlier, t("08:32"))
+        val choice = transfer.earlierChoice(t("08:32"))!!
+        assertEquals(2, choice.segmentIndex)
+        assertEquals("J'ai pris le L2 de 09:33", choice.buttonLabel())   // le plus proche du train prévu
+        assertEquals("L2 09:33 → arrivée 09:38 · voie 4", choice.trains.first().line("L2"))
+        assertEquals(2, choice.trains.size)
+        // À bord de d2 (08:36), d0 arrivé à 08:37 : seul d1 reste proposé ; plus rien après son arrivée.
+        val onBoard = tracker.track(transfer.trip, visits, t("08:37"))
+        assertEquals(listOf("d1"), onBoard.earlierChoice(t("08:37"))!!.trains.map { it.journeyRef })
+        assertNull(tracker.track(transfer.trip, visits, t("08:39")).earlierChoice(t("08:39")))
+        // Déjà indiqué : plus de bouton.
+        val taken = tracker.markTakenEarlier(transfer.trip, 2, "d1", t("08:34"))
+        assertNull(tracker.track(taken, withEarlier, t("08:34")).earlierChoice(t("08:34")))
+    }
+
+    @Test
+    fun `train d'avant - textes des changements`() {
+        val taken = TripChange(t("08:34"), 2, "RER C", ChangeReason.TAKEN_EARLIER, t("08:24"), t("08:19"))
+        assertEquals("09:34 · RER C de 09:24 remplacé par le train d'avant → 09:19", taken.text())
+        val next = TripChange(t("08:34"), 3, "M14", ChangeReason.EARLIER_CONNECTION, t("08:45"), t("08:41"))
+        assertEquals("09:34 · M14 de 09:45 avancé → 09:41", next.text())
+        assertEquals("Correspondance plus tôt pour le M14 de 09:45 : prends celui de 09:41", next.alertText())
+    }
+
+    @Test
+    fun `plan B - jamais sous un train deja parti`() {
+        fun rides(now: String) = status(now).trackedTimeline(t(now)).filter { it.step.kind == StepKind.RIDE }.map { it.step.detail!! }
+        val before = rides("07:46")
+        assertTrue(before[0].endsWith("Aucun autre départ connu"))   // t1 seul connu : vrai avant le départ
+        assertTrue(before[1].endsWith("Plan B : Suivant à 09:46 (+10 min)"))
+        val onBoard = rides("08:10")
+        assertFalse(onBoard[0].contains("Aucun autre") || onBoard[0].contains("Plan B"))   // t1 parti
+        assertTrue(onBoard[1].contains("Plan B"))
     }
 }

@@ -36,7 +36,9 @@ Inclus :
   Navigation sans bibliothèque (`AppNavigator`).
 - **Suivi du trajet en cours** (demande de l'utilisatrice du 15/11/2026) : « Suivre ce trajet » fige l'itinéraire
   choisi (trains par `journeyRef`) et l'écran « Trajet en cours » le tient à jour jusqu'à l'arrivée (retards,
-  correspondances, train supprimé → train suivant de la même option). Moteur pur `TripTracker` (`:core`), état partagé
+  correspondances, train supprimé → train suivant de la même option ; « J'ai raté ce train » ; « J'ai pris le train
+  d'avant » pour une correspondance plus rapide que la marge, trains suivants avancés en chaîne). Moteur pur
+  `TripTracker` (`:core`), état partagé
   `TripTrackingController` (`:app`), enregistré dans `files/tracked_trip.json`. Seul **service au premier plan**
   autorisé : `TripTrackingService` (type `specialUse`, notification « Trajet en cours »), le temps d'un suivi.
   **Rattrapage** (« Déjà en route ? », dans le détail de chaque option, jamais sur la carte « Partir à ») : chaque

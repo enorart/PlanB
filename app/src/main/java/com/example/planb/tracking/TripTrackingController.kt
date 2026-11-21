@@ -131,6 +131,17 @@ class TripTrackingController(
     }
 
     /**
+     * « J'ai pris le train d'avant » (train [journeyRef] du segment [segmentIndex]) : un calcul est relancé aussitôt
+     * pour chercher plus tôt les correspondances suivantes.
+     */
+    fun markTakenEarlier(segmentIndex: Int, journeyRef: String) {
+        val current = _state.value ?: return
+        val trip = tracker.markTakenEarlier(current.status.trip, segmentIndex, journeyRef, clock.instant())
+        _state.value = current.copy(status = current.status.copy(trip = trip))
+        runLoop()
+    }
+
+    /**
      * Rafraîchissement demandé (geste « tirer vers le bas ») : relance la boucle immédiatement, sauf si les données ont
      * moins de [MANUAL_MIN_INTERVAL] (anti-rebond) ; le trajet est alors seulement recalculé, sans appel.
      */

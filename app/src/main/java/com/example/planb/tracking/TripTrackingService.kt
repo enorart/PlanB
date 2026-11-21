@@ -73,7 +73,7 @@ class TripTrackingService : Service() {
                 }
                 launch {
                     // Un changement demandé par l'utilisatrice (« J'ai raté ce train ») n'a pas besoin d'alerte.
-                    controller.changes.collect { if (it.reason != ChangeReason.MISSED_BY_USER) TrackingNotifications.notifyChange(this@TripTrackingService, it) }
+                    controller.changes.collect { if (it.reason !in USER_REASONS) TrackingNotifications.notifyChange(this@TripTrackingService, it) }
                 }
                 launch {
                     // « dans 4 min » : le texte suit l'horloge entre deux rafraîchissements.
@@ -94,6 +94,9 @@ class TripTrackingService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.example.planb.tracking.STOP"
+
+        /** Changements indiqués par l'utilisatrice elle-même : pas d'alerte sonore. */
+        private val USER_REASONS = setOf(ChangeReason.MISSED_BY_USER, ChangeReason.TAKEN_EARLIER)
 
         /** Démarre le service si un suivi est en cours ; sans effet (et sans erreur) si Android le refuse. */
         fun start(context: Context) {

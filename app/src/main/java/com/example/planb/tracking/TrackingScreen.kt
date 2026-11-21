@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,7 +14,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +58,7 @@ fun TrackingScreen(
     state: TrackingState,
     onRefresh: () -> Unit,
     onMissed: (segmentIndex: Int) -> Unit,
+    onTakenEarlier: (segmentIndex: Int, journeyRef: String) -> Unit,
     onStop: () -> Unit,
     onShowOptions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,6 +75,14 @@ fun TrackingScreen(
     val status = state.status
     val option = status.trip.option
     sheet?.let { AlertSheet(it, mapOf(option.id to option.name), now, onDismiss = { sheet = null }) }
+    var earlierSheet by remember { mutableStateOf<EarlierChoice?>(null) }
+    earlierSheet?.let { choice ->
+        EarlierTrainsSheet(
+            choice,
+            onPick = { earlierSheet = null; onTakenEarlier(choice.segmentIndex, it) },
+            onDismiss = { earlierSheet = null },
+        )
+    }
 
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = modifier) {
         LazyColumn(
@@ -109,18 +121,49 @@ fun TrackingScreen(
                 )
             }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    status.upcomingRideIndex()?.let { index ->
-                        OutlinedButton(onClick = { onMissed(index) }) { Text("J'ai raté ce train") }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    TextButton(onClick = onStop) { Text("Arrêter le suivi") }
+                status.upcomingRideIndex()?.let { index ->
+                    OutlinedButton(onClick = { onMissed(index) }) { Text("J'ai raté ce train") }
                 }
-                TextButton(onClick = onShowOptions) { Text("Voir les autres options") }
+                // Correspondance plus rapide que la marge : on a eu un train plus tôt que celui prévu.
+                status.earlierChoice(now)?.let { choice ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalButton(onClick = { onTakenEarlier(choice.segmentIndex, choice.trains.first().journeyRef) }) {
+                            Text(choice.buttonLabel())
+                        }
+                        if (choice.trains.size > 1) {
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = { earlierSheet = choice }) { Text("Autre") }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onStop) { Text("Arrêter le suivi") }
+                    TextButton(onClick = onShowOptions) { Text("Voir les autres options") }
+                }
                 state.fetchedAt?.let {
                     Text("Données de ${HHMMSS.format(it)}", style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.padding(bottom = 16.dp))
+            }
+        }
+    }
+}
+
+/** « Quel train as-tu pris ? » : trains d'avant du segment, un appui les choisit. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EarlierTrainsSheet(choice: EarlierChoice, onPick: (journeyRef: String) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Quel train as-tu pris ?", style = MaterialTheme.typography.titleLarge)
+            Text("Plus tôt que le ${choice.lineLabel} prévu.", style = MaterialTheme.typography.bodyMedium)
+            choice.trains.forEach { train ->
+                TextButton(onClick = { onPick(train.journeyRef) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(train.line(choice.lineLabel), modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     }
