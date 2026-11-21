@@ -2,7 +2,9 @@ package com.example.planb.home
 
 import com.example.core.model.Journey
 import com.example.core.model.OptionPlan
+import com.example.core.model.PlanProblem
 import com.example.core.model.Segment
+import com.example.planb.ui.text
 
 /**
  * Messages d'erreur des gares interrogées, à afficher sur l'accueil.
@@ -32,8 +34,8 @@ private fun stopLabels(journey: Journey): Map<String, String> {
 
 /**
  * Raisons d'échec d'une option à afficher sous sa carte. Si un bandeau d'info trafic l'explique déjà
- * ([hasAlertBanner], ex. « H interrompu Épinay / Ermont »), « Aucun départ … trouvé » ferait doublon : masqué.
- * Une erreur réseau sur une gare de l'option reste affichée (l'info trafic n'en est pas la cause).
+ * ([hasAlertBanner], ex. « H interrompu Épinay / Ermont »), « Aucun départ … » ferait doublon : masqué.
+ * Des données indisponibles (erreur réseau) restent affichées : l'info trafic n'en est pas la cause.
  */
-fun shownProblems(plan: OptionPlan, hasAlertBanner: Boolean, errors: Map<String, String>): List<String> =
-    if (hasAlertBanner && plan.option.stopRefs.none { it in errors }) emptyList() else plan.problems
+fun shownProblems(plan: OptionPlan, hasAlertBanner: Boolean): List<String> =
+    plan.problems.filter { !hasAlertBanner || it is PlanProblem.DataUnavailable }.map { it.text() }

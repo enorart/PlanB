@@ -3,6 +3,8 @@ package com.example.core.engine
 import com.example.core.model.ChangeReason
 import com.example.core.model.EarlierTrain
 import com.example.core.model.Leg
+import com.example.core.model.PlanProblem
+import com.example.core.model.RideChoice
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.core.model.TrackedTrip
@@ -193,6 +195,19 @@ class TripTrackerTest {
     }
 
     @Test
+    fun `train supprime sans remplacant - change note une seule fois, nouvel essai ensuite`() {
+        val noL2 = data(l2AtB = listOf(dep(B, L2, "d2", "08:36", cancelled = true)), c = emptyList())
+        val s = tracker.track(started(), noL2, t("08:10"))
+        assertEquals(ChangeReason.CANCELLED, s.trip.changes.single().reason)
+        assertNull(s.trip.changes.single().newDeparture)
+        assertNotNull(s.problem)
+        val again = tracker.track(s.trip, noL2, t("08:11"))
+        assertEquals(1, again.trip.changes.size)
+        // Le train revient dans les données (suppression annulée) : il est repris.
+        assertEquals("d2", tracker.track(again.trip, data(), t("08:12")).itinerary.rideLegs[1].journeyRef)
+    }
+
+    @Test
     fun `deja parti - l'heure de depart ne bouge plus`() {
         val delayed = listOf(dep(A, L1, "t1", "08:04"), dep(A, L1, "t2", "08:30"))
         val s = tracker.track(started(), data(a = delayed), t("07:55"))
@@ -220,8 +235,7 @@ class TripTrackerTest {
     fun `arret de descente supprime pour le train a bord - probleme signale`() {
         val l1 = listOf(arr(B, L1, "t1", "08:30", cancelled = true))
         val s = tracker.track(started(), data(a = emptyList(), l1AtB = l1), t("08:10"))
-        assertNotNull(s.problem)
-        assertTrue(s.problem!!.contains("ne dessert plus B"))
+        assertEquals(PlanProblem.AlightCancelled(ride1), s.problem)
     }
 
     @Test
@@ -229,7 +243,7 @@ class TripTrackerTest {
         val late = listOf(arr(B, L1, "t1", "09:10"))
         val s = tracker.track(started(), data(a = emptyList(), l1AtB = late), t("08:10"))
         assertEquals(2, s.itinerary.legs.size)
-        assertTrue(s.problem!!.startsWith("Aucun L2"))
+        assertEquals(PlanProblem.NoDeparture(ride2, t("09:15")), s.problem)   // arrivée 09:10 + marge 5 min
         assertNull(s.trip.changes.single().newDeparture)
         assertFalse(s.finished)
     }
@@ -354,7 +368,7 @@ class TripTrackerTest {
         assertEquals(t("08:51"), s.itinerary.arrival)
         assertEquals(listOf(ChangeReason.TAKEN_EARLIER, ChangeReason.EARLIER_CONNECTION), s.trip.changes.map { it.reason })
         assertEquals(t("08:41"), s.trip.changes.last().newDeparture)
-        assertNull(s.trip.ride(2)!!.pendingChange)
+        assertEquals(RideChoice.Train("e1"), s.trip.ride(2)!!.choice)
     }
 
     @Test
@@ -371,7 +385,7 @@ class TripTrackerTest {
         val taken = tracker.markTakenEarlier(chainTrip(), 1, "d1", t("08:34"))
         val s = tracker.track(taken, chainData() - E, t("08:34"))
         assertEquals("e2", s.itinerary.rideLegs[2].journeyRef)
-        assertEquals(ChangeReason.EARLIER_CONNECTION, s.trip.ride(2)!!.pendingChange)
+        assertEquals(RideChoice.Advance("e2"), s.trip.ride(2)!!.choice)
         assertNull(s.problem)
         // Données revenues : la correspondance avance.
         assertEquals("e1", tracker.track(s.trip, chainData(), t("08:35")).itinerary.rideLegs[2].journeyRef)

@@ -43,6 +43,16 @@ data class RouteOption(
         get() = segments.filterIsInstance<Segment.Ride>()
             .flatMap { listOf(it.boardStopRef, it.alightStopRef) }
             .toSet()
+
+    /** Index du premier segment en transport (-1 si l'option n'est faite que de marche). */
+    val firstRideIndex: Int get() = segments.indexOfFirst { it is Segment.Ride }
+
+    /** Marches avant le premier transport (du point A au premier quai). */
+    val walksBeforeFirstRide: List<Segment.Walk>
+        get() = segments.take(maxOf(firstRideIndex, 0)).filterIsInstance<Segment.Walk>()
+
+    /** Durée totale de [walksBeforeFirstRide] : partir à = départ du premier train − cette durée. */
+    val walkBeforeFirstRide: Duration get() = walksBeforeFirstRide.fold(Duration.ZERO) { acc, w -> acc + w.duration }
 }
 
 /** Segment d'une option. Dans le fichier, le champ "type" vaut "walk" ou "ride". */

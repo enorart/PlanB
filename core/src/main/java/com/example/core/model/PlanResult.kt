@@ -98,7 +98,8 @@ private inline fun <T> List<T>.sumDurations(selector: (T) -> Duration): Duration
 data class OptionPlan(
     val option: RouteOption,
     val itineraries: List<Itinerary>,
-    val problems: List<String>,
+    /** Raisons de l'absence d'itinéraire (vide s'il y en a un). */
+    val problems: List<PlanProblem>,
 ) {
     val status: PlanStatus
         get() = when {

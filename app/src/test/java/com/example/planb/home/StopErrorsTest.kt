@@ -2,11 +2,13 @@ package com.example.planb.home
 
 import com.example.core.model.Journey
 import com.example.core.model.OptionPlan
+import com.example.core.model.PlanProblem
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Duration
+import java.time.Instant
 
 class StopErrorsTest {
 
@@ -35,18 +37,22 @@ class StopErrorsTest {
         assertEquals(listOf("Taverny : $offline"), stopErrorMessages(journey, mapOf("S:Taverny" to offline)))
     }
 
-    private val impossible = OptionPlan(journey.options.single(), emptyList(), listOf("Aucun départ H trouvé à Taverny vers Épinay après 23:15."))
+    private val firstRide = journey.options.single().segments.first() as Segment.Ride
+    private val impossible = OptionPlan(
+        journey.options.single(), emptyList(),
+        listOf(PlanProblem.NoDeparture(firstRide, Instant.parse("2026-11-09T22:15:00Z"))),
+    )
 
     @Test
     fun `option impossible sous un bandeau d'info trafic - raison masquee (doublon)`() {
-        assertEquals(emptyList<String>(), shownProblems(impossible, hasAlertBanner = true, errors = emptyMap()))
-        assertEquals(impossible.problems, shownProblems(impossible, hasAlertBanner = false, errors = emptyMap()))
+        assertEquals(emptyList<String>(), shownProblems(impossible, hasAlertBanner = true))
+        assertEquals(listOf("Aucun départ H à Taverny vers Épinay après 23:15."), shownProblems(impossible, hasAlertBanner = false))
     }
 
     @Test
     fun `gare de l'option en erreur - raison gardee meme sous un bandeau`() {
-        val plan = impossible.copy(problems = listOf("Données indisponibles pour Taverny."))
-        assertEquals(plan.problems, shownProblems(plan, hasAlertBanner = true, errors = mapOf("S:Taverny" to offline)))
+        val plan = impossible.copy(problems = listOf(PlanProblem.DataUnavailable(listOf("Taverny"))))
+        assertEquals(listOf("Données indisponibles pour Taverny."), shownProblems(plan, hasAlertBanner = true))
     }
 
     @Test

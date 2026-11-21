@@ -42,6 +42,7 @@ import com.example.planb.home.TimelineRow
 import com.example.planb.home.stopErrorMessages
 import com.example.planb.ui.PARIS
 import com.example.planb.ui.hhmm
+import com.example.planb.ui.text
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.format.DateTimeFormatter
@@ -197,7 +198,7 @@ private fun Header(state: TrackingState, now: Instant, onAlerts: () -> Unit) {
             if (status.phase != TripPhase.ARRIVED || status.problem == null) {
                 Text(status.phaseText(now), style = MaterialTheme.typography.bodyLarge)
             }
-            status.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            status.problem?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             AlertBanner(state.alerts, onAlerts)
         }
     }

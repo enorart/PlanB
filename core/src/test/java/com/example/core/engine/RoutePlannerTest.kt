@@ -3,6 +3,7 @@ package com.example.core.engine
 import com.example.core.model.ArrivalSource
 import com.example.core.model.Leg
 import com.example.core.model.NextDeparture
+import com.example.core.model.PlanProblem
 import com.example.core.model.PlanStatus
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
@@ -408,8 +409,8 @@ class RoutePlannerTest {
         data[B]!!.removeAll { it.lineRef == L2 }
         val plan = planner.plan(option, data, now = t("07:50"))
         assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
-        // Deux départs L1 (08:00 et 08:30) échouent tous les deux : un seul message, celui du premier (affiché en heure de Paris).
-        assertEquals(listOf("Départ de 09:00 : aucune correspondance L2 à B vers C après 09:35."), plan.problems)   // heure de Paris
+        // Deux départs L1 (08:00 et 08:30) échouent tous les deux : un seul problème, celui du premier.
+        assertEquals(listOf(PlanProblem.NoConnection(t("08:00"), ride2, t("08:35"))), plan.problems)
     }
 
     @Test
@@ -429,7 +430,7 @@ class RoutePlannerTest {
         data.remove(B)
         val plan = planner.plan(option, data, now = t("07:50"))
         assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
-        assertEquals(listOf("Données indisponibles pour B."), plan.problems)
+        assertEquals(listOf(PlanProblem.DataUnavailable(listOf("B"))), plan.problems)
     }
 
     @Test
@@ -437,7 +438,7 @@ class RoutePlannerTest {
         val empty = mapOf(A to emptyList<Visit>(), B to emptyList(), C to emptyList())
         val plan = planner.plan(option, empty, now = t("07:50"))
         assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
-        assertTrue(plan.problems.single().startsWith("Aucun départ L1"))
+        assertEquals(listOf(PlanProblem.NoDeparture(ride1, t("07:50"))), plan.problems)
     }
 
     @Test
@@ -445,7 +446,7 @@ class RoutePlannerTest {
         // Aucune gare n'a répondu (appels en échec : absentes de l'instantané).
         val plan = planner.plan(option, emptyMap(), now = t("07:50"))
         assertEquals(PlanStatus.IMPOSSIBLE, plan.status)
-        assertEquals(listOf("Données indisponibles pour A, B, C."), plan.problems)
+        assertEquals(listOf(PlanProblem.DataUnavailable(listOf("A", "B", "C"))), plan.problems)
     }
 
 

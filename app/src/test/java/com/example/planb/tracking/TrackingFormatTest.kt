@@ -106,7 +106,7 @@ class TrackingFormatTest {
     fun `notification - arrivee et retard en titre, probleme prioritaire`() {
         assertEquals("Arrivée 09:41 · à l'heure", status("08:10").notificationTitle())
         val broken = status("08:10", visits + (B to listOf(arr(B, "L1", "t1", "09:10"))))
-        assertEquals("Aucun L2 à B vers C après 10:15.", broken.notificationText(t("08:10")))
+        assertEquals("Aucun départ L2 à B vers C après 10:15.", broken.notificationText(t("08:10")))
     }
 
     @Test

@@ -40,8 +40,8 @@ data class TrackedTrip(
 data class TrackedRide(
     /** Index du segment dans [RouteOption.segments]. */
     @SerialName("segment_index") val segmentIndex: Int,
-    /** Train suivi ; null pour un départ estimé par fréquence (métro hors temps réel) ou à choisir à nouveau. */
-    @SerialName("journey_ref") val journeyRef: String?,
+    /** État du choix de train pour ce segment (train identifié, départ estimé, à choisir…). */
+    @SerialName("choice") val choice: RideChoice,
     @SerialName("planned_departure") @Serializable(with = InstantIsoSerializer::class) val plannedDeparture: Instant,
     @SerialName("planned_arrival") @Serializable(with = InstantIsoSerializer::class) val plannedArrival: Instant,
     /** Dernier départ connu (un train parti n'est plus listé à sa gare de montée : on garde la dernière valeur). */
@@ -52,10 +52,6 @@ data class TrackedRide(
     @SerialName("arrival_estimated") val arrivalEstimated: Boolean = false,
     @SerialName("platform") val platform: String? = null,
     @SerialName("stays_on_board") val staysOnBoard: Boolean = false,
-    /** Ne pas prendre de train avant cette heure (« J'ai raté ce train »). */
-    @SerialName("not_before") @Serializable(with = InstantIsoSerializer::class) val notBefore: Instant? = null,
-    /** Train à choisir à nouveau au prochain calcul, pour cette raison (« J'ai raté ce train »). */
-    @SerialName("pending_change") val pendingChange: ChangeReason? = null,
     /**
      * Correspondance seulement : trains de la même ligne qui desservent la descente, partant après l'arrivée réelle du
      * train précédent mais avant le train choisi (dans la marge), du plus proche du train choisi au plus ancien.
@@ -63,15 +59,69 @@ data class TrackedRide(
      * d'avant » reste possible une fois à bord.
      */
     @SerialName("earlier") val earlier: List<EarlierTrain> = emptyList(),
-    /** Train indiqué par l'utilisatrice (« J'ai pris le train d'avant ») : jamais remplacé pour correspondance ratée. */
-    @SerialName("taken_by_user") val takenByUser: Boolean = false,
     /**
      * Dernier départ suivant connu (Plan B, « Suivant à … ») : gardé pour les calculs sans données (démarrage,
      * rafraîchissement anti-rebond, gare en erreur), où il ne peut pas être recalculé.
      */
     @SerialName("next_departure") @Serializable(with = InstantIsoSerializer::class) val nextDeparture: Instant? = null,
     @SerialName("next_estimated") val nextEstimated: Boolean = false,
-)
+) {
+    /** Train suivi, s'il est identifié. */
+    val journeyRef: String?
+        get() = when (choice) {
+            is RideChoice.Train -> choice.journeyRef
+            is RideChoice.Advance -> choice.journeyRef
+            RideChoice.Estimated, is RideChoice.ToChoose -> null
+        }
+
+    /** Train indiqué par l'utilisatrice (« J'ai pris le train d'avant »). */
+    val takenByUser: Boolean get() = (choice as? RideChoice.Train)?.takenByUser == true
+}
+
+/**
+ * Choix du train d'un segment pendant le suivi. Chaque cas a sa règle dans [com.example.core.engine.TripTracker] :
+ * le train est gardé, rechoisi ou figé selon ce cas, l'heure et les données reçues.
+ */
+@Serializable
+sealed interface RideChoice {
+    /**
+     * Train identifié, gardé tant qu'il reste valable (sinon remplacé par le suivant). [takenByUser] : indiqué par
+     * l'utilisatrice (« J'ai pris le train d'avant »), jamais remplacé pour correspondance ratée.
+     */
+    @Serializable
+    @SerialName("train")
+    data class Train(
+        @SerialName("journey_ref") val journeyRef: String,
+        @SerialName("taken_by_user") val takenByUser: Boolean = false,
+    ) : RideChoice
+
+    /**
+     * Départ sans train identifié (estimé par fréquence, métro hors temps réel) : rechoisi à chaque calcul, figé une
+     * fois l'heure passée.
+     */
+    @Serializable
+    @SerialName("estimated")
+    data object Estimated : RideChoice
+
+    /**
+     * Train identifié, à avancer si possible : un train d'avant a été pris plus tôt dans le trajet, la correspondance
+     * peut être plus tôt. Redevient [Train] au calcul suivant (avancé ou non).
+     */
+    @Serializable
+    @SerialName("advance")
+    data class Advance(@SerialName("journey_ref") val journeyRef: String) : RideChoice
+
+    /**
+     * Train à choisir à nouveau (« J'ai raté ce train »), pas avant [notBefore]. [reason] : changement à noter quand le
+     * choix est fait ; null s'il a déjà été noté (aucun train trouvé, nouvel essai au calcul suivant).
+     */
+    @Serializable
+    @SerialName("to_choose")
+    data class ToChoose(
+        @SerialName("reason") val reason: ChangeReason?,
+        @SerialName("not_before") @Serializable(with = InstantIsoSerializer::class) val notBefore: Instant? = null,
+    ) : RideChoice
+}
 
 /** Train plus tôt que le train choisi, attrapable si la correspondance est plus rapide que la marge. */
 @Serializable

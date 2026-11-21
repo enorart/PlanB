@@ -181,7 +181,6 @@ private fun HomeContent(
                 recent = state.recentDepartures[plan.option.id].orEmpty(),
                 onCatchUp = onCatchUp,
                 onOtherDepartures = { otherDepartures = it },
-                stopErrors = state.stopErrors,
             ) {
                 sheet = AlertSheetContent("Info trafic · ${plan.option.name}", optionAlerts)
             }
@@ -257,8 +256,6 @@ private fun OptionCard(
     recent: List<TrackedTrip>,
     onCatchUp: (TrackedTrip) -> Unit,
     onOtherDepartures: (List<TrackedTrip>) -> Unit,
-    /** Erreurs par gare : une option en échec réseau garde son message, même sous un bandeau d'info trafic. */
-    stopErrors: Map<String, String>,
     onAlerts: () -> Unit,
 ) {
     var expanded by rememberSaveable(plan.option.id) { mutableStateOf(false) }
@@ -306,7 +303,7 @@ private fun OptionCard(
             }
             // Option sans itinéraire (ex. dernier train déjà pris) : rien à déplier, le rattrapage est affiché directement.
             if (itinerary == null && !tracked) CatchUpRow(recent, onCatchUp, onOtherDepartures)
-            ProblemBanner(shownProblems(plan, hasAlertBanner = alerts.isNotEmpty(), stopErrors))
+            ProblemBanner(shownProblems(plan, hasAlertBanner = alerts.isNotEmpty()))
         }
     }
 }

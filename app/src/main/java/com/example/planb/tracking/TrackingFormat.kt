@@ -14,6 +14,7 @@ import com.example.planb.home.timeline
 import com.example.planb.ui.clockDuration
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
+import com.example.planb.ui.text
 import java.time.Instant
 
 // ---------------------------------------------------------------------------------------------
@@ -171,7 +172,7 @@ internal fun TripStatus.trackedTimeline(now: Instant): List<TrackedStep> {
 internal fun TripStatus.notificationTitle(): String = "Arrivée ${itinerary.arrival.hhmm()} · $arrivalDelayText"
 
 /** Texte de la notification : le problème s'il y en a un, sinon la phase en cours. */
-internal fun TripStatus.notificationText(now: Instant): String = problem ?: phaseText(now)
+internal fun TripStatus.notificationText(now: Instant): String = problem?.text() ?: phaseText(now)
 
 /** Rattrapage : bouton « Départ de 17:53 ». */
 internal fun TrackedTrip.catchUpLabel(): String = "Départ de ${leaveAt.hhmm()}"

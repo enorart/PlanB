@@ -2,6 +2,7 @@ package com.example.core.config
 
 import com.example.core.model.ChangeReason
 import com.example.core.model.EarlierTrain
+import com.example.core.model.RideChoice
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.core.model.TrackedRide
@@ -36,8 +37,8 @@ class FileTrackedTripRepositoryTest {
         leaveAt = t("16:21"),
         plannedArrival = t("17:03"),
         rides = listOf(
-            TrackedRide(1, "ref", t("16:31"), t("17:03"), t("16:32"), t("17:04"), platform = "2",
-                notBefore = t("16:30"), pendingChange = ChangeReason.MISSED_BY_USER),
+            TrackedRide(1, RideChoice.ToChoose(ChangeReason.MISSED_BY_USER, notBefore = t("16:30")),
+                t("16:31"), t("17:03"), t("16:32"), t("17:04"), platform = "2"),
         ),
         changes = listOf(TripChange(t("16:25"), 1, "H", ChangeReason.CANCELLED, t("16:01"), null)),
     )
@@ -65,25 +66,33 @@ class FileTrackedTripRepositoryTest {
         val file = File(tmp.root, "tracked_trip.json")
         file.writeText("{pas du json")
         assertNull(FileTrackedTripRepository(file).load())
-        file.writeText(TrackedTripCodec.encode(trip).replace("\"version\":1", "\"version\":99"))
+        file.writeText(TrackedTripCodec.encode(trip).replace("\"version\":2", "\"version\":99"))
         assertNull(FileTrackedTripRepository(file).load())
     }
 
     @Test
-    fun `trains d'avant - relus a l'identique, fichier sans ces champs encore lisible`() = runBlocking {
+    fun `chaque etat du train - relu a l'identique`() = runBlocking {
         val file = File(tmp.root, "tracked_trip.json")
-        val withEarlier = trip.copy(rides = trip.rides.map {
-            it.copy(earlier = listOf(EarlierTrain("e", t("16:29"), t("17:01"), platform = "1")), takenByUser = true)
-        })
-        FileTrackedTripRepository(file).save(withEarlier)
-        assertEquals(withEarlier, FileTrackedTripRepository(file).load())
+        val choices = listOf(
+            RideChoice.Train("ref", takenByUser = true),
+            RideChoice.Estimated,
+            RideChoice.Advance("ref"),
+            RideChoice.ToChoose(null),
+        )
+        for (choice in choices) {
+            val saved = trip.copy(rides = trip.rides.map {
+                it.copy(choice = choice, earlier = listOf(EarlierTrain("e", t("16:29"), t("17:01"), platform = "1")),
+                    nextDeparture = t("16:45"))
+            })
+            FileTrackedTripRepository(file).save(saved)
+            assertEquals(saved, FileTrackedTripRepository(file).load())
+        }
+    }
 
-        // Suivi enregistré avant l'ajout des trains d'avant : valeurs par défaut.
-        val old = TrackedTripCodec.encode(trip).replace(",\"earlier\":[]", "").replace(",\"taken_by_user\":false", "")
-        assertFalse(old.contains("earlier") || old.contains("taken_by_user"))
-        file.writeText(old)
-        val loaded = FileTrackedTripRepository(file).load()!!
-        assertEquals(trip, loaded)
-        assertTrue(loaded.rides.single().earlier.isEmpty())
+    @Test
+    fun `suivi de la version 1 - ignore, pas de migration`() = runBlocking {
+        val file = File(tmp.root, "tracked_trip.json")
+        file.writeText(TrackedTripCodec.encode(trip).replace("\"version\":2", "\"version\":1"))
+        assertNull(FileTrackedTripRepository(file).load())
     }
 }

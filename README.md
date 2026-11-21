@@ -107,6 +107,7 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 
 | Module | Fichier de test  | Couverture  |
 |---|---|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| core | LineDeparturesTest | Rester à bord ou changer, Plan B, quai du premier train, marches avant le premier train |
 | core | RoutePlannerTest | Correspondance, annulation, sens inverse, absence de données, doublons                                                                                                      |
 | prim | StopMonitoringParserTest| Parsing de réponses PRIM                                                                                                                                                    |
 | prim | PrimClientTest | En-tête `apikey`, paramètre `MonitoringRef`, erreurs                                                                                                                        |
@@ -118,6 +119,7 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | app | AlertFormatTest | Plages d'une perturbation (« jusqu'à 16:30 », nuits répétées)                                                                                                               |
 | app | ItineraryFormatTest | Durées en minutes d'horloge (somme = durée affichée), chronologie, départ suivant                                                                                           |
 | app | StopErrorsTest | Erreurs réseau par gare : message unique, noms des gares                                                                                                                    |
+| app | ProblemFormatTest | Texte de chaque problème du moteur (aucun départ, correspondance, données indisponibles…) |
 | core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options                                                                                                              |
 | core | CachingTripSearchTest | Lignes et gares appelées une fois, recherches jamais en cache, échec non mémorisé                                                                                           |
 | app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia                                                                                                            |

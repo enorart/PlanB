@@ -4,6 +4,7 @@ import com.example.core.model.ArrivalSource
 import com.example.core.model.Itinerary
 import com.example.core.model.Leg
 import com.example.core.model.OptionPlan
+import com.example.core.model.PlanProblem
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import org.junit.Assert.assertEquals
@@ -31,7 +32,7 @@ class OptionSelectorTest {
         return OptionPlan(option, listOf(Itinerary(t(leave), t(arrive), legs)), emptyList())
     }
 
-    private fun impossible(id: String) = OptionPlan(RouteOption(id, id, listOf(ride)), emptyList(), listOf("x"))
+    private fun impossible(id: String) = OptionPlan(RouteOption(id, id, listOf(ride)), emptyList(), listOf(PlanProblem.NoRide))
 
     @Test
     fun `arrivee la plus tot`() {

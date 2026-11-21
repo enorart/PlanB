@@ -11,13 +11,14 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * Format du fichier du trajet suivi : `{ "version": 1, "trip": { … } }` (et de l'historique du rattrapage).
+ * Format du fichier du trajet suivi : `{ "version": 2, "trip": { … } }` (et de l'historique du rattrapage).
+ * Version 2 (21/11/2026) : état du train en un seul champ `choice` (`RideChoice`).
  * Fichier temporaire par nature (un trajet dure au plus quelques heures) : un fichier illisible ou d'une version
  * inconnue est simplement ignoré (pas de migration), le suivi est alors perdu.
  */
 object TrackedTripCodec {
 
-    const val CURRENT_VERSION = 1
+    const val CURRENT_VERSION = 2
 
     private val json = Json {
         encodeDefaults = true
