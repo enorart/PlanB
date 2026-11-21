@@ -398,8 +398,8 @@ Plusieurs widgets possibles, par exemple un Aller et un Retour.
 | Moyenne | En plus : durée, marche / transport / attente, correspondances, Plan B, info trafic |
 | Grande | En plus : les autres options                                                        |
 
-- **Réglages facultatifs** (appui long → Modifier, ou menu → Widgets) : Aller, Retour ou Automatique (Retour à partir
-  d'une heure réglable, 13:00 par défaut) ; rafraîchissement manuel, ou automatique sur 1 à 2 plages horaires, jours
+- **Réglages facultatifs** (appui long → Modifier, ou Paramètres → Widgets) : Aller, Retour ou Automatique (Retour à partir
+  d'une heure réglable) ; rafraîchissement manuel, ou automatique sur 1 à 2 plages horaires, jours
   choisis, toutes les 5 / 10 / 15 min, avec le coût en appels par jour.
 - **Appels** : rechargement manuel ou réveil dans une plage. Une gare n'est interrogée qu'une fois pour tous les widgets, et les
   données de moins de 60 s sont réutilisées (accueil, widget, suivi). Aucun widget posé : aucun rafraichissement automatique.

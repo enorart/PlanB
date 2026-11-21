@@ -54,7 +54,7 @@ class WidgetRefresher internal constructor(
 
     /**
      * Widgets posés et leurs réglages, à jour à chaque affichage (null : pas encore connu). L'accueil propose d'en
-     * ajouter un s'il n'y en a pas ; l'écran « Widgets » les liste.
+     * ajouter un s'il n'y en a pas ; la section « Widgets » des Paramètres les liste.
      */
     val placed: StateFlow<List<WidgetConfig>?> = _placed.asStateFlow()
 

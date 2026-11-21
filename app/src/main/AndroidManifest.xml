@@ -20,9 +20,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.PlanB">
+        <!-- singleTask : un appui sur le widget est toujours transmis à l'écran ouvert (onNewIntent). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:label="@string/app_name"
             android:theme="@style/Theme.PlanB"
             android:windowSoftInputMode="adjustResize">
@@ -47,10 +49,13 @@
         </receiver>
 
         <!-- Réglages d'un widget : à la pose (Android 8 à 11), « Modifier le widget » (appui long), depuis l'app. -->
+        <!-- Tâche à part, hors des récents : ne reste jamais au-dessus de l'application. -->
         <activity
             android:name=".widget.WidgetConfigActivity"
+            android:excludeFromRecents="true"
             android:exported="true"
             android:label="Widget Plan B"
+            android:taskAffinity=""
             android:theme="@style/Theme.PlanB">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />

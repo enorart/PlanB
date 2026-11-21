@@ -17,8 +17,6 @@ sealed interface Screen {
     data object Journeys : Screen
     /** Paramètres : clé API PRIM. */
     data object Preferences : Screen
-    /** Widgets d'écran d'accueil posés et leurs réglages. */
-    data object Widgets : Screen
     /** Création de l'Aller ou du Retour, ou ajout d'options, à partir de propositions Navitia. */
     data class NewJourney(
         val request: JourneyRequest,
@@ -34,7 +32,7 @@ sealed interface Screen {
     ) : Screen
 
     /** Écran de premier niveau (accessible depuis le menu burger). */
-    val isRoot: Boolean get() = this == Home || this == Journeys || this == Preferences || this == Widgets
+    val isRoot: Boolean get() = this == Home || this == Journeys || this == Preferences
 }
 
 /**

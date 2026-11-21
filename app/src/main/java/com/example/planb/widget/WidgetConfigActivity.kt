@@ -55,7 +55,7 @@ import java.time.LocalTime
 
 /**
  * Réglages d'un widget (facultatifs) : ouverte par le système à la pose (Android 8 à 11) ou par « Modifier le
- * widget » (appui long, Android 12+), par l'écran « Widgets » de l'application, et après un ajout depuis l'application.
+ * widget » (appui long, Android 12+), par la section « Widgets » des Paramètres, et après un ajout depuis l'application.
  * Le widget reste posé même sans enregistrer (réglages par défaut).
  */
 class WidgetConfigActivity : ComponentActivity() {

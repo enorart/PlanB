@@ -5,13 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,9 +27,12 @@ import com.example.core.config.WidgetConfig
 import com.example.core.engine.WidgetSchedule
 import com.example.core.model.Journey
 
-/** Écran « Widgets » (menu) : widgets posés, leurs réglages, ajout d'un widget à l'écran d'accueil. */
+/**
+ * Section « Widgets » des Paramètres (sous la clé PRIM) : widgets posés, leurs réglages, ajout d'un widget à l'écran
+ * d'accueil, coût total du rafraîchissement automatique.
+ */
 @Composable
-fun WidgetsScreen(
+fun WidgetsSection(
     placed: List<WidgetConfig>?,
     journeys: List<Journey>,
     schedule: WidgetSchedule,
@@ -40,44 +40,37 @@ fun WidgetsScreen(
 ) {
     val context = LocalContext.current
     var pinRefused by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(
-        modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
+    Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Widgets", style = MaterialTheme.typography.titleLarge)
             Text(
                 "Le widget affiche sur ton écran d'accueil quand partir et par quelle option. Tu peux en poser " +
                     "plusieurs, par exemple un pour l'Aller et un pour le Retour.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-        }
-        item {
-            Button(onClick = { pinRefused = !WidgetPins.request(context) }) { Text("Ajouter un widget à l'écran d'accueil") }
-            if (pinRefused) Text(PIN_INSTRUCTIONS, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
-        }
-        val widgets = placed.orEmpty()
-        if (widgets.isEmpty()) {
-            item {
+            val widgets = placed.orEmpty()
+            if (widgets.isEmpty()) {
                 Text(
                     if (placed == null) "Recherche des widgets posés…" else "Aucun widget posé : aucun rafraîchissement automatique.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            return@LazyColumn
-        }
-        itemsIndexed(widgets, key = { _, it -> it.widgetId }) { index, config ->
-            WidgetCard(context, index + 1, config)
-        }
-        item {
-            val total = schedule.dailyCalls(widgets, journeys)
-            Text("Rafraîchissement automatique, tous widgets : ${total.text()}", style = MaterialTheme.typography.bodyMedium)
+            widgets.forEachIndexed { index, config -> WidgetCard(context, index + 1, config) }
+            if (widgets.isNotEmpty()) {
+                Text(
+                    "Rafraîchissement automatique, tous widgets : ${schedule.dailyCalls(widgets, journeys).text()}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            OutlinedButton(onClick = { pinRefused = !WidgetPins.request(context) }) { Text("Ajouter un widget à l'écran d'accueil") }
+            if (pinRefused) Text(PIN_INSTRUCTIONS, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
 
 @Composable
 private fun WidgetCard(context: Context, number: Int, config: WidgetConfig) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Widget $number", style = MaterialTheme.typography.titleSmall)

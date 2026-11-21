@@ -8,7 +8,7 @@ import com.example.core.engine.DailyCalls
 import java.time.DayOfWeek
 import java.time.LocalTime
 
-// Textes et modifications des réglages d'un widget (écran de configuration, écran « Widgets »). Fonctions pures.
+// Textes et modifications des réglages d'un widget (écran de configuration, section « Widgets » des Paramètres). Fonctions pures.
 
 /** « lun. », « mar. »… dans l'ordre de la semaine. */
 internal val DayOfWeek.shortLabel: String
@@ -44,7 +44,7 @@ internal fun RefreshPlan.text(): String =
     if (!auto) "manuel"
     else "${windows.joinToString(", ") { "${it.start.hhmm()}–${it.end.hhmm()}" }} · ${days.daysText()} · toutes les ${every.toMinutes()} min"
 
-/** Résumé d'un widget dans l'écran « Widgets ». */
+/** Résumé d'un widget dans la section « Widgets » des Paramètres. */
 internal fun WidgetConfig.summary(): String = "${journeyText()} · rafraîchissement ${refresh.text()}"
 
 /** « ≈ 108 appels/jour (prochains passages) · 48 appels/jour (info trafic) » ; « aucun appel automatique ». */
