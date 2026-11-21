@@ -60,6 +60,8 @@ android {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
+            // Règles R8 de l'application (constructeurs appelés par réflexion par WorkManager / Room, via Glance).
+            proguardFiles("proguard-rules.pro")
         }
     }
     compileOptions {
