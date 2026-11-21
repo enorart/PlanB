@@ -44,9 +44,19 @@ Inclus :
   **Rattrapage** (« Déjà en route ? », dans le détail de chaque option, jamais sur la carte « Partir à ») : chaque
   conseil de l'accueil est gardé 2 h (`RecentDepartures`, `files/recent_departures.json`, aucun appel en plus) ; un
   départ passé depuis moins de 90 min peut être suivi. Sans historique, pas de bouton.
+- **Widget d'écran d'accueil (v2, demande du 21/11/2026)** : Jetpack Glance (`androidx.glance:glance-appwidget`,
+  dépendance justifiée : 3 tailles, liste d'options, couleurs Material You), paquet `app/.../widget/`. Plusieurs
+  widgets possibles, chacun avec ses réglages facultatifs (`WidgetConfig`, `files/widgets.json`, exclu des
+  sauvegardes) : Aller / Retour / Automatique (bascule réglable, 13:00 par défaut), rafraîchissement manuel ou
+  automatique (1 à 2 plages, jours activables un par un, toutes les 5 / 10 / 15 min, coût affiché en appels par jour,
+  sans référence au quota). Réveils : `AlarmManager` **inexact** (`setAndAllowWhileIdle`, jamais
+  `SCHEDULE_EXACT_ALARM`), reprogrammés au démarrage (`RECEIVE_BOOT_COMPLETED`). Pendant un suivi, les widgets
+  affichent le trajet suivi, sans appel. Calcul partagé avec l'accueil (`DepartureAdvisor`) et dernières données
+  partagées (`LatestData`, moins de 60 s réutilisées par l'accueil, le widget et le suivi).
 
 Exclus de la v1 (ne pas implémenter sans demande explicite) :
-- Widget, AlarmManager, WorkManager, autre service au premier plan que celui du suivi (→ v2).
+- WorkManager (sauf celui utilisé en interne par Glance), AlarmManager hors réveils des widgets, autre service au
+  premier plan que celui du suivi.
 - Room (le stockage reste un fichier JSON versionné, `FileJourneyRepository`).
 - Bus (exclus des propositions Navitia pour l'instant).
 - Éditeur de segments (fait, session 10) : option créée à la main ou modifiée (`OptionEditorViewModel`), chaque train
@@ -99,7 +109,9 @@ Règles :
   au déplacement actif, dédoublonner, un appel par arrêt (en parallèle), puis lancer le moteur.
 - « Rafraîchir » ne concerne **que le déplacement affiché**. En changeant de déplacement, l'instantané est réutilisé
   s'il a moins de 60 s et couvre toutes ses gares (`PassagesSnapshot.canServe`) ; sinon ce déplacement est
-  rafraîchi. Aucun rafraîchissement en arrière-plan, **sauf pendant un suivi** : seules les gares et lignes encore
+  rafraîchi. Aucun rafraîchissement en arrière-plan, **sauf pendant un suivi et dans les plages automatiques des
+  widgets posés** (aucun widget posé = aucun réveil ; gares dédoublonnées entre widgets) : pour le suivi, seules les
+  gares et lignes encore
   utiles au trajet suivi (`TripTracker.remainingStopRefs` / `remainingLineRefs`), toutes les 60 s dans les 5 min qui
   précèdent un départ ou une correspondance, 5 min sinon ; info trafic toutes les 10 min. Démarrage du suivi : données
   de l'accueil de moins de 60 s réutilisées. Rafraîchissement manuel (accueil et suivi) : 30 s minimum entre deux
@@ -282,11 +294,11 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 ## 13. Feuille de route
 
 - v0 : premier appel stop-monitoring sur une gare, réponse affichée. *(validation de l'accès)*
-- **v1 : modèle + moteur + trajets paramétrables (Navitia) + écrans.** ← en cours
+- **v1 : modèle + moteur + trajets paramétrables (Navitia) + écrans.** Fait, en usage réel.
   (reste : fixture de semaine, usage réel ; prochaines étapes détaillées dans `PROGRESS.md`, « Feuille de route » :
   tests et bugs, petites améliorations, widget et rafraîchissement automatique, peaufinage, publication Play Store)
-- v2 : widget (RemoteViews + `Chronometer` en décompte), plages horaires (AlarmManager),
-  mode manuel temporaire (foreground service), rafraîchissement adaptatif, cache par arrêt (30–60 s).
+- **v2 : widget (Glance, 3 tailles, `Chronometer` en décompte), plages horaires (AlarmManager inexact), données
+  partagées entre accueil, widget et suivi.** ← en cours (voir `PROGRESS.md`).
 - v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.
 - v4 : configuration par l'utilisateur (Room, assistant basé sur le calculateur PRIM), serveur intermédiaire
   avec cache, publication Play Store.

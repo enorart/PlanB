@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -49,11 +50,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
-    /** Dernières données reçues : réutilisées tant qu'elles sont récentes (pas d'appel API inutile). */
-    private var snapshot: PassagesSnapshot? = null
-
-    /** Info trafic lue au même rafraîchissement que [snapshot]. */
-    private var disruptions: DisruptionsSnapshot? = null
+    /** Dernières données reçues (partagées avec le widget et le suivi) : réutilisées tant qu'elles sont récentes. */
+    private val latest get() = container.latestData
 
     /** Historique du rattrapage (itinéraires conseillés ces 2 dernières heures). */
     private var history: List<TrackedTrip> = emptyList()
@@ -72,6 +70,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         // Les trajets modifiés dans les Paramètres arrivent ici directement.
         viewModelScope.launch {
             container.journeyStore.journeys.filterNotNull().collect { onJourneysChanged(it) }
+        }
+        // Appui sur un widget : son déplacement est affiché.
+        viewModelScope.launch {
+            container.requestedJourneyId.filterNotNull().collect { id ->
+                val journeys = container.journeyStore.journeys.filterNotNull().first()
+                journeys.firstOrNull { it.id == id }?.let { selectJourney(it) }
+                container.requestedJourneyId.value = null
+            }
         }
         // Clé enregistrée après coup (onboarding, Paramètres) : le trajet affiché est calculé aussitôt.
         viewModelScope.launch {
@@ -106,26 +112,15 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun refresh() {
         val journey = _state.value.journey ?: return
-        val current = snapshot
-        val traffic = disruptions
-        if (current != null && current.canServe(journey, container.clock.instant(), MANUAL_MIN_INTERVAL) &&
-            traffic != null && traffic.covers(journey)
-        ) {
-            compute(journey, current)
-        } else {
-            fetch()
-        }
+        reuseOrFetch(journey, MANUAL_MIN_INTERVAL)
     }
 
     /**
      * Données de l'accueil encore assez récentes pour démarrer un suivi sans nouvel appel (moins de 60 s) ;
      * null sinon. Le suivi vérifie lui-même qu'elles couvrent ses gares et ses lignes.
      */
-    fun freshData(): Pair<PassagesSnapshot, DisruptionsSnapshot?>? {
-        val current = snapshot ?: return null
-        val age = Duration.between(current.fetchedAt, container.clock.instant())
-        return if (age <= SNAPSHOT_MAX_AGE) current to disruptions else null
-    }
+    fun freshData(): Pair<PassagesSnapshot, DisruptionsSnapshot?>? =
+        latest.fresh(container.clock.instant(), SNAPSHOT_MAX_AGE)
 
     /**
      * Interroge l'API (jamais sans clé PRIM : l'appel échouerait).
@@ -140,11 +135,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             // (une ligne en échec est seulement signalée).
             val traffic = async { container.disruptionsSource.fetchDisruptions(journey, container.clock) }
             val fresh = container.passagesSource.fetchSnapshot(journey, container.clock)
-            snapshot = fresh
-            disruptions = traffic.await()
+            val freshTraffic = traffic.await()
+            latest.update(fresh, freshTraffic)
             // Le déplacement affiché a pu changer pendant l'appel (sélection, modification dans les Paramètres).
             val current = _state.value.journey ?: journey
-            if (fresh.covers(current) && disruptions?.covers(current) == true) {
+            if (fresh.covers(current) && freshTraffic.covers(current)) {
                 compute(current, fresh)
             } else {
                 _state.update { it.copy(loading = false) }
@@ -165,39 +160,38 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * Si les données récentes couvrent toutes les gares du déplacement (ex. Aller / Retour sur les mêmes gares,
      * ou une marge modifiée), on recalcule seulement, sans réseau.
      */
-    private fun recomputeOrRefresh(journey: Journey) {
-        val current = snapshot
-        val traffic = disruptions
-        if (current != null && current.canServe(journey, container.clock.instant(), SNAPSHOT_MAX_AGE) &&
-            traffic != null && traffic.covers(journey)
-        ) {
-            compute(journey, current)
-        } else {
-            fetch()
-        }
+    private fun recomputeOrRefresh(journey: Journey) = reuseOrFetch(journey, SNAPSHOT_MAX_AGE)
+
+    /** Données partagées de moins de [maxAge] couvrant le déplacement (gares et lignes) : recalcul seul ; sinon appel. */
+    private fun reuseOrFetch(journey: Journey, maxAge: Duration) {
+        val now = container.clock.instant()
+        val passages = latest.passagesFor(journey, now, maxAge)
+        if (passages != null && latest.disruptionsFor(journey, now, maxAge) != null) compute(journey, passages) else fetch()
     }
 
     /** Moteur + sélection : calcul pur, sans réseau. Seul le prochain itinéraire de chaque option est affiché. */
     private fun compute(journey: Journey, snapshot: PassagesSnapshot) {
         val now = container.clock.instant()
-        val plans = journey.options.map {
-            container.planner.plan(it, snapshot.visitsByStop, now, maxItineraries = 1)
-        }
+        val advice = container.advisor.advise(journey, snapshot, latest.disruptions, now)
         _state.update {
             it.copy(
                 loading = false,
-                recommendation = container.selector.best(plans, now),
-                plans = container.selector.rank(plans, now),
+                recommendation = advice.recommendation,
+                plans = advice.plans,
                 stopErrors = snapshot.errors,
                 fetchedAt = snapshot.fetchedAt,
-                alerts = disruptions?.let { d -> container.alertFilter.filter(journey, d, now) } ?: JourneyAlerts(),
+                alerts = advice.alerts,
             )
         }
-        // Rattrapage : chaque conseil est gardé (aucun appel en plus).
-        history = container.recentDepartures.record(history, journey.id, plans, now)
-        val saved = history
-        viewModelScope.launch { container.recentDeparturesRepository.save(saved) }
-        updateRecentDepartures()
+        // Les widgets profitent des données reçues (aucun appel).
+        container.widgets.renderAll()
+        // Rattrapage : chaque conseil est gardé (aucun appel en plus). Le fichier est relu : le widget y écrit aussi.
+        viewModelScope.launch {
+            history = container.recentDepartures.merge(container.recentDeparturesRepository.load(), history)
+            history = container.recentDepartures.record(history, journey.id, advice.plans, now)
+            container.recentDeparturesRepository.save(history)
+            updateRecentDepartures()
+        }
     }
 
     private fun updateRecentDepartures() {

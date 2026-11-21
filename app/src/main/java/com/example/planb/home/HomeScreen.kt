@@ -82,9 +82,11 @@ fun HomeScreen(
     /** Suivi en cours : bandeau en haut de l'écran, et l'option suivie n'a plus de bouton « Suivre ». */
     tracking: TrackingState? = null,
     onOpenTracking: () -> Unit = {},
+    /** En bas de la liste (ex. carte « Ajoute Plan B à ton écran d'accueil »). */
+    footer: (@Composable () -> Unit)? = null,
 ) {
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = modifier) {
-        HomeContent(state, onRefresh, onSelectJourney, onConfigure, onTrack, tracking, onOpenTracking, onCatchUp)
+        HomeContent(state, onRefresh, onSelectJourney, onConfigure, onTrack, tracking, onOpenTracking, onCatchUp, footer)
     }
 }
 
@@ -98,6 +100,7 @@ private fun HomeContent(
     tracking: TrackingState?,
     onOpenTracking: () -> Unit,
     onCatchUp: (TrackedTrip) -> Unit,
+    footer: (@Composable () -> Unit)?,
 ) {
     val trackedOptionId = tracking?.status?.trip?.option?.id
     var sheet by remember { mutableStateOf<AlertSheetContent?>(null) }
@@ -185,6 +188,7 @@ private fun HomeContent(
                 sheet = AlertSheetContent("Info trafic · ${plan.option.name}", optionAlerts)
             }
         }
+        footer?.let { item { it() } }
     }
 }
 

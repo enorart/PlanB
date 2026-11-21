@@ -1,6 +1,8 @@
 package com.example.planb
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -55,6 +57,8 @@ import com.example.planb.tracking.TripTrackingService
 import com.example.planb.settings.createRequest
 import com.example.planb.ui.createLabel
 import com.example.planb.ui.theme.PlanBTheme
+import com.example.planb.widget.WidgetHintCard
+import com.example.planb.widget.WidgetsScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -62,6 +66,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as PlanBApplication).container
+        handleOpenIntent(intent)
         setContent {
             PlanBTheme {
                 // Sans clé PRIM, aucun appel ne peut fonctionner : onboarding à la place de l'application.
@@ -69,6 +74,28 @@ class MainActivity : ComponentActivity() {
                 if (apiKey == null) OnboardingRoute(container) else PlanBApp(container)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleOpenIntent(intent)
+    }
+
+    /** Ouverture depuis un widget : afficher son déplacement. */
+    private fun handleOpenIntent(intent: Intent?) {
+        val journeyId = intent?.getStringExtra(EXTRA_JOURNEY_ID) ?: return
+        (application as PlanBApplication).container.requestedJourneyId.value = journeyId
+        intent.removeExtra(EXTRA_JOURNEY_ID)
+    }
+
+    companion object {
+        private const val EXTRA_JOURNEY_ID = "journey_id"
+
+        /** Ouvre l'application (sur le déplacement [journeyId] s'il est donné), en réutilisant l'écran déjà ouvert. */
+        fun openIntent(context: Context, journeyId: String?): Intent =
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .apply { journeyId?.let { putExtra(EXTRA_JOURNEY_ID, it) } }
     }
 }
 
@@ -98,6 +125,11 @@ private fun PlanBApp(container: AppContainer) {
     LaunchedEffect(trackingActive) {
         if (trackingActive) TripTrackingService.start(context)
     }
+    // Ouverture depuis un widget : retour à l'accueil, qui affiche le déplacement du widget.
+    val requestedJourney by container.requestedJourneyId.collectAsState()
+    LaunchedEffect(requestedJourney) {
+        if (requestedJourney != null) navigator.openRoot(Screen.Home)
+    }
     val screen = stack.last()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -120,8 +152,14 @@ private fun PlanBApp(container: AppContainer) {
                 )
                 NavigationDrawerItem(
                     label = { Text("Mes trajets") },
-                    selected = screen != Screen.Home && screen != Screen.Preferences,
+                    selected = screen != Screen.Home && screen != Screen.Preferences && screen != Screen.Widgets,
                     onClick = { navigator.openRoot(Screen.Journeys); scope.launch { drawerState.close() } },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                NavigationDrawerItem(
+                    label = { Text("Widgets") },
+                    selected = screen == Screen.Widgets,
+                    onClick = { navigator.openRoot(Screen.Widgets); scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
                 NavigationDrawerItem(
@@ -154,6 +192,7 @@ private fun PlanBApp(container: AppContainer) {
                 Screen.Home -> HomeRoute(container, navigator, modifier)
                 Screen.Journeys -> JourneysRoute(container, navigator, modifier)
                 Screen.Preferences -> PreferencesRoute(container, navigator, modifier)
+                Screen.Widgets -> WidgetsRoute(container, modifier)
                 is Screen.NewJourney -> NewJourneyRoute(container, navigator, screen, modifier)
                 is Screen.EditOption -> EditOptionRoute(container, navigator, screen, modifier)
             }
@@ -165,6 +204,7 @@ private fun Screen.title(): String = when (this) {
     Screen.Home -> "Plan B"
     Screen.Journeys -> "Mes trajets"
     Screen.Preferences -> "Paramètres"
+    Screen.Widgets -> "Widgets"
     is Screen.NewJourney -> when {
         request.addToExisting -> "Ajouter une option (${request.role.label})"
         else -> request.role.createLabel
@@ -189,6 +229,11 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
     val askNotifications = {
         if (!TrackingNotifications.allowed(context)) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
+
+    // Carte « Ajoute Plan B à ton écran d'accueil » : tant qu'aucun widget n'est posé, sauf si elle a été refermée.
+    val placedWidgets by container.widgets.placed.collectAsState()
+    val hintDismissed by container.widgetHintDismissed.collectAsState()
+    val showWidgetHint = placedWidgets?.isEmpty() == true && !hintDismissed
 
     val current = tracking
     if (current != null && !showOptions) {
@@ -225,7 +270,18 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
         tracking = current,
         onOpenTracking = { showOptions = false },
         modifier = modifier,
+        footer = if (showWidgetHint) {
+            { WidgetHintCard(onDismiss = container::dismissWidgetHint) }
+        } else null,
     )
+}
+
+@Composable
+private fun WidgetsRoute(container: AppContainer, modifier: Modifier) {
+    val placed by container.widgets.placed.collectAsState()
+    val journeys by container.journeyStore.journeys.collectAsState()
+    LaunchedEffect(Unit) { container.widgets.render() }   // liste à jour (widget posé ou retiré entre-temps)
+    WidgetsScreen(placed, journeys.orEmpty(), container.widgetSchedule, modifier)
 }
 
 @Composable

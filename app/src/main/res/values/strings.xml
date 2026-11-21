@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Plan B</string>
+    <string name="widget_description">Quand partir, et par quelle option</string>
 </resources>
