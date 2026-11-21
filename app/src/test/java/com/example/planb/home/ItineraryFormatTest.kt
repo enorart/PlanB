@@ -80,7 +80,7 @@ class ItineraryFormatTest {
     }
 
     @Test
-    fun `correspondance - depart suivant si on le rate, jamais pour le premier train`() {
+    fun `depart suivant si on le rate, premier train compris`() {
         val rerD = itinerary.rideLegs[1]   // départ 08:33:30
         assertEquals("Aucun autre départ connu", rerD.missedText())
         assertEquals(
@@ -92,7 +92,7 @@ class ItineraryFormatTest {
             rerD.copy(next = NextDeparture(at("08:37:30"), estimated = true)).missedText(),
         )
         val rides = itinerary.timeline().filter { it.kind == StepKind.RIDE }
-        assertEquals(false, rides[0].detail!!.contains(itinerary.rideLegs[0].missedText()))   // premier train : rien
+        assertEquals(true, rides[0].detail!!.endsWith(itinerary.rideLegs[0].missedText()))   // premier train aussi
         assertEquals(true, rides[1].detail!!.endsWith(rerD.missedText()))
     }
 

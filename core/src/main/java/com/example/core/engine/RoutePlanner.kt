@@ -65,10 +65,12 @@ class RoutePlanner(
         val itineraries = mutableListOf<Itinerary>()
 
         val earliestBoarding = now + walkBefore
-        val firstLegs = rideData[firstRideIndex]!!.candidateLegs(readyAt = earliestBoarding)
-            .takeWhile { it.departure <= earliestBoarding + searchWindow }
+        val firstCandidates = rideData[firstRideIndex]!!.candidateLegs(readyAt = earliestBoarding)
+        val firstLegs = firstCandidates.takeWhile { it.departure <= earliestBoarding + searchWindow }
         for (firstLeg in firstLegs) {
-            when (val r = continueFrom(option, firstRideIndex, firstLeg, walkBefore, rideData)) {
+            // Plan B du premier train : le départ suivant, si l'on rate celui-ci (même au-delà de searchWindow).
+            val withNext = firstLeg.withNextFrom(firstCandidates)
+            when (val r = continueFrom(option, firstRideIndex, withNext, walkBefore, rideData)) {
                 is Step.Done -> addIfNotDominated(itineraries, r.itinerary)
                 is Step.Failed -> if (firstProblem == null) firstProblem = r.reason
             }

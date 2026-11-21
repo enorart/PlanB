@@ -40,8 +40,8 @@ internal fun Itinerary.shownBreakdown(): ShownBreakdown {
 }
 
 /**
- * Correspondance ratée : « Suivant à 08:46 (+10 min) ». Permet de juger la prise de risque d'une
- * marge courte. Départ estimé par fréquence : « au plus tard ».
+ * Train raté (premier train ou correspondance) : « Suivant à 08:46 (+10 min) ». Permet de juger la prise de
+ * risque d'une marge courte. Départ estimé par fréquence : « au plus tard ».
  */
 internal fun Leg.RideLeg.missedText(): String {
     val next = next ?: return "Aucun autre départ connu"
@@ -63,7 +63,6 @@ internal data class TimelineStep(
 )
 
 internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
-    val firstRide = rideLegs.firstOrNull()
     for (leg in legs) {
         when (leg) {
             is Leg.WalkLeg -> add(TimelineStep(leg.start, StepKind.WALK, "Marche", leg.shown, leg.segment.label))
@@ -98,7 +97,7 @@ internal fun Itinerary.timeline(): List<TimelineStep> = buildList {
                     } else if (leg.arrivalSource == ArrivalSource.ESTIMATED) {
                         append("\nArrivée estimée (hors temps réel)")
                     }
-                    if (leg !== firstRide && !leg.staysOnBoard) append("\n${leg.missedText()}")
+                    if (!leg.staysOnBoard) append("\n${leg.missedText()}")
                 }
                 add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail))
             }

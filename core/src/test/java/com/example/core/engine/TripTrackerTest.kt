@@ -176,6 +176,14 @@ class TripTrackerTest {
     }
 
     @Test
+    fun `pas encore parti - plan B du premier train affiche`() {
+        val s = tracker.track(started(), data(), t("07:46"))
+        val first = s.itinerary.rideLegs.first()
+        assertEquals("t1", first.journeyRef)
+        assertEquals(t("08:30"), first.next?.departure)   // t2, si l'on rate t1
+    }
+
+    @Test
     fun `deja parti - l'heure de depart ne bouge plus`() {
         val delayed = listOf(dep(A, L1, "t1", "08:04"), dep(A, L1, "t2", "08:30"))
         val s = tracker.track(started(), data(a = delayed), t("07:55"))

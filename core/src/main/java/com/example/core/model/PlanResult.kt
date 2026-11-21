@@ -51,8 +51,8 @@ sealed interface Leg {
          */
         val staysOnBoard: Boolean = false,
         /**
-         * Correspondance (tout trajet sauf le premier, hors « rester à bord ») : départ suivant de la même ligne vers
-         * le même arrêt de descente, si l'on rate celui-ci. Null si aucun n'est connu (ou sans objet).
+         * Plan B (tout trajet, premier compris, hors « rester à bord ») : départ suivant de la même ligne vers le même
+         * arrêt de descente, si l'on rate celui-ci. Null si aucun n'est connu (ou sans objet).
          */
         val next: NextDeparture? = null,
     ) : Leg {
@@ -108,5 +108,5 @@ data class OptionPlan(
         }
 }
 
-/** Départ suivant, en cas de correspondance ratée. [estimated] : d'après la fréquence (« au plus tard »). */
+/** Départ suivant, si l'on rate un train (premier train ou correspondance). [estimated] : d'après la fréquence (« au plus tard »). */
 data class NextDeparture(val departure: Instant, val estimated: Boolean)

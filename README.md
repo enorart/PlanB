@@ -305,7 +305,7 @@ Pour une option (`RoutePlanner.plan`) :
    - **Rester à bord** : si le train du trajet précédent dessert aussi l'arrêt de descente suivant
      (même `journeyRef`, arrêt confirmé en temps réel), on reste dedans : pas de correspondance. 
    - C'est utile pour les cas d'un train qui ne s'arrete pas à l'arret et qui demande de reprendre un autre train de la meme ligne.
-   - **Correspondance ratée** (`RideLeg.next`) : pour chaque train pris en correspondance, le départ suivant de la même ligne vers la même descente : l'utilisateur juge le risque d'une marge courte.
+   - **Plan B** (`RideLeg.next`) : pour chaque train (le premier compris), le départ suivant de la même ligne vers la même descente : l'utilisateur juge le risque d'une marge courte, ou de partir de chez lui un peu tard.
    - **Partir le plus tard possible** : pour chaque option, seuls les itinéraires non dominés sont gardés
      (un itinéraire qui part plus tôt et arrive au même moment ou plus tard est écarté). Les départs du
      premier train sont explorés sur `searchWindow` (90 min). Mieux vaut attendre chez soi que sur un quai.

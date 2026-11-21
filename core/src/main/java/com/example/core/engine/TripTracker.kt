@@ -232,7 +232,7 @@ class TripTracker(
             val candidate = stay?.takeIf { it.journeyRef == ref }
                 ?: data.candidateLegs(readyAt, transfer).firstOrNull { it.journeyRef == ref }
             if (candidate != null) {
-                val leg = candidate.withNext(data, readyAt, transfer, previousRide)
+                val leg = candidate.withNext(data, readyAt, transfer)
                 return Resolved(leg, tracked.updatedWith(leg))
             }
             val missed = departure < readyAt
@@ -277,7 +277,7 @@ class TripTracker(
         val stay = if (tracked.notBefore == null) previousRide?.let { planner.stayOnBoardLeg(data, it) } else null
         val change = data.candidateLegs(from, transfer).firstOrNull()
         val leg = listOfNotNull(stay, change).minByOrNull { it.arrival }
-            ?.let { if (it.staysOnBoard) it else it.withNext(data, from, transfer, previousRide) }
+            ?.let { if (it.staysOnBoard) it else it.withNext(data, from, transfer) }
         val record = reason?.let {
             TripChange(now, tracked.segmentIndex, seg.lineLabel, it, tracked.departure, leg?.departure)
         }
@@ -294,8 +294,7 @@ class TripTracker(
         data: RoutePlanner.RideData,
         readyAt: Instant,
         transfer: Duration,
-        previousRide: Leg.RideLeg?,
-    ): Leg.RideLeg = if (previousRide == null || staysOnBoard) this
+    ): Leg.RideLeg = if (staysOnBoard) this
     else with(planner) { withNextFrom(data.candidateLegs(readyAt, transfer)) }
 
     private fun TrackedRide.updatedWith(leg: Leg.RideLeg) = copy(

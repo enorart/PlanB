@@ -492,7 +492,7 @@ class RoutePlannerTest {
     @Test
     fun `correspondance - depart suivant si on rate celui-ci`() {
         val it = planner.plan(option, nominal(), now = t("07:50")).itineraries.first()
-        assertNull(it.rideLegs[0].next)                                          // premier train : sans objet
+        assertEquals(NextDeparture(t("08:30"), estimated = false), it.rideLegs[0].next)  // premier train : t2
         assertEquals("d2", it.rideLegs[1].journeyRef)                            // 08:36
         assertEquals(NextDeparture(t("08:46"), estimated = false), it.rideLegs[1].next)   // d3
     }
