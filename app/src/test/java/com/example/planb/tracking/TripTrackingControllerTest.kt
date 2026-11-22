@@ -269,6 +269,22 @@ class TripTrackingControllerTest {
         assertEquals(Duration.ofMinutes(3), TripTrackingController.nextRefreshDelay(status, t("07:52")))
         // 07:54 : à 1 min de la fenêtre → 1 min (jamais moins que le rythme rapide).
         assertEquals(TripTrackingController.FAST, TripTrackingController.nextRefreshDelay(status, Instant.parse("2026-11-09T07:54:30Z")))
+        // Dans le dernier train (arrivée 08:41) : réveil à l'heure d'arrivée, où le suivi s'arrête.
+        assertEquals(Duration.ofMinutes(3), TripTrackingController.nextRefreshDelay(status, t("08:38")))
+    }
+
+    @Test
+    fun `fin du suivi - a l'heure d'arrivee`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        clock.now = Instant.parse("2026-11-09T08:40:59Z")
+        c.refresh()
+        runCurrent()
+        assertNotNull(c.state.value)
+        clock.now = t("08:41")
+        c.refresh()
+        runCurrent()
+        assertNull(c.state.value)
+        assertNull(repository.saved)
     }
 
     @Test

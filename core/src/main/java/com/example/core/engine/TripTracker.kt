@@ -65,8 +65,8 @@ data class TripStatus(
  */
 class TripTracker(
     private val planner: RoutePlanner,
-    /** Le suivi se termine ce délai après l'arrivée. */
-    val finishedAfter: Duration = Duration.ofMinutes(10),
+    /** Le suivi se termine ce délai après l'arrivée (à l'heure d'arrivée par défaut, choix de l'utilisatrice). */
+    val finishedAfter: Duration = Duration.ZERO,
 ) {
 
     /** Commence le suivi de [itinerary] (calculé par [RoutePlanner.plan] pour [option]). */

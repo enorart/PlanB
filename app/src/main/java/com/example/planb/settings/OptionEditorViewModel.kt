@@ -201,7 +201,7 @@ class OptionEditorViewModel(
         )
         _state.update { it.copy(picker = null) }
         restructure(markUnchecked = ride) { if (index != null) it.withSegment(index, ride) else it.withRideAdded(ride) }
-        verify(all = false)
+        call { checkRides(all = false) }
     }
 
     // --- Vérification -------------------------------------------------------------------------------------------
@@ -211,7 +211,7 @@ class OptionEditorViewModel(
      * (arrondie à la minute) + marge », le premier à l'heure habituelle du trajet, le prochain jour de semaine.
      * [all] = false : seuls les trajets non vérifiés sont appelés (1 appel chacun).
      */
-    fun verify(all: Boolean) = call {
+    private suspend fun checkRides(all: Boolean) {
         var previousArrival: Instant? = null   // inconnue : on repart de l'heure habituelle
         for (i in _state.value.segments.indices) {
             val item = _state.value.segments[i]
@@ -252,7 +252,33 @@ class OptionEditorViewModel(
 
     // --- Enregistrement -----------------------------------------------------------------------------------------
 
+    /**
+     * « Enregistrer » : les trains ajoutés ou modifiés sont d'abord vérifiés (1 appel chacun) ; si l'un d'eux est
+     * impossible, rien n'est enregistré et la raison est affichée. Sans train à vérifier, aucun appel.
+     */
     fun save() {
+        val s = _state.value
+        if (!s.loaded || s.busy || s.picker != null || s.rides.isEmpty()) return
+        if (s.segments.none { it.needsCheck }) return persist()
+        _state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            val error = apiErrorOf { checkRides(all = false) }
+            _state.update { it.copy(busy = false, error = error, quota = tripSearch.lastQuota ?: it.quota) }
+            if (error != null) return@launch
+            val impossible = _state.value.segments.firstOrNull { it.needsCheck }
+            if (impossible == null) persist()
+            else _state.update { it.copy(error = impossibleText(impossible)) }
+        }
+    }
+
+    /** « Trajet impossible : RER D Gare du Nord → Saint-Denis. <raison> Modifie ou retire ce train. » */
+    private fun impossibleText(item: EditorSegment): String {
+        val ride = item.segment as Segment.Ride
+        val reason = (item.status as? RideStatus.Impossible)?.reason?.let { " $it" }.orEmpty()
+        return "Trajet impossible : ${ride.lineLabel} ${ride.boardLabel} → ${ride.alightLabel}.$reason Modifie ou retire ce train."
+    }
+
+    private fun persist() {
         val s = _state.value
         if (!s.canSave) return
         val j = journey ?: return

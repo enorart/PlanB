@@ -1,5 +1,12 @@
 package com.example.planb
 
+import androidx.compose.runtime.remember
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.MaterialTheme
@@ -9,7 +16,6 @@ import kotlinx.coroutines.delay
 import com.example.planb.settings.FollowUpDialog
 import com.example.planb.onboarding.KeyStep
 import com.example.planb.onboarding.WelcomeStep
-import com.example.planb.onboarding.OnboardingBottomBar
 import com.example.planb.onboarding.OnboardingScaffold
 import com.example.planb.onboarding.OnboardingStep
 import android.Manifest
@@ -173,7 +179,7 @@ private fun FirstJourneyStep(container: AppContainer, onFinished: () -> Unit) {
     OnboardingScaffold(
         OnboardingStep.FIRST_JOURNEY,
         onBack = null,
-        bottomBar = { OnboardingBottomBar { TextButton(onClick = onFinished) { Text("Passer, je le ferai plus tard") } } },
+        contentToBottom = true,
     ) { modifier ->
         Column(modifier) {
             Column(Modifier.padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -191,7 +197,10 @@ private fun FirstJourneyStep(container: AppContainer, onFinished: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            NewJourneyScreen(state, vm, Modifier.weight(1f), simple = true)
+            NewJourneyScreen(
+                state, vm, Modifier.weight(1f), simple = true,
+                secondaryAction = { TextButton(onClick = onFinished) { Text("Passer") } },
+            )
         }
     }
     if (state.saved && followUp != null) {
@@ -211,6 +220,9 @@ private fun PlanBApp(container: AppContainer) {
         if (trackingActive) TripTrackingService.start(context)
     }
     val screen = stack.last()
+    // Suivi en cours : l'onglet Départs affiche « Trajet en cours », sauf quand on consulte les autres options.
+    var showOptions by rememberSaveable { mutableStateOf(false) }
+    val showingTrip = screen == Screen.Home && trackingActive && !showOptions
 
     BackHandler(enabled = stack.size > 1) { navigator.back() }
 
@@ -218,7 +230,7 @@ private fun PlanBApp(container: AppContainer) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(screen.title()) },
+                title = { Text(if (showingTrip) "Trajet en cours" else screen.title()) },
                 navigationIcon = {
                     // Les onglets n'ont pas de flèche : on y revient par la barre du bas.
                     if (!screen.isRoot) {
@@ -227,19 +239,63 @@ private fun PlanBApp(container: AppContainer) {
                         }
                     }
                 },
+                actions = {
+                    if (showingTrip) {
+                        TextButton(onClick = { showOptions = true }) { Text("Autres options") }
+                        TripMenu(onStop = container.tracking::stop)
+                    }
+                },
             )
         },
         // Barre du bas sur les trois onglets ; masquée dans les écrans de création et de modification.
         bottomBar = { if (screen.isRoot) BottomBar(screen, onSelect = navigator::openRoot) },
     ) { innerPadding ->
-        val modifier = Modifier.padding(innerPadding)
+        val modifier = if (screen.isRoot) {
+            Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
+        } else {
+            // Sous-écrans : barre d'action fixe en bas, qui va jusqu'au bord de l'écran.
+            val top = PaddingValues(top = innerPadding.calculateTopPadding())
+            Modifier.padding(top).consumeWindowInsets(top)
+        }
         when (screen) {
-            Screen.Home -> HomeRoute(container, navigator, modifier)
+            Screen.Home -> HomeRoute(container, navigator, showOptions, { showOptions = it }, modifier)
             Screen.Journeys -> JourneysRoute(container, navigator, modifier)
             Screen.Preferences -> PreferencesRoute(container, navigator, modifier)
             is Screen.NewJourney -> NewJourneyRoute(container, navigator, screen, modifier)
             is Screen.EditOption -> EditOptionRoute(container, navigator, screen, modifier)
         }
+    }
+}
+
+/**
+ * Menu ⋮ du trajet en cours (à côté de « Autres options ») : « Arrêter le suivi », action définitive, en rouge et
+ * confirmée.
+ */
+@Composable
+private fun TripMenu(onStop: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "Plus d'actions sur le trajet en cours")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val red = MaterialTheme.colorScheme.error
+            DropdownMenuItem(
+                text = { Text("Arrêter le suivi", color = red) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = red) },
+                onClick = { open = false; confirm = true },
+            )
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Arrêter le suivi ?") },
+            text = { Text("Plan B ne suivra plus ce trajet : plus de mises à jour ni de notification.") },
+            confirmButton = { TextButton(onClick = { confirm = false; onStop() }) { Text("Arrêter") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Continuer le suivi") } },
+        )
     }
 }
 
@@ -281,11 +337,17 @@ private fun Screen.title(): String = when (this) {
  * le suivi fonctionne quand même dans l'application.
  */
 @Composable
-private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier: Modifier) {
+private fun HomeRoute(
+    container: AppContainer,
+    navigator: AppNavigator,
+    /** Pendant un suivi : les options affichées à la place du trajet en cours (« Autres options », barre du haut). */
+    showOptions: Boolean,
+    setShowOptions: (Boolean) -> Unit,
+    modifier: Modifier,
+) {
     val vm: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(container) } })
     val state by vm.state.collectAsState()
     val tracking by container.tracking.state.collectAsState()
-    var showOptions by rememberSaveable { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val context = LocalContext.current
     // allowed() est toujours vrai avant Android 13 : la demande n'a lieu qu'à partir d'Android 13.
@@ -305,8 +367,6 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
             onRefresh = container.tracking::refresh,
             onMissed = container.tracking::markMissed,
             onTakenEarlier = container.tracking::markTakenEarlier,
-            onStop = container.tracking::stop,
-            onShowOptions = { showOptions = true },
             modifier = modifier,
         )
         return
@@ -322,16 +382,16 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
             // Données de l'accueil de moins de 60 s : le suivi démarre sans nouvel appel.
             val fresh = vm.freshData()
             container.tracking.start(journey.id, plan.option, itinerary, fresh?.first, fresh?.second)
-            showOptions = false
+            setShowOptions(false)
         },
         onCatchUp = { trip ->
             askNotifications()
             val fresh = vm.freshData()
             container.tracking.resume(trip, fresh?.first, fresh?.second)
-            showOptions = false
+            setShowOptions(false)
         },
         tracking = current,
-        onOpenTracking = { showOptions = false },
+        onOpenTracking = { setShowOptions(false) },
         modifier = modifier,
         footer = if (showWidgetHint) {
             { WidgetHintCard(onDismiss = container::dismissWidgetHint) }
@@ -417,5 +477,5 @@ private fun EditOptionRoute(container: AppContainer, navigator: AppNavigator, sc
     LaunchedEffect(state.saved) {
         if (state.saved) navigator.back()
     }
-    OptionEditorScreen(state, vm, onCancel = { navigator.back() }, modifier = modifier)
+    OptionEditorScreen(state, vm, modifier = modifier)
 }

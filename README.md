@@ -111,17 +111,17 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | core | AlertFilterTest | Info trafic : section sur le trajet ou non, ascenseurs, travaux à 7 jours, doublons                                                                                         |
 | prim | NavitiaDisruptionTest | `line_reports` réels (H, RER C, RER D, M14), parcours `via`, bout en bout                                                                                                   |
 | app | AlertFormatTest | Plages d'une perturbation (« jusqu'à 16:30 », nuits répétées)                                                                                                               |
-| app | ItineraryFormatTest | Durées en minutes d'horloge (somme = durée affichée), chronologie, départ suivant                                                                                           |
+| app | ItineraryFormatTest | Durées en minutes d'horloge (somme = durée affichée), chronologie (correspondance sur une ligne), départ suivant                                                                                           |
 | app | StopErrorsTest | Erreurs réseau par gare : message unique, noms des gares                                                                                                                    |
 | app | ProblemFormatTest | Texte de chaque problème du moteur (aucun départ, correspondance, données indisponibles…) |
 | core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options                                                                                                              |
 | core | CachingTripSearchTest | Lignes et gares appelées une fois, recherches jamais en cache, échec non mémorisé                                                                                           |
 | app | NewJourneyViewModelTest | Création de l'Aller / du Retour, autre trajet proposé (lieux inversés), ajout d'options, appels Navitia                                                                                                            |
-| app | OptionEditorViewModelTest | Option créée à la main (H + H), train impossible, modification sans appel, doublon                                                                                          |
+| app | OptionEditorViewModelTest | Option créée à la main (H + H), « Enregistrer » qui vérifie (train impossible refusé, train en attente vérifié), modification sans appel, doublon                                                                                          |
 | core | TripTrackerTest | Suivi : train parti gardé, retard, correspondance ratée, train supprimé, données absentes, rester à bord, gares restantes, train d'avant (mémorisé, pris, correspondances avancées en chaîne) |
 | core | FileTrackedTripRepositoryTest | Suivi enregistré : relecture identique, effacement, fichier illisible                                                                                                       |
 | app | TripTrackingControllerTest | Gares restantes seulement, cadence, info trafic toutes les 10 min, changement signalé, fin, reprise                                                                         |
-| app | TrackingFormatTest | Textes du suivi : retard, phase, « J'ai raté ce train », chronologie, notification, rattrapage                                                                              |
+| app | TrackingFormatTest | Textes du suivi : retard, phase, en-tête selon la phase, « J'ai raté le H de 18:02 », mis à jour il y a…, chronologie, notification, rattrapage                                                                              |
 | core | WidgetScheduleTest, WidgetConfigRepositoryTest | Widgets : bascule Aller / Retour, plages et jours, prochain réveil, coût par jour, réglages relus |
 | core | DepartureAdvisorTest | Calcul partagé accueil / widget, dernières données réutilisées |
 | app | WidgetLogicTest | Widget : gares dédoublonnées, contenu de chaque taille, sans clé / trajet / données, suivi |
@@ -315,7 +315,7 @@ stateDiagram-v2
     APrendreAvant --> Parti
     Prevu --> Parti: heure de départ passée
     Parti --> Arrive: arrivée lue à la gare de descente
-    Arrive --> [*]: fin 10 min après l'arrivée
+    Arrive --> [*]: fin à l'heure d'arrivée
 ```
 
 
@@ -384,8 +384,8 @@ L'application gère **deux déplacements au plus : l'Aller et le Retour**.
 est déjà présent sont masquées.
 
 **Éditeur d'option**: un train = une ligne, une gare de montée, une gare de
-descente. Chaque train ajouté ou modifié est vérifié par 1 appel Navitia, qui fournit aussi la durée, les libellés et le filtre de direction.
-Un train impossible bloque l'enregistrement.
+descente. Un train se choisit dans un tiroir (ligne, montée, descente) ; « Valider » le vérifie par 1 appel Navitia, qui fournit aussi la durée, les libellés et le filtre de direction.
+« Enregistrer » revérifie les trains en attente ; un train impossible bloque l'enregistrement, avec un message.
 
 ### Widget
 

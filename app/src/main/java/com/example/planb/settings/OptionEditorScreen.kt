@@ -1,5 +1,17 @@
 package com.example.planb.settings
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import com.example.planb.ui.ProgressButton
+import com.example.planb.ui.BottomActionBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,8 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -32,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.example.core.config.isTransfer
 import com.example.core.model.LineStop
 import com.example.core.model.Segment
-import com.example.planb.ui.count
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.minutesCeil
 import com.example.planb.ui.pretty
@@ -48,13 +57,15 @@ private val OK_GREEN = Color(0xFF2E7D32)
 fun OptionEditorScreen(
     state: OptionEditorState,
     vm: OptionEditorViewModel,
-    onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Column(modifier) {
     Column(
-        modifier
+        Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!state.loaded) {
@@ -71,7 +82,8 @@ fun OptionEditorScreen(
 
         state.segments.forEachIndexed { index, item ->
             when (val segment = item.segment) {
-                is Segment.Walk -> WalkCard(segment) { vm.setWalk(index, it) }
+                // Sans transport, les marches (départ → ?, ? → arrivée) n'ont pas encore de sens : masquées.
+                is Segment.Walk -> if (state.rides.isNotEmpty()) WalkCard(segment) { vm.setWalk(index, it) }
                 is Segment.Ride -> RideCard(
                     segment, item.status,
                     isTransfer = state.option.isTransfer(index),
@@ -82,39 +94,31 @@ fun OptionEditorScreen(
                     onRemove = { vm.removeSegment(index) },
                 )
             }
-            if (state.picker?.replaceIndex == index) PickerCard(state, vm)
         }
 
-        if (state.picker != null && state.picker.replaceIndex == null) {
-            PickerCard(state, vm)
-        } else if (state.picker == null) {
-            OutlinedButton(onClick = vm::startAddRide, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                Text("Ajouter un train")
-            }
-        }
+        OutlinedButton(
+            onClick = vm::startAddRide,
+            enabled = !state.busy && state.picker == null,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Ajouter un train") }
 
-        if (state.rides.isNotEmpty() && state.picker == null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = { vm.verify(all = true) }, enabled = !state.busy) {
-                    Text("Vérifier l'enchaînement (${count(state.rides.size, "appel")})")
-                }
-                if (state.busy) CircularProgressIndicator(Modifier.size(24.dp))
-            }
-            exampleText(state)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        }
-
+        if (state.picker == null) exampleText(state)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }
-        if (!state.canSave && state.rides.isNotEmpty() && state.picker == null && !state.busy) {
-            Text(
-                "Chaque train ajouté ou modifié doit être vérifié avant l'enregistrement.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 16.dp)) {
-            OutlinedButton(onClick = onCancel) { Text("Annuler") }
-            Button(onClick = vm::save, enabled = state.canSave) { Text("Enregistrer") }
-        }
     }
+    // Barre fixe : « Enregistrer » vérifie d'abord les trains ajoutés ou modifiés (refus avec un message si l'un est
+    // impossible), toujours à portée du pouce.
+    BottomActionBar {
+        ProgressButton(
+            "Enregistrer",
+            onClick = vm::save,
+            enabled = state.loaded && state.rides.isNotEmpty() && state.picker == null,
+            busy = state.busy && state.picker == null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    }
+    // Choix d'un train : tiroir qui monte du bas, ses boutons à la place de « Enregistrer ».
+    if (state.picker != null) PickerSheet(state, vm)
 }
 
 @Composable
@@ -139,7 +143,23 @@ private fun RideCard(
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${ride.lineLabel} · ${ride.boardLabel} → ${ride.alightLabel}", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${ride.lineLabel} · ${ride.boardLabel} → ${ride.alightLabel}",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onEdit, enabled = !busy) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = "Modifier le train ${ride.lineLabel}")
+                }
+                IconButton(onClick = onRemove, enabled = !busy) {
+                    Icon(
+                        painterResource(R.drawable.ic_delete),
+                        contentDescription = "Retirer le train ${ride.lineLabel}",
+                        tint = if (busy) LocalContentColor.current else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             when (status) {
                 RideStatus.Trusted -> Unit
                 RideStatus.Unchecked -> Text("À vérifier", style = MaterialTheme.typography.bodySmall)
@@ -171,48 +191,58 @@ private fun RideCard(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onEdit, enabled = !busy) { Text("Modifier") }
-                TextButton(onClick = onRemove, enabled = !busy) { Text("Retirer") }
-            }
         }
     }
 }
 
-/** Choix d'un train : ligne, puis gare de montée, puis gare de descente. */
+/**
+ * Choix d'un train (ajout ou modification) dans un tiroir : ligne, puis gare de montée, puis gare de descente.
+ * « Annuler » et « Valider » restent en bas, à la place de « Enregistrer » ; « Valider » vérifie le train (1 appel).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickerCard(state: OptionEditorState, vm: OptionEditorViewModel) {
+private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
     val picker = state.picker ?: return
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (picker.replaceIndex == null) "Ajouter un train" else "Modifier le train", style = MaterialTheme.typography.titleMedium)
-            val lines = state.lines
-            val line = picker.line
-            when {
-                lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
-                line == null -> {
-                    Text("1. Ligne", style = MaterialTheme.typography.bodyMedium)
-                    LineChips(lines, selected = { false }, onClick = vm::pickLine)
-                }
-                else -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Ligne ${line.label}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = vm::cancelLine) { Text("Changer") }
+    ModalBottomSheet(onDismissRequest = vm::cancelPicker, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(if (picker.replaceIndex == null) "Ajouter un train" else "Modifier le train", style = MaterialTheme.typography.titleLarge)
+                val lines = state.lines
+                val line = picker.line
+                when {
+                    lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
+                    line == null -> {
+                        Text("1. Ligne", style = MaterialTheme.typography.bodyMedium)
+                        LineChips(lines, selected = { false }, onClick = vm::pickLine)
                     }
-                    val stops = state.stopsOf(line)
-                    if (stops == null) {
-                        Text("Chargement des gares…", style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        StopChooser("2. Gare de montée", stops, picker.board, vm::pickBoard)
-                        if (picker.board != null) {
-                            StopChooser("3. Gare de descente", stops.filter { it.stopRef != picker.board.stopRef }, picker.alight, vm::pickAlight)
+                    else -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Ligne ${line.label}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            TextButton(onClick = vm::cancelLine) { Text("Changer") }
+                        }
+                        val stops = state.stopsOf(line)
+                        if (stops == null) {
+                            Text("Chargement des gares…", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            StopChooser("2. Gare de montée", stops, picker.board, vm::pickBoard)
+                            if (picker.board != null) {
+                                StopChooser("3. Gare de descente", stops.filter { it.stopRef != picker.board.stopRef }, picker.alight, vm::pickAlight)
+                            }
                         }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = vm::cancelPicker) { Text("Annuler") }
-                Button(onClick = vm::confirmPicker, enabled = picker.complete && !state.busy) { Text("Valider et vérifier (1 appel)") }
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(onClick = vm::cancelPicker, modifier = Modifier.weight(1f)) { Text("Annuler") }
+                Button(onClick = vm::confirmPicker, enabled = picker.complete && !state.busy, modifier = Modifier.weight(1f)) {
+                    Text("Valider")
+                }
             }
         }
     }

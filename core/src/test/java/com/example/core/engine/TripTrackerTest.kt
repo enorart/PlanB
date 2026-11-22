@@ -249,9 +249,10 @@ class TripTrackerTest {
     }
 
     @Test
-    fun `fin du suivi - 10 min apres l'arrivee`() {
-        assertFalse(tracker.track(started(), data(a = emptyList()), t("08:45")).finished)
-        val s = tracker.track(started(), data(a = emptyList()), t("08:51"))
+    fun `fin du suivi - a l'heure d'arrivee`() {
+        val arrival = tracker.track(started(), data(a = emptyList()), t("08:30")).itinerary.arrival
+        assertFalse(tracker.track(started(), data(a = emptyList()), arrival.minusSeconds(1)).finished)
+        val s = tracker.track(started(), data(a = emptyList()), arrival)
         assertEquals(TripPhase.ARRIVED, s.phase)
         assertTrue(s.finished)
     }

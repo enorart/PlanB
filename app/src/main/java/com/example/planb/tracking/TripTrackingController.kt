@@ -265,13 +265,20 @@ class TripTrackingController(
             val rides = status.itinerary.rideLegs
             val keyMoments = rides.filter { it.departure > now }.map { it.departure } +
                 rides.dropLast(1).filter { it.arrival > now }.map { it.arrival }
-            val soonest = keyMoments.minOrNull() ?: return if (status.phase == TripPhase.ARRIVED) FAST else SLOW
-            val untilApproach = Duration.between(now, soonest) - APPROACH
-            return when {
-                untilApproach <= Duration.ZERO -> FAST
-                untilApproach < SLOW -> maxOf(untilApproach, FAST)
-                else -> SLOW
+            val soonest = keyMoments.minOrNull()
+            val delay = if (soonest == null) {
+                if (status.phase == TripPhase.ARRIVED) FAST else SLOW
+            } else {
+                val untilApproach = Duration.between(now, soonest) - APPROACH
+                when {
+                    untilApproach <= Duration.ZERO -> FAST
+                    untilApproach < SLOW -> maxOf(untilApproach, FAST)
+                    else -> SLOW
+                }
             }
+            // Le suivi s'arrête à l'heure d'arrivée : se réveiller à ce moment-là, pas jusqu'à 5 min plus tard.
+            val untilArrival = Duration.between(now, status.itinerary.arrival)
+            return if (untilArrival > Duration.ZERO && untilArrival < delay) untilArrival else delay
         }
 
         private fun PassagesSnapshot.isFresh(now: Instant) = Duration.between(fetchedAt, now) <= SEED_MAX_AGE

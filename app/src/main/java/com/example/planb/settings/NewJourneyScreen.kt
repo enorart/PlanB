@@ -1,5 +1,11 @@
 package com.example.planb.settings
 
+import com.example.planb.ui.ProgressButton
+import com.example.planb.ui.BottomActionBar
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.planb.ui.createLabel
 import androidx.compose.material3.FilterChipDefaults
 import com.example.planb.R
@@ -19,11 +25,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -55,77 +59,120 @@ import com.example.planb.ui.pretty
 import com.example.planb.ui.clockDuration
 import java.time.LocalTime
 
-/** Création de l'Aller ou du Retour, ou ajout d'options : départ, arrivée, heure, propositions, choix. */
+/**
+ * Création de l'Aller ou du Retour, ou ajout d'options : départ, arrivée, heure, propositions, choix.
+ * L'étape suivante (« Générer les propositions », puis « Enregistrer N options ») est dans une barre fixe en bas ;
+ * les filtres sont repliés tant qu'aucun n'est actif, et la liste descend d'elle-même sur les propositions trouvées.
+ */
 @Composable
 fun NewJourneyScreen(
     state: NewJourneyState,
     vm: NewJourneyViewModel,
     modifier: Modifier = Modifier,
-    /** Premier lancement : sans le coût en appels, filtres repliés sous « Plus de critères ». */
+    /** Premier lancement : sans le coût en appels. */
     simple: Boolean = false,
+    /** Action secondaire à gauche de la barre du bas (ex. « Passer » au premier lancement). */
+    secondaryAction: (@Composable () -> Unit)? = null,
 ) {
     var pickingTime by remember { mutableStateOf(false) }
-    var showFilters by rememberSaveable { mutableStateOf(!simple) }
+    var showFilters by rememberSaveable { mutableStateOf(!state.filters.isEmpty) }
     val focus = LocalFocusManager.current
+    val listState = rememberLazyListState()
     // Lieu choisi : le clavier se ferme (évite de relancer une recherche par erreur).
     val select = { end: End, place: Place -> focus.clearFocus(); vm.selectPlace(end, place) }
+    // Index de la première proposition dans la liste (les éléments au-dessus sont comptés à la main).
+    val firstProposalIndex = (if (simple) 0 else 1) + 4 + 1 + (if (state.error != null) 1 else 0)
+    var shownProposals by remember { mutableIntStateOf(state.proposals.size) }
+    LaunchedEffect(state.proposals.size) {
+        // Nouvelles propositions : on les montre, sans avoir à faire défiler le formulaire.
+        if (state.proposals.size > shownProposals) listState.animateScrollToItem(firstProposalIndex + shownProposals)
+        shownProposals = state.proposals.size
+    }
 
-    LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!simple) item {
-            Text(
-                "Chaque recherche coûte 1 appel Navitia (1 000 par jour)." +
-                    (state.quota?.remainingToday?.let { " Restant aujourd'hui : $it." } ?: ""),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        item { PlaceInput("Départ", state.origin, state.busy, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }
-        item { PlaceInput("Arrivée", state.destination, state.busy, { vm.setQuery(End.DESTINATION, it) }, { vm.searchPlaces(End.DESTINATION) }) { select(End.DESTINATION, it) } }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Départ habituel : ${state.time}", modifier = Modifier.weight(1f))
-                TextButton(onClick = { pickingTime = true }) { Text("Changer l'heure") }
-            }
-            Text("Propositions calculées pour le prochain jour de semaine, à cette heure.", style = MaterialTheme.typography.bodySmall)
-        }
-        item {
-            if (showFilters) FiltersSection(state, vm)
-            else TextButton(onClick = { showFilters = true }) { Text("Plus de critères (lignes à éviter…)") }
-        }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { focus.clearFocus(); vm.generate() }, enabled = state.canGenerate) {
-                    Text(if (state.proposals.isEmpty()) "Générer les propositions" else "Chercher d'autres propositions")
-                }
-                if (state.busy) CircularProgressIndicator(Modifier.size(24.dp))
-            }
-            if (state.sameAsLastSearch && !state.busy) {
+    Column(modifier) {
+        LazyColumn(
+            Modifier.weight(1f).padding(horizontal = 16.dp),
+            state = listState,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
+        ) {
+            if (!simple) item {
                 Text(
-                    "Change un lieu, l'heure ou un filtre pour chercher d'autres propositions.",
+                    "Chaque recherche coûte 1 appel Navitia (1 000 par jour)." +
+                        (state.quota?.remainingToday?.let { " Restant aujourd'hui : $it." } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
-        }
-        state.error?.let { error ->
-            item { Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }
-        }
-        items(state.proposals, key = { it.option.id }) { proposal ->
-            ProposalCard(
-                proposal,
-                selected = proposal.option.id in state.selectedIds,
-                onToggle = { vm.toggle(proposal.option.id) },
-            )
-        }
-        if (state.proposals.isNotEmpty()) {
+            item { PlaceInput("Départ", state.origin, state.busy, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }
+            item { PlaceInput("Arrivée", state.destination, state.busy, { vm.setQuery(End.DESTINATION, it) }, { vm.searchPlaces(End.DESTINATION) }) { select(End.DESTINATION, it) } }
             item {
-                Button(onClick = vm::save, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
-                    val options = count(state.selectedIds.size, "option")
-                    Text(if (state.request.addToExisting) "Ajouter $options" else "Enregistrer $options")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Départ habituel : ${state.time}")
+                        Text("Pour le prochain jour de semaine", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { pickingTime = true }) { Text("Changer l'heure") }
                 }
-                Text(
-                    "Les temps de marche et de correspondance se règlent ensuite dans « Mes trajets ».",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(vertical = 8.dp),
+            }
+            item {
+                if (showFilters) FiltersSection(state, vm)
+                else TextButton(onClick = { showFilters = true }) { Text("Plus de critères (lignes à éviter…)") }
+            }
+            item {
+                // Propositions déjà affichées : on peut en chercher d'autres (la barre du bas sert à enregistrer).
+                if (state.proposals.isNotEmpty() && !state.sameAsLastSearch) {
+                    TextButton(onClick = { focus.clearFocus(); vm.generate() }, enabled = state.canGenerate) {
+                        Text("Chercher d'autres propositions")
+                    }
+                }
+                if (state.sameAsLastSearch && !state.busy) {
+                    Text(
+                        "Change un lieu, l'heure ou un filtre pour chercher d'autres propositions.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            state.error?.let { error ->
+                item { Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }
+            }
+            items(state.proposals, key = { it.option.id }) { proposal ->
+                ProposalCard(
+                    proposal,
+                    selected = proposal.option.id in state.selectedIds,
+                    onToggle = { vm.toggle(proposal.option.id) },
+                )
+            }
+            if (state.proposals.isNotEmpty()) {
+                item {
+                    Text(
+                        "Les temps de marche et de correspondance se règlent ensuite dans l'onglet Trajets.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+        BottomActionBar {
+            secondaryAction?.invoke()
+            if (state.proposals.isEmpty()) {
+                ProgressButton(
+                    "Générer les propositions",
+                    onClick = { focus.clearFocus(); vm.generate() },
+                    enabled = state.canGenerate,
+                    busy = state.busy,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                val options = count(state.selectedIds.size, "option")
+                ProgressButton(
+                    when {
+                        state.selectedIds.isEmpty() -> "Coche tes options"
+                        state.request.addToExisting -> "Ajouter $options"
+                        else -> "Enregistrer $options"
+                    },
+                    onClick = vm::save,
+                    enabled = state.canSave,
+                    busy = state.busy,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }

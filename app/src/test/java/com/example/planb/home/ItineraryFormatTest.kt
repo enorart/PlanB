@@ -71,7 +71,7 @@ class ItineraryFormatTest {
     fun `chronologie - chaque duree est l'ecart entre l'heure de l'etape et celle de la suivante`() {
         val steps = itinerary.timeline()
         assertEquals(
-            listOf("07:55", "08:05", "08:27", "08:32", "08:33", "08:38", "08:53"),
+            listOf("07:55", "08:05", "08:27", "08:33", "08:38", "08:53"),   // correspondance 08:27 → 08:33, attente comprise
             steps.map { it.time.hhmm() },
         )
         steps.zipWithNext().forEach { (step, next) ->
@@ -94,6 +94,19 @@ class ItineraryFormatTest {
         val rides = itinerary.timeline().filter { it.kind == StepKind.RIDE }
         assertEquals(true, rides[0].detail!!.endsWith(itinerary.rideLegs[0].missedText()))   // premier train aussi
         assertEquals(true, rides[1].detail!!.endsWith(rerD.missedText()))
+    }
+
+    @Test
+    fun `correspondance sur une seule ligne - marge et attente, voie, attente precisee`() {
+        val transfer = itinerary.timeline().single { it.kind == StepKind.TRANSFER }
+        assertEquals("Correspondance", transfer.title)
+        assertEquals(min(6), transfer.duration)   // 5 min de marge + 1 min d'attente
+        assertEquals("Gare du Nord · dont 1 min d'attente", transfer.detail)
+
+        val legs = itinerary.legs.toMutableList()
+        legs[2] = (legs[2] as Leg.RideLeg).copy(platform = "44", departure = at("08:32:40"), arrival = at("08:37:20"))
+        val noWait = itinerary.copy(legs = legs).timeline().single { it.kind == StepKind.TRANSFER }
+        assertEquals("Gare du Nord → voie 44", noWait.detail)   // moins d'une minute d'horloge : rien à préciser
     }
 
     @Test

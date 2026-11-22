@@ -1,5 +1,7 @@
 package com.example.planb.onboarding
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +49,8 @@ fun OnboardingScaffold(
     step: OnboardingStep,
     onBack: (() -> Unit)?,
     bottomBar: @Composable () -> Unit = {},
+    /** Le contenu a sa propre barre d'action en bas : il descend jusqu'au bord de l'écran. */
+    contentToBottom: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
@@ -63,7 +67,10 @@ fun OnboardingScaffold(
             }
         },
         bottomBar = bottomBar,
-    ) { padding -> content(Modifier.padding(padding)) }
+    ) { padding ->
+        val used = if (contentToBottom) PaddingValues(top = padding.calculateTopPadding()) else padding
+        content(Modifier.padding(used).consumeWindowInsets(used))
+    }
 }
 
 /** Barre du bas d'une étape : son action, pleine largeur, au-dessus de la barre de navigation du système. */

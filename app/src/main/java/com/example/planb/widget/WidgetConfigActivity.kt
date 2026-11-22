@@ -1,5 +1,10 @@
 package com.example.planb.widget
 
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import com.example.planb.ui.BottomActionBar
 import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -91,6 +96,8 @@ class WidgetConfigActivity : ComponentActivity() {
                             container.widgets.save(current)
                             finish()
                         },
+                        // Sans enregistrer : le widget garde ses réglages précédents (ou ceux par défaut).
+                        onClose = ::finish,
                     )
                 }
             }
@@ -118,9 +125,26 @@ private fun WidgetConfigScreen(
     schedule: WidgetSchedule,
     onChange: (WidgetConfig) -> Unit,
     onSave: () -> Unit,
+    onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    Scaffold(Modifier.fillMaxSize(), topBar = { TopAppBar(title = { Text("Widget Plan B") }) }) { padding ->
+    Scaffold(
+        Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text("Widget Plan B") },
+                navigationIcon = {
+                    IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Retour sans enregistrer") }
+                },
+            )
+        },
+        // Enregistrer reste visible en bas, même quand les plages horaires allongent l'écran.
+        bottomBar = {
+            BottomActionBar {
+                Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text("Enregistrer") }
+            }
+        },
+    ) { padding ->
         Column(
             Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -203,7 +227,6 @@ private fun WidgetConfigScreen(
                 }
             }
 
-            Button(onClick = onSave, modifier = Modifier.padding(vertical = 8.dp)) { Text("Enregistrer") }
         }
     }
 }
