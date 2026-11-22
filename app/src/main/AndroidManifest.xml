@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Widgets : reprogrammer leurs réveils après un redémarrage (permission normale, sans demande). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".PlanBApplication"
@@ -18,9 +20,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.PlanB">
+        <!-- singleTask : un appui sur le widget est toujours transmis à l'écran ouvert (onNewIntent). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:label="@string/app_name"
             android:theme="@style/Theme.PlanB"
             android:windowSoftInputMode="adjustResize">
@@ -30,6 +34,46 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Widget d'écran d'accueil (v2). -->
+        <receiver
+            android:name=".widget.PlanBWidgetReceiver"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/planb_widget_info" />
+        </receiver>
+
+        <!-- Réglages d'un widget : à la pose (Android 8 à 11), « Modifier le widget » (appui long), depuis l'app. -->
+        <!-- Tâche à part, hors des récents : ne reste jamais au-dessus de l'application. -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Widget Plan B"
+            android:taskAffinity=""
+            android:theme="@style/Theme.PlanB">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Réveils des widgets (plages de rafraîchissement, heure du départ affiché) et redémarrage. -->
+        <receiver
+            android:name=".widget.WidgetAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".widget.WidgetBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Type specialUse : aucune localisation utilisée, seulement les horaires temps réel des gares du trajet. -->
         <service

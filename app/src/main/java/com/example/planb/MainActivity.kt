@@ -1,11 +1,14 @@
 package com.example.planb
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,13 +58,19 @@ import com.example.planb.tracking.TripTrackingService
 import com.example.planb.settings.createRequest
 import com.example.planb.ui.createLabel
 import com.example.planb.ui.theme.PlanBTheme
+import com.example.planb.widget.WidgetHintCard
+import com.example.planb.widget.WidgetsSection
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    /** Même instance que celle de l'interface (`viewModel()` : même propriétaire, même clé). */
+    private val navigator: AppNavigator by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as PlanBApplication).container
+        handleOpenIntent(intent)
         setContent {
             PlanBTheme {
                 // Sans clé PRIM, aucun appel ne peut fonctionner : onboarding à la place de l'application.
@@ -69,6 +78,39 @@ class MainActivity : ComponentActivity() {
                 if (apiKey == null) OnboardingRoute(container) else PlanBApp(container)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleOpenIntent(intent)
+    }
+
+    /**
+     * Ouverture depuis un widget : retour à l'accueil (ou au trajet suivi, qui le remplace), sur le déplacement du
+     * widget. La navigation est faite ici, directement : l'accueil consomme la demande de déplacement aussitôt.
+     */
+    private fun handleOpenIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_FROM_WIDGET, false) != true) return
+        navigator.openRoot(Screen.Home)
+        intent.getStringExtra(EXTRA_JOURNEY_ID)?.let { (application as PlanBApplication).container.requestedJourneyId.value = it }
+        intent.removeExtra(EXTRA_FROM_WIDGET)
+        intent.removeExtra(EXTRA_JOURNEY_ID)
+    }
+
+    companion object {
+        private const val EXTRA_FROM_WIDGET = "from_widget"
+        private const val EXTRA_JOURNEY_ID = "journey_id"
+
+        /**
+         * Ouvre l'application (sur le déplacement [journeyId] s'il est donné). MainActivity est en `singleTask` :
+         * l'intention est transmise à l'écran déjà ouvert (onNewIntent) ; sans cela, Android ramène seulement la tâche
+         * au premier plan, sans l'intention (déplacement ignoré, ancien écran affiché).
+         */
+        fun openIntent(context: Context, journeyId: String?): Intent =
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(EXTRA_FROM_WIDGET, true)
+                .apply { journeyId?.let { putExtra(EXTRA_JOURNEY_ID, it) } }
     }
 }
 
@@ -190,6 +232,11 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
         if (!TrackingNotifications.allowed(context)) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    // Carte « Ajoute Plan B à ton écran d'accueil » : tant qu'aucun widget n'est posé, sauf si elle a été refermée.
+    val placedWidgets by container.widgets.placed.collectAsState()
+    val hintDismissed by container.widgetHintDismissed.collectAsState()
+    val showWidgetHint = placedWidgets?.isEmpty() == true && !hintDismissed
+
     val current = tracking
     if (current != null && !showOptions) {
         TrackingScreen(
@@ -225,6 +272,9 @@ private fun HomeRoute(container: AppContainer, navigator: AppNavigator, modifier
         tracking = current,
         onOpenTracking = { showOptions = false },
         modifier = modifier,
+        footer = if (showWidgetHint) {
+            { WidgetHintCard(onDismiss = container::dismissWidgetHint) }
+        } else null,
     )
 }
 
@@ -233,6 +283,9 @@ private fun PreferencesRoute(container: AppContainer, navigator: AppNavigator, m
     val apiKey by container.apiKeyStore.apiKey.collectAsState()
     val vm = apiKeyViewModel(container, "preferences")
     val state by vm.state.collectAsState()
+    val placedWidgets by container.widgets.placed.collectAsState()
+    val journeys by container.journeyStore.journeys.collectAsState()
+    LaunchedEffect(Unit) { container.widgets.render() }   // liste à jour (widget posé ou retiré entre-temps)
     PreferencesScreen(
         apiKey = apiKey,
         state = state,
@@ -243,7 +296,9 @@ private fun PreferencesRoute(container: AppContainer, navigator: AppNavigator, m
             navigator.openRoot(Screen.Home)
         },
         modifier = modifier,
-    )
+    ) {
+        WidgetsSection(placedWidgets, journeys.orEmpty(), container.widgetSchedule)
+    }
 }
 
 @Composable

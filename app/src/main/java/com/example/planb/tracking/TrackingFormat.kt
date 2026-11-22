@@ -78,7 +78,8 @@ internal fun EarlierTrain.line(lineLabel: String): String = buildString {
     platform?.let { append(" · voie $it") }
 }
 
-private fun Leg.RideLeg.departureText(): String = buildString {
+/** « RER D 18:13 voie 2 » (prochain train, partagé avec le widget). */
+internal fun Leg.RideLeg.departureText(): String = buildString {
     append("${segment.lineLabel} ${departure.hhmm()}")
     if (departureEstimated) append(" (estimé)")
     platform?.let { append(" voie $it") }

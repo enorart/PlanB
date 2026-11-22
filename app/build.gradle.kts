@@ -3,6 +3,8 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // Contenu affiché par chaque widget, enregistré en JSON (widget/WidgetContent).
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // La clé API PRIM n'est PAS dans l'application : chaque utilisateur saisit la sienne (onboarding, Paramètres),
@@ -58,6 +60,8 @@ android {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
+            // Règles R8 de l'application (constructeurs appelés par réflexion par WorkManager / Room, via Glance).
+            proguardFiles("proguard-rules.pro")
         }
     }
     compileOptions {
@@ -83,6 +87,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.kotlinx.serialization.json)
+    // Widget d'écran d'accueil (v2) : justifié dans CLAUDE.md (3 tailles, liste d'options, Material You).
+    implementation(libs.androidx.glance.appwidget)
     testImplementation(libs.junit)
     // Tests des ViewModels sans émulateur (Dispatchers.setMain).
     testImplementation(libs.kotlinx.coroutines.test)

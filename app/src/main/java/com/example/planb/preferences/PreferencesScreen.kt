@@ -3,7 +3,9 @@ package com.example.planb.preferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,8 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * Paramètres : la clé API PRIM (voir sa fin, la remplacer, la supprimer).
- * Une nouvelle clé ne remplace l'ancienne qu'une fois acceptée par PRIM.
+ * Paramètres : la clé API PRIM (voir sa fin, la remplacer, la supprimer), puis les sections suivantes ([sections],
+ * ex. les widgets). Une nouvelle clé ne remplace l'ancienne qu'une fois acceptée par PRIM.
  */
 @Composable
 fun PreferencesScreen(
@@ -33,6 +35,7 @@ fun PreferencesScreen(
     vm: ApiKeyViewModel,
     onDeleteKey: () -> Unit,
     modifier: Modifier = Modifier,
+    sections: @Composable () -> Unit = {},
 ) {
     var replacing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -67,8 +70,10 @@ fun PreferencesScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             ApiKeyForm(state, vm)
-            TextButton(onClick = { vm.reset(); replacing = false }, modifier = Modifier.padding(bottom = 16.dp)) { Text("Annuler") }
+            TextButton(onClick = { vm.reset(); replacing = false }) { Text("Annuler") }
         }
+        sections()
+        Spacer(Modifier.height(16.dp))
     }
 
     if (confirmDelete) {
