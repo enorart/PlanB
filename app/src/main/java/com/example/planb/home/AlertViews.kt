@@ -1,5 +1,8 @@
 package com.example.planb.home
 
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,8 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,16 +58,17 @@ internal fun AlertBanner(alerts: List<Alert>, onClick: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             val more = alerts.size - 1
-            Text(if (more > 0) "+$more ›" else "›", style = MaterialTheme.typography.labelLarge)
+            if (more > 0) Text("+$more", style = MaterialTheme.typography.labelLarge)
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = "Détail")
         }
     }
 }
 
-internal const val INFO_EMOJI = "ℹ️"
-internal const val WORKS_EMOJI = "🚧"
+/** Titre de la feuille « sur tes lignes » (accueil et suivi). */
+internal const val LINE_INFO_TITLE = "Infos sur tes lignes"
 
 /**
- * Sous la carte « Partir à » : « ℹ️ (3) » (infos sur tes lignes) et « 🚧 (1) » (travaux à venir).
+ * Sous la carte « Partir à » : « Infos lignes (3) » et « Travaux (1) », chacun avec son icône.
  * Un bouton sans alerte n'est pas affiché.
  */
 @Composable
@@ -82,15 +84,15 @@ internal fun AlertButtons(
             if (infoCount > 0) {
                 AssistChip(
                     onClick = onInfo,
-                    label = { Text("$INFO_EMOJI ($infoCount)") },
-                    modifier = Modifier.semantics { contentDescription = "Infos sur tes lignes : $infoCount" },
+                    label = { Text("Infos lignes ($infoCount)") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
                 )
             }
             if (worksCount > 0) {
                 AssistChip(
                     onClick = onWorks,
-                    label = { Text("$WORKS_EMOJI ($worksCount)") },
-                    modifier = Modifier.semantics { contentDescription = "Travaux à venir : $worksCount" },
+                    label = { Text("Travaux ($worksCount)") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_construction), contentDescription = null) },
                 )
             }
         }

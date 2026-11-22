@@ -1,5 +1,9 @@
 package com.example.planb.settings
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +27,8 @@ internal fun LineChips(
     selected: (TransitLine) -> Boolean,
     onClick: (TransitLine) -> Unit,
     enabled: (TransitLine) -> Boolean = { true },
-    label: (TransitLine, Boolean) -> String = { line, _ -> line.label },
+    /** Icône des puces sélectionnées (ex. ✕ pour une ligne exclue) ; sans, l'état sélectionné suffit. */
+    selectedIcon: Int? = null,
 ) {
     lines.groupBy { it.mode }.forEach { (mode, modeLines) ->
         Text(mode.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
@@ -34,7 +39,10 @@ internal fun LineChips(
                     selected = isSelected,
                     enabled = enabled(line),
                     onClick = { onClick(line) },
-                    label = { Text(label(line, isSelected)) },
+                    label = { Text(line.label) },
+                    leadingIcon = if (isSelected && selectedIcon != null) {
+                        { Icon(painterResource(selectedIcon), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else null,
                 )
             }
         }

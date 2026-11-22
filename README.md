@@ -43,7 +43,7 @@ Versions principales (voir `gradle/libs.versions.toml`) :
    - copier le jeton et le coller dans l'application, qui le vérifie (1 appel) avant de l'enregistrer.
 
    La clé reste sur le téléphone, chiffrée (Android Keystore), exclue des sauvegardes Google ; elle n'est envoyée
-   qu'au serveur PRIM. Menu → « Paramètres » pour la remplacer ou la supprimer. Tant qu'aucune clé n'est enregistrée,
+   qu'au serveur PRIM. Onglet « Paramètres » pour la remplacer ou la supprimer. Tant qu'aucune clé n'est enregistrée,
    aucune requête n'est envoyée.
 
    Pour le développeur seulement : `local.properties` (ignoré par git) peut contenir `prim.apiKey=...`, utilisé par
@@ -122,7 +122,7 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | app | ProblemFormatTest | Texte de chaque problème du moteur (aucun départ, correspondance, données indisponibles…) |
 | core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options                                                                                                              |
 | core | CachingTripSearchTest | Lignes et gares appelées une fois, recherches jamais en cache, échec non mémorisé                                                                                           |
-| app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia                                                                                                            |
+| app | NewJourneyViewModelTest | Création de l'Aller / du Retour, autre trajet proposé (lieux inversés), ajout d'options, appels Navitia                                                                                                            |
 | app | OptionEditorViewModelTest | Option créée à la main (H + H), train impossible, modification sans appel, doublon                                                                                          |
 | core | TripTrackerTest | Suivi : train parti gardé, retard, correspondance ratée, train supprimé, données absentes, rester à bord, gares restantes, train d'avant (mémorisé, pris, correspondances avancées en chaîne) |
 | core | FileTrackedTripRepositoryTest | Suivi enregistré : relecture identique, effacement, fichier illisible                                                                                                       |
@@ -351,20 +351,24 @@ Quotas PRIM :
 
 ### Écrans et navigation
 
-Tant qu'aucune clé PRIM n'est enregistrée, l'application affiche l'**onboarding** ) à la place des écrans ci-dessous. Un menu burger donne accès à trois écrans : Prochains départs, Mes trajets,
-Paramètres (clé API).
+Tant qu'aucune clé PRIM n'est enregistrée, l'application affiche l'**onboarding** à la place des écrans ci-dessous. Une **barre de navigation en bas** donne accès à
+trois onglets : Départs, Trajets, Paramètres (clé API, widgets). Elle est masquée dans les écrans de création et de
+modification, qui ont une flèche de retour. Après la création d'un trajet, on revient à l'écran de départ (accueil ou
+Mes trajets) ; si l'autre trajet n'existe pas encore, sa création est proposée, départ et arrivée inversés.
 ```mermaid
 flowchart LR
     O[Onboarding<br/>bienvenue, clé PRIM] -- clé vérifiée --> H
     P[Paramètres<br/>clé PRIM] -- Supprimer la clé --> O
-    H -- menu --> P
-    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
+    H -- onglet --> P
+    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- onglet --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
     H -- Créer l'aller --> N
     L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]
     L -- Ajouter une option --> N
     L -- Créer à la main / Modifier --> E
     E[Éditeur d'option<br/>trains, marches, marges,<br/>vérification Navitia]
+    N -- Enregistrer --> H
     N -- Enregistrer --> L
+    N -- « Créer le retour » proposé --> N
     E -- Enregistrer --> L
     H -- Suivre ce trajet --> T[Trajet en cours<br/>arrivée, étape en cours,<br/>changements, info trafic]
     T -- Voir les autres options --> H

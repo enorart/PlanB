@@ -13,17 +13,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,11 +30,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -60,7 +57,6 @@ import com.example.planb.ui.createLabel
 import com.example.planb.ui.theme.PlanBTheme
 import com.example.planb.widget.WidgetHintCard
 import com.example.planb.widget.WidgetsSection
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** Même instance que celle de l'interface (`viewModel()` : même propriétaire, même clé). */
@@ -141,64 +137,55 @@ private fun PlanBApp(container: AppContainer) {
         if (trackingActive) TripTrackingService.start(context)
     }
     val screen = stack.last()
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
 
-    BackHandler(enabled = stack.size > 1 || drawerState.isOpen) {
-        if (drawerState.isOpen) scope.launch { drawerState.close() } else navigator.back()
-    }
+    BackHandler(enabled = stack.size > 1) { navigator.back() }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = screen.isRoot,
-        drawerContent = {
-            ModalDrawerSheet {
-                Text("Plan B", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
-                NavigationDrawerItem(
-                    label = { Text("Prochains départs") },
-                    selected = screen == Screen.Home,
-                    onClick = { navigator.openRoot(Screen.Home); scope.launch { drawerState.close() } },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                NavigationDrawerItem(
-                    label = { Text("Mes trajets") },
-                    selected = screen != Screen.Home && screen != Screen.Preferences,
-                    onClick = { navigator.openRoot(Screen.Journeys); scope.launch { drawerState.close() } },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                NavigationDrawerItem(
-                    label = { Text("Paramètres") },
-                    selected = screen == Screen.Preferences,
-                    onClick = { navigator.openRoot(Screen.Preferences); scope.launch { drawerState.close() } },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-            }
-        },
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                TopAppBar(
-                    title = { Text(screen.title()) },
-                    navigationIcon = {
-                        // ☰ sur les écrans du menu, ← sur les sous-écrans (caractères : pas de bibliothèque d'icônes).
-                        if (screen.isRoot) {
-                            TextButton(onClick = { scope.launch { drawerState.open() } }) { Text("☰", fontSize = 24.sp) }
-                        } else {
-                            TextButton(onClick = { navigator.back() }) { Text("←", fontSize = 24.sp) }
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(screen.title()) },
+                navigationIcon = {
+                    // Les onglets n'ont pas de flèche : on y revient par la barre du bas.
+                    if (!screen.isRoot) {
+                        IconButton(onClick = { navigator.back() }) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Retour")
                         }
-                    },
-                )
-            },
-        ) { innerPadding ->
-            val modifier = Modifier.padding(innerPadding)
-            when (screen) {
-                Screen.Home -> HomeRoute(container, navigator, modifier)
-                Screen.Journeys -> JourneysRoute(container, navigator, modifier)
-                Screen.Preferences -> PreferencesRoute(container, navigator, modifier)
-                is Screen.NewJourney -> NewJourneyRoute(container, navigator, screen, modifier)
-                is Screen.EditOption -> EditOptionRoute(container, navigator, screen, modifier)
-            }
+                    }
+                },
+            )
+        },
+        // Barre du bas sur les trois onglets ; masquée dans les écrans de création et de modification.
+        bottomBar = { if (screen.isRoot) BottomBar(screen, onSelect = navigator::openRoot) },
+    ) { innerPadding ->
+        val modifier = Modifier.padding(innerPadding)
+        when (screen) {
+            Screen.Home -> HomeRoute(container, navigator, modifier)
+            Screen.Journeys -> JourneysRoute(container, navigator, modifier)
+            Screen.Preferences -> PreferencesRoute(container, navigator, modifier)
+            is Screen.NewJourney -> NewJourneyRoute(container, navigator, screen, modifier)
+            is Screen.EditOption -> EditOptionRoute(container, navigator, screen, modifier)
+        }
+    }
+}
+
+/** Onglets de premier niveau, dans l'ordre de la barre du bas. */
+private enum class Tab(val screen: Screen, val label: String, val icon: Int) {
+    DEPARTURES(Screen.Home, "Départs", R.drawable.ic_train),
+    JOURNEYS(Screen.Journeys, "Trajets", R.drawable.ic_route),
+    SETTINGS(Screen.Preferences, "Paramètres", R.drawable.ic_settings),
+}
+
+@Composable
+private fun BottomBar(current: Screen, onSelect: (Screen) -> Unit) {
+    NavigationBar {
+        Tab.entries.forEach { tab ->
+            NavigationBarItem(
+                selected = current == tab.screen,
+                onClick = { if (current != tab.screen) onSelect(tab.screen) },
+                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                label = { Text(tab.label) },
+            )
         }
     }
 }
@@ -331,11 +318,30 @@ private fun NewJourneyRoute(container: AppContainer, navigator: AppNavigator, sc
         },
     )
     val state by vm.state.collectAsState()
+    val followUp = state.followUp
     LaunchedEffect(state.saved) {
-        // Enregistré : retour à « Mes trajets » pour régler les temps.
-        if (state.saved) navigator.openRoot(Screen.Journeys)
+        // Enregistré : retour à l'écran d'où l'on venait (accueil ou « Mes trajets »), sauf si l'autre trajet est proposé.
+        if (state.saved && followUp == null) navigator.back()
     }
     NewJourneyScreen(state, vm, modifier)
+    if (state.saved && followUp != null) {
+        val saved = followUp.role.opposite.label
+        AlertDialog(
+            onDismissRequest = { navigator.back() },
+            title = { Text("$saved enregistré") },
+            text = {
+                val places = listOfNotNull(followUp.origin?.name, followUp.destination?.name)
+                Text(
+                    if (places.size == 2) "${followUp.role.createLabel} maintenant ? Départ et arrivée sont déjà inversés : ${places.joinToString(" → ")}."
+                    else "${followUp.role.createLabel} maintenant ?",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { navigator.replace(Screen.NewJourney(followUp)) }) { Text(followUp.role.createLabel) }
+            },
+            dismissButton = { TextButton(onClick = { navigator.back() }) { Text("Plus tard") } },
+        )
+    }
 }
 
 @Composable

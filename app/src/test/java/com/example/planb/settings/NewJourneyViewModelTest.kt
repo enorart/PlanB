@@ -272,6 +272,39 @@ class NewJourneyViewModelTest {
     }
 
     @Test
+    fun `aller enregistre sans retour - retour propose, lieux inverses`() {
+        search.results = { listOf(proposal("a", "H", "D")) }
+        val vm = vm().withPlaces().apply { generate(); toggle("a"); save() }
+        val followUp = vm.state.value.followUp
+        assertEquals(JourneyRole.RETURN, followUp?.role)
+        assertFalse(followUp!!.addToExisting)
+        assertEquals("Travail", followUp.origin?.name)
+        assertEquals("Domicile", followUp.destination?.name)
+    }
+
+    @Test
+    fun `retour enregistre sans aller - aller propose`() {
+        search.results = { listOf(proposal("r", "D", "H")) }
+        val vm = vm(JourneyRequest(JourneyRole.RETURN)).withPlaces().apply { generate(); toggle("r"); save() }
+        assertEquals(JourneyRole.OUTBOUND, vm.state.value.followUp?.role)
+        assertEquals("Travail", vm.state.value.followUp?.origin?.name)
+    }
+
+    @Test
+    fun `autre trajet deja present ou ajout d'options - rien n'est propose`() {
+        repo.stored = listOf(aller)
+        search.results = { listOf(proposal("r", "D", "H")) }
+        val retour = vm(createRequest(JourneyRole.RETURN, repo.stored)).apply { generate(); toggle("r"); save() }
+        assertNull(retour.state.value.followUp)
+
+        repo.stored = listOf(aller)
+        search.results = { listOf(proposal("b", "H", "C")) }
+        val ajout = vm(addOptionsRequest(JourneyRole.OUTBOUND, aller)).apply { generate(); toggle("b"); save() }
+        assertTrue(ajout.state.value.saved)
+        assertNull(ajout.state.value.followUp)
+    }
+
+    @Test
     fun `creer le retour - aller sans lieux, champs a saisir`() {
         val vm = vm(createRequest(JourneyRole.RETURN, listOf(aller.copy(origin = null, destination = null))))
         assertNull(vm.state.value.origin.selected)

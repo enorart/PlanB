@@ -1,5 +1,10 @@
 package com.example.planb.tracking
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +42,7 @@ import com.example.core.model.Journey
 import com.example.planb.home.AlertBanner
 import com.example.planb.home.AlertSheet
 import com.example.planb.home.AlertSheetContent
-import com.example.planb.home.INFO_EMOJI
+import com.example.planb.home.LINE_INFO_TITLE
 import com.example.planb.home.TimelineRow
 import com.example.planb.home.stopErrorMessages
 import com.example.planb.ui.PARIS
@@ -93,8 +98,10 @@ fun TrackingScreen(
             item { Header(state, now) { sheet = AlertSheetContent("Info trafic · ${option.name}", state.alerts) } }
             if (state.lineAlerts.isNotEmpty()) {
                 item {
-                    TextButton(onClick = { sheet = AlertSheetContent("$INFO_EMOJI Infos sur tes lignes", state.lineAlerts) }) {
-                        Text("$INFO_EMOJI Infos sur tes lignes (${state.lineAlerts.size})")
+                    TextButton(onClick = { sheet = AlertSheetContent(LINE_INFO_TITLE, state.lineAlerts) }) {
+                        Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text("$LINE_INFO_TITLE (${state.lineAlerts.size})")
                     }
                 }
             }

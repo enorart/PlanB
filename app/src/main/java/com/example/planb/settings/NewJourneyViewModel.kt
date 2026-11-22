@@ -71,6 +71,11 @@ data class NewJourneyState(
     val error: String? = null,
     val quota: ApiQuota? = null,
     val saved: Boolean = false,
+    /**
+     * Après l'enregistrement d'un nouveau trajet : création proposée de l'autre trajet (Retour après l'Aller, et
+     * inversement), lieux inversés. Null si l'autre trajet existe déjà, ou en mode ajout d'options.
+     */
+    val followUp: JourneyRequest? = null,
     /** Paramètres de la dernière recherche réussie (null avant la première). */
     val lastSearch: SearchKey? = null,
 ) {
@@ -205,6 +210,7 @@ class NewJourneyViewModel(
         val destination = s.destination.selected?.toJourneyPlace()
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
+            var followUp: JourneyRequest? = null
             store.update { journeys ->
                 val existing = journeys.byRole(role)
                 val journey = if (s.request.addToExisting && existing != null) {
@@ -216,9 +222,13 @@ class NewJourneyViewModel(
                 } else {
                     Journey(id = role.id, name = role.label, options = options, origin = origin, destination = destination)
                 }
-                journeys.withJourney(journey)
+                val updated = journeys.withJourney(journey)
+                if (!s.request.addToExisting && updated.byRole(role.opposite) == null) {
+                    followUp = createRequest(role.opposite, updated)
+                }
+                updated
             }
-            _state.update { it.copy(busy = false, saved = true) }
+            _state.update { it.copy(busy = false, saved = true, followUp = followUp) }
         }
     }
 

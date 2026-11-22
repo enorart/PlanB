@@ -31,7 +31,7 @@ sealed interface Screen {
         val token: Long = nextToken++,
     ) : Screen
 
-    /** Écran de premier niveau (accessible depuis le menu burger). */
+    /** Écran de premier niveau : un onglet de la barre du bas. */
     val isRoot: Boolean get() = this == Home || this == Journeys || this == Preferences
 }
 
@@ -47,7 +47,10 @@ class AppNavigator : ViewModel() {
 
     fun navigate(screen: Screen) = _stack.update { it + screen }
 
-    /** Entrée du menu burger : repart de l'écran principal. */
+    /** Remplace l'écran affiché (ex. création du Retour juste après celle de l'Aller : retour arrière vers l'origine). */
+    fun replace(screen: Screen) = _stack.update { it.dropLast(1) + screen }
+
+    /** Onglet de la barre du bas : repart de l'écran principal. */
     fun openRoot(screen: Screen) = _stack.update { if (screen == Screen.Home) listOf(Screen.Home) else listOf(Screen.Home, screen) }
 
     /** Retour arrière ; false s'il n'y a plus rien à dépiler (l'application se ferme). */

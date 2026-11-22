@@ -1,5 +1,9 @@
 package com.example.planb.settings
 
+import androidx.compose.material3.IconButton
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,8 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.core.config.JourneyRole
 import com.example.core.config.byRole
@@ -132,10 +134,9 @@ private fun JourneyCard(
                         OptionDetails(option)
                     }
                     TextButton(onClick = { onEditOption(option) }) { Text("Modifier") }
-                    TextButton(
-                        onClick = { onDeleteOption(option) },
-                        modifier = Modifier.semantics { contentDescription = "Supprimer l'option ${option.name}" },
-                    ) { Text("✕") }
+                    IconButton(onClick = { onDeleteOption(option) }) {
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = "Supprimer l'option ${option.name}")
+                    }
                 }
             }
             HorizontalDivider()

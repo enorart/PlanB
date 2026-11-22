@@ -1,5 +1,9 @@
 package com.example.planb.preferences
 
+import androidx.compose.material3.IconButton
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +71,12 @@ fun ApiKeyForm(state: ApiKeyState, vm: ApiKeyViewModel, modifier: Modifier = Mod
             ),
             keyboardActions = KeyboardActions(onDone = { vm.submit() }),
             trailingIcon = {
-                TextButton(onClick = vm::toggleVisible) { Text(if (state.visible) "Masquer" else "Afficher") }
+                IconButton(onClick = vm::toggleVisible) {
+                    Icon(
+                        painterResource(if (state.visible) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                        contentDescription = if (state.visible) "Masquer la clé" else "Afficher la clé",
+                    )
+                }
             },
             modifier = Modifier.fillMaxWidth(),
         )

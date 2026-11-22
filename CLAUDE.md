@@ -28,7 +28,7 @@ Inclus :
 - Moteur de calcul d'itinéraires (enchaînement des segments, choix de la meilleure option).
 - Écran principal « Prochains départs » : choix du déplacement, bouton « Rafraîchir », options avec heure
   de départ conseillée, arrivée, détail par segment ; « Aucun trajet paramétré » s'il n'y en a pas.
-- Menu burger → « Mes trajets » : **deux déplacements au plus, Aller et Retour** (`JourneyRole`, id `aller` /
+- Onglet « Trajets » (barre de navigation du bas : Départs, Trajets, Paramètres) : **deux déplacements au plus, Aller et Retour** (`JourneyRole`, id `aller` /
   `retour`, créés via `withJourney` ; pas de migration des données de dev), création (départ → arrivée →
   filtres « sans trains / RER / métros / trams » et lignes exclues → propositions Navitia, aucune cochée d'office
   → choix des options), « Ajouter une option » (options déjà présentes masquées, par
@@ -231,7 +231,7 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 ## 8. Clé API
 
 - **Chaque utilisateur saisit sa propre clé** (compte gratuit PRIM → « Mes jetons d'authentification » → « Générer un
-  jeton ») : onboarding au premier lancement (affiché tant qu'aucune clé n'est enregistrée), puis menu → « Paramètres »
+  jeton ») : onboarding au premier lancement (affiché tant qu'aucune clé n'est enregistrée), puis onglet « Paramètres »
   (remplacer, supprimer). La clé est testée avant d'être enregistrée (`PrimClient.checkKey`, 1 appel stop-monitoring).
 - Stockage : `KeystoreApiKeyStore`, chiffrée AES-GCM avec une clé de l'Android Keystore, dans
   `shared_prefs/prim_key.xml`, **exclu des sauvegardes** Google et des transferts (`res/xml/data_extraction_rules.xml`,
@@ -249,7 +249,7 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 **Aucun trajet n'est écrit en dur dans le code.** Les déplacements sont lus depuis le stockage local
 (`files/journeys.json`, format `JourneyConfigCodec`). Au premier lancement :
 - version **debug** : initialisation avec l'asset `app/src/debug/assets/default_journeys.json` (trajets du développeur) ;
-- version **release** : aucun trajet ; l'utilisateur les crée via le menu burger → « Mes trajets ».
+- version **release** : aucun trajet ; l'utilisateur les crée via l'onglet « Trajets ».
 Pour modifier les trajets de debug : éditer `default_journeys.json` (puis effacer les données de l'app pour
 réinitialiser), ou directement `files/journeys.json` sur l'appareil. Trajets du développeur (dans l'asset) :
 

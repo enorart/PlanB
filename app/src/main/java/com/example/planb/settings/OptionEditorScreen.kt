@@ -143,8 +143,8 @@ private fun RideCard(
             when (status) {
                 RideStatus.Trusted -> Unit
                 RideStatus.Unchecked -> Text("À vérifier", style = MaterialTheme.typography.bodySmall)
-                is RideStatus.Ok -> Text(
-                    "✓ Vérifié · exemple ${status.departure.hhmm()} → ${status.arrival.hhmm()}",
+                is RideStatus.Ok -> CheckedLabel(
+                    "Vérifié · exemple ${status.departure.hhmm()} → ${status.arrival.hhmm()}",
                     color = OK_GREEN, style = MaterialTheme.typography.bodySmall,
                 )
                 is RideStatus.Impossible -> Text(status.reason, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

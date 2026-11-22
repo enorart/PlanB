@@ -1,5 +1,12 @@
 package com.example.planb.onboarding
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,7 +63,11 @@ fun OnboardingScreen(state: ApiKeyState, vm: ApiKeyViewModel, modifier: Modifier
         } else {
             Text("Ta clé API PRIM", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             ApiKeyForm(state, vm)
-            TextButton(onClick = { page = 0 }) { Text("← Retour") }
+            TextButton(onClick = { page = 0 }) {
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text("Retour")
+            }
         }
     }
 }

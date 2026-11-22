@@ -1,5 +1,9 @@
 package com.example.planb.settings
 
+import androidx.compose.material3.FilterChipDefaults
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -139,7 +143,7 @@ private fun PlaceInput(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { if (!busy) onSearch() }),
-                supportingText = { field.selected?.let { Text("✓ ${it.name}") } },
+                supportingText = { field.selected?.let { CheckedLabel(it.name) } },
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onSearch, enabled = !busy && field.query.isNotBlank()) { Text("Chercher") }
@@ -197,10 +201,14 @@ private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TransitMode.entries.forEach { mode ->
+                val excluded = mode in filters.excludedModes
                 FilterChip(
-                    selected = mode in filters.excludedModes,
+                    selected = excluded,
                     onClick = { vm.toggleMode(mode) },
                     label = { Text(mode.withoutLabel()) },
+                    leadingIcon = if (excluded) {
+                        { Icon(painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else null,
                 )
             }
         }
@@ -216,7 +224,7 @@ private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
                     lines,
                     selected = { line -> line.mode in filters.excludedModes || line.refs.all { it in filters.excludedLineRefs } },
                     enabled = { line -> line.mode !in filters.excludedModes },
-                    label = { line, excluded -> if (excluded) "✕ ${line.label}" else line.label },
+                    selectedIcon = R.drawable.ic_close,
                     onClick = vm::toggleLine,
                 )
                 TextButton(onClick = { showLines = false }) { Text("Masquer les lignes") }

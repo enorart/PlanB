@@ -1,5 +1,8 @@
 package com.example.planb.home
 
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -170,8 +173,8 @@ private fun HomeContent(
                     infoCount = alerts.onLines.size,
                     worksCount = alerts.upcomingWorks.size,
                     failedLines = alerts.failedLines,
-                    onInfo = { sheet = AlertSheetContent("$INFO_EMOJI Infos sur tes lignes", alerts.onLines) },
-                    onWorks = { sheet = AlertSheetContent("$WORKS_EMOJI Travaux des 7 prochains jours", alerts.upcomingWorks) },
+                    onInfo = { sheet = AlertSheetContent(LINE_INFO_TITLE, alerts.onLines) },
+                    onWorks = { sheet = AlertSheetContent("Travaux des 7 prochains jours", alerts.upcomingWorks) },
                 )
             }
         }
@@ -291,7 +294,11 @@ private fun OptionCard(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(
+                        painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
+                        contentDescription = if (expanded) "Replier" else "Déplier",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 AnimatedVisibility(visible = expanded) {
                     Column {
