@@ -92,12 +92,17 @@ class TripTracker(
         return TrackedTrip(journeyId, option, now, itinerary.leaveAt, itinerary.arrival, rides)
     }
 
-    /** « J'ai raté ce train » : un autre train sera cherché à partir de maintenant au prochain calcul. */
+    /**
+     * « J'ai raté ce train » : au prochain calcul, le premier train qui part après le train raté (et pas avant
+     * maintenant). Sans effet si un train est déjà à choisir pour ce segment (calcul pas encore fait) : un double appui
+     * ne note pas deux changements.
+     */
     fun markMissed(trip: TrackedTrip, segmentIndex: Int, now: Instant): TrackedTrip = trip.copy(
         rides = trip.rides.map {
-            if (it.segmentIndex != segmentIndex) it
+            if (it.segmentIndex != segmentIndex || it.choice is RideChoice.ToChoose) it
             else it.copy(
                 choice = RideChoice.ToChoose(ChangeReason.MISSED_BY_USER, notBefore = now),
+                missedDeparture = it.departure,
                 staysOnBoard = false, earlier = emptyList(), nextDeparture = null, nextEstimated = false,
             )
         },
@@ -202,9 +207,15 @@ class TripTracker(
         )
     }
 
-    /** Gares à interroger pour la suite du trajet : celles des trains pas encore arrivés (montée seulement si pas encore parti). */
+    /**
+     * Gares à interroger pour la suite du trajet : celles des trains pas encore arrivés ; la montée seulement si le train
+     * n'est pas encore parti, ou s'il reste à choisir (« J'ai raté », éventuellement après l'heure de départ prévue).
+     */
     fun remainingStopRefs(trip: TrackedTrip, now: Instant): Set<String> = remainingRides(trip, now)
-        .flatMap { (seg, ride) -> if (now >= ride.departure) listOf(seg.alightStopRef) else listOf(seg.boardStopRef, seg.alightStopRef) }
+        .flatMap { (seg, ride) ->
+            val boarded = now >= ride.departure && ride.choice !is RideChoice.ToChoose
+            if (boarded) listOf(seg.alightStopRef) else listOf(seg.boardStopRef, seg.alightStopRef)
+        }
         .toSet()
 
     /** Lignes encore à emprunter (ou en cours), pour l'info trafic. */
@@ -321,7 +332,10 @@ class TripTracker(
             else -> pick(reason = null, from = readyAt, transfer = transfer)
         }
 
-        /** Train à choisir (« J'ai raté ce train ») : premier train valable après [RideChoice.ToChoose.notBefore]. */
+        /**
+         * Train à choisir (« J'ai raté ce train ») : premier train valable à partir de [RideChoice.ToChoose.notBefore],
+         * partant après le train raté ([TrackedRide.missedDeparture], appliqué par [pick]).
+         */
         private fun choose(choice: RideChoice.ToChoose): Resolved {
             if (!boardKnown) return Resolved(null, tracked, problem = PlanProblem.DataUnavailable(listOf(seg.boardLabel)))
             val from = maxOf(readyAt, choice.notBefore ?: readyAt)
@@ -339,7 +353,8 @@ class TripTracker(
             allowStay: Boolean = true,
             notBefore: Instant? = null,
         ): Resolved {
-            val leg = departures.nextLeg(from, transfer, previousRide, allowStay)
+            // Jamais le train raté (ni un train parti avant lui) : vaut pour tout choix de ce segment.
+            val leg = departures.nextLeg(from, transfer, previousRide, allowStay, after = tracked.missedDeparture)
             val change = reason?.let { TripChange(now, tracked.segmentIndex, seg.lineLabel, it, tracked.departure, leg?.departure) }
             if (leg == null) {
                 return Resolved(null, tracked.copy(choice = RideChoice.ToChoose(null, notBefore)), change, PlanProblem.NoDeparture(seg, from))

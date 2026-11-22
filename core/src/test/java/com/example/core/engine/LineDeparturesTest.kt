@@ -55,6 +55,15 @@ class LineDeparturesTest {
     }
 
     @Test
+    fun `prochain trajet - apres un train rate, jamais ce train ni un train parti avant`() {
+        // t2 (08:32) raté : le suivant est t1 (départ de B 08:33), puis, t1 raté aussi, t3 (08:45) ; après t3, aucun.
+        fun after(hhmm: String) = departures.nextLeg(t("08:30"), Duration.ZERO, previous, allowStay = false, after = t(hhmm))
+        assertEquals("t1", after("08:32")!!.journeyRef)
+        assertEquals("t3", after("08:33")!!.journeyRef)
+        assertNull(after("08:45"))
+    }
+
+    @Test
     fun `prochain trajet - aucun train`() {
         assertNull(departures.nextLeg(t("09:00"), Duration.ZERO, previous = null))
     }

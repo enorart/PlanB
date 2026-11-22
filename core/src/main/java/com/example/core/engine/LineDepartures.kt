@@ -143,8 +143,15 @@ internal class LineDepartures(
      * arrive pas plus tard, sinon le premier départ valable ; avec son Plan B (départ suivant). Null : aucun train.
      * [allowStay] faux : on ne reste pas à bord (ex. « J'ai raté ce train »).
      */
-    fun nextLeg(readyAt: Instant, transfer: Duration, previous: Leg.RideLeg?, allowStay: Boolean = true): Leg.RideLeg? {
-        val candidates = candidateLegs(readyAt, transfer)
+    fun nextLeg(
+        readyAt: Instant,
+        transfer: Duration,
+        previous: Leg.RideLeg?,
+        allowStay: Boolean = true,
+        /** Seulement les trains partant strictement après (« J'ai raté » : jamais le train raté lui-même). */
+        after: Instant? = null,
+    ): Leg.RideLeg? {
+        val candidates = candidateLegs(readyAt, transfer).filter { after == null || it.departure > after }
         val stay = if (allowStay) previous?.let { stayOnBoard(it) } else null
         val leg = listOfNotNull(stay, candidates.firstOrNull()).minByOrNull { it.arrival } ?: return null
         return if (leg.staysOnBoard) leg else leg.withNextFrom(candidates)

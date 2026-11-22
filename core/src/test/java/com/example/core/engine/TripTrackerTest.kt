@@ -170,6 +170,29 @@ class TripTrackerTest {
     }
 
     @Test
+    fun `j'ai rate avant le depart - le train suivant, jamais le meme`() {
+        // À 08:33, en correspondance : on sait qu'on n'aura pas le d2 de 08:36. Le premier train « à partir de
+        // maintenant » serait d2 lui-même : on prend celui qui part après (d3, 08:46).
+        val trip = tracker.markMissed(started(), segmentIndex = 2, now = t("08:33"))
+        val s = tracker.track(trip, data(a = emptyList()), t("08:33"))
+        assertEquals("d3", s.itinerary.legs[2].ref())
+        val change = s.trip.changes.single()
+        assertEquals(ChangeReason.MISSED_BY_USER, change.reason)
+        assertEquals(t("08:36"), change.previousDeparture)
+        assertEquals(t("08:46"), change.newDeparture)
+    }
+
+    @Test
+    fun `j'ai rate deux fois avant le recalcul - un seul changement`() {
+        val once = tracker.markMissed(started(), segmentIndex = 2, now = t("08:33"))
+        val twice = tracker.markMissed(once, segmentIndex = 2, now = t("08:34"))
+        assertEquals(once, twice)   // déjà à choisir : le second appui ne change rien
+        val s = tracker.track(twice, data(a = emptyList()), t("08:34"))
+        assertEquals("d3", s.itinerary.legs[2].ref())
+        assertEquals(1, s.trip.changes.size)
+    }
+
+    @Test
     fun `pas encore parti - un premier train en retard laisse partir plus tard`() {
         val delayed = listOf(dep(A, L1, "t1", "08:04"), dep(A, L1, "t2", "08:30"))
         val s = tracker.track(started(), data(a = delayed), t("07:46"))
