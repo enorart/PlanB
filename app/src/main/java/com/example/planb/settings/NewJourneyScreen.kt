@@ -246,7 +246,8 @@ private fun ProposalCard(
     onToggle: () -> Unit,
 ) {
     Card(
-        Modifier.fillMaxWidth().clickable(onClick = onToggle),
+        onClick = onToggle,
+        modifier = Modifier.fillMaxWidth(),
         colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

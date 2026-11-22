@@ -1,5 +1,7 @@
 package com.example.planb.settings
 
+import androidx.compose.runtime.LaunchedEffect
+import com.example.planb.ui.rememberHaptics
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
@@ -60,6 +62,8 @@ fun OptionEditorScreen(
     vm: OptionEditorViewModel,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = rememberHaptics()
+    LaunchedEffect(state.error) { if (state.error != null) haptics.reject() }
     Column(modifier) {
     Column(
         Modifier

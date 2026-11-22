@@ -3,7 +3,6 @@ package com.example.planb.home
 import com.example.planb.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,10 +42,11 @@ internal fun AlertBanner(alerts: List<Alert>, onClick: () -> Unit) {
     val first = alerts.firstOrNull() ?: return
     val (container, content) = colorsOf(first.disruption.effect)
     Surface(
+        onClick = onClick,
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(8.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(

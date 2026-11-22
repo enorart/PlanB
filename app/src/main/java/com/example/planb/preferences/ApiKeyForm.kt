@@ -1,5 +1,7 @@
 package com.example.planb.preferences
 
+import androidx.compose.runtime.LaunchedEffect
+import com.example.planb.ui.rememberHaptics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +64,13 @@ fun ApiKeyForm(state: ApiKeyState, vm: ApiKeyViewModel, modifier: Modifier = Mod
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var typing by rememberSaveable { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    LaunchedEffect(state.saved, state.message) {
+        when {
+            state.saved -> haptics.confirm()
+            state.isError && state.message != null -> haptics.reject()
+        }
+    }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(

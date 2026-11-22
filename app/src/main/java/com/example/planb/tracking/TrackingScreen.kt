@@ -1,5 +1,6 @@
 package com.example.planb.tracking
 
+import com.example.planb.ui.rememberHaptics
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +75,8 @@ fun TrackingScreen(
         }
     }
     var sheet by remember { mutableStateOf<AlertSheetContent?>(null) }
+    val haptics = rememberHaptics()
+    val takenEarlier = { index: Int, ref: String -> haptics.confirm(); onTakenEarlier(index, ref) }
     val status = state.status
     val option = status.trip.option
     sheet?.let { AlertSheet(it, mapOf(option.id to option.name), now, onDismiss = { sheet = null }) }
@@ -81,7 +84,7 @@ fun TrackingScreen(
     earlierSheet?.let { choice ->
         EarlierTrainsSheet(
             choice,
-            onPick = { earlierSheet = null; onTakenEarlier(choice.segmentIndex, it) },
+            onPick = { earlierSheet = null; takenEarlier(choice.segmentIndex, it) },
             onDismiss = { earlierSheet = null },
         )
     }
@@ -137,9 +140,9 @@ fun TrackingScreen(
                 // train, ou parti depuis moins de 2 min : plusieurs boutons possibles).
                 if (missed.isNotEmpty() || earlier != null) {
                     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        earlier?.let { EarlierRow(it, onTakenEarlier) { earlierSheet = it } }
+                        earlier?.let { EarlierRow(it, takenEarlier) { earlierSheet = it } }
                         missed.forEach { (index, label) ->
-                            OutlinedButton(onClick = { onMissed(index) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                            OutlinedButton(onClick = { haptics.confirm(); onMissed(index) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                         }
                     }
                 }

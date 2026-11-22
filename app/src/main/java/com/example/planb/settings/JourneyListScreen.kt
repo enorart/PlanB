@@ -76,6 +76,7 @@ fun JourneyListScreen(
                 } else {
                     JourneyCard(
                         journey,
+                        modifier = Modifier.animateItem(),
                         onAddOptions = { onAddOptions(role, journey) },
                         onCreateOption = { onCreateOption(journey) },
                         onEditOption = { onEditOption(journey, it) },
@@ -118,13 +119,14 @@ fun JourneyListScreen(
 @Composable
 private fun JourneyCard(
     journey: Journey,
+    modifier: Modifier = Modifier,
     onAddOptions: () -> Unit,
     onCreateOption: () -> Unit,
     onEditOption: (RouteOption) -> Unit,
     onDeleteOption: (RouteOption) -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

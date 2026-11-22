@@ -1,5 +1,7 @@
 package com.example.planb.home
 
+import com.example.planb.ui.rememberHaptics
+import com.example.planb.ui.ClickableCard
 import com.example.planb.tracking.updatedText
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
@@ -8,7 +10,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -199,7 +200,7 @@ private fun HomeContent(
         items(others, key = { it.option.id }) { plan ->
             val optionAlerts = alerts.byOption[plan.option.id].orEmpty()
             OptionCard(
-                plan, alerts = optionAlerts,
+                plan, alerts = optionAlerts, modifier = Modifier.animateItem(),
                 tracked = plan.option.id == trackedOptionId,
                 onTrack = { onTrack(plan, it) },
                 recent = state.recentDepartures[plan.option.id].orEmpty(),
@@ -233,11 +234,12 @@ private fun StopErrorBanner(messages: List<String>, onRetry: () -> Unit, retryEn
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect: (Journey) -> Unit) {
+    val haptics = rememberHaptics()
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         journeys.forEachIndexed { index, journey ->
             SegmentedButton(
                 selected = journey.id == selected.id,
-                onClick = { onSelect(journey) },
+                onClick = { if (journey.id != selected.id) haptics.tick(); onSelect(journey) },
                 shape = SegmentedButtonDefaults.itemShape(index, journeys.size),
             ) { Text(journey.name) }
         }
@@ -262,13 +264,13 @@ private fun OptionCard(
     onOtherDepartures: (List<TrackedTrip>) -> Unit,
     itinerary: Itinerary? = plan.itineraries.firstOrNull(),
     hero: Boolean = false,
+    modifier: Modifier = Modifier,
     onAlerts: () -> Unit,
 ) {
     var expanded by rememberSaveable(plan.option.id) { mutableStateOf(false) }
-    Card(
-        Modifier
-            .fillMaxWidth()
-            .clickable(enabled = itinerary != null) { expanded = !expanded },
+    ClickableCard(
+        onClick = if (itinerary != null) ({ expanded = !expanded }) else null,
+        modifier = modifier.fillMaxWidth(),
         colors = if (hero) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
     ) {
         Column(Modifier.padding(if (hero) 16.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -399,7 +401,8 @@ private fun OtherDeparturesSheet(trips: List<TrackedTrip>, onPick: (TrackedTrip)
 private fun TrackingBanner(tracking: TrackingState, onOpen: () -> Unit) {
     val status = tracking.status
     Card(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
