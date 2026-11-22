@@ -134,7 +134,7 @@ fun TrackingScreen(
                 }
                 // Ce qu'on peut avoir à signaler en route, empilé sous la chronologie, seulement quand ça s'applique :
                 // « J'ai pris le RER D de 18:33 » (correspondance plus rapide que la marge), « J'ai raté le H de 18:02 » (prochain
-                // train, ou parti depuis moins de 5 min : plusieurs boutons possibles).
+                // train, ou parti depuis moins de 2 min : plusieurs boutons possibles).
                 if (missed.isNotEmpty() || earlier != null) {
                     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         earlier?.let { EarlierRow(it, onTakenEarlier) { earlierSheet = it } }

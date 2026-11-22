@@ -32,7 +32,7 @@ Inclus :
   `retour`, créés via `withJourney` ; pas de migration des données de dev), création (départ → arrivée →
   filtres « sans trains / RER / métros / trams » et lignes exclues → propositions Navitia, aucune cochée d'office
   → choix des options), « Ajouter une option » (options déjà présentes masquées, par
-  `RouteOption.signature`), coût en appels par rafraîchissement, réglage des marches / marges / fréquence.
+  `RouteOption.signature`), coût en appels par rafraîchissement (affiché seulement dans Paramètres → « Utilisation de ta clé »), réglage des marches / marges / fréquence.
   Navigation sans bibliothèque (`AppNavigator`).
 - **Suivi du trajet en cours** (demande de l'utilisatrice du 15/11/2026) : « Suivre ce trajet » fige l'itinéraire
   choisi (trains par `journeyRef`) et l'écran « Trajet en cours » le tient à jour jusqu'à l'arrivée (retards,

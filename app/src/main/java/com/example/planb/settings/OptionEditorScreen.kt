@@ -1,5 +1,6 @@
 package com.example.planb.settings
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -171,25 +172,34 @@ private fun RideCard(
             }
             if (isTransfer) {
                 MinutesStepper(
-                    label = "Correspondance à ${ride.boardLabel} (marge avant ce train, marche comprise)",
+                    label = "Marge de correspondance à ${ride.boardLabel}",
+                    help = "Marche comprise",
                     value = ride.transferMargin,
                     onChange = onMargin,
                 )
             }
-            ride.fallbackHeadway?.let { headway ->
-                MinutesStepper(
-                    label = "Fréquence de secours : utilisée seulement si le temps réel donne moins de 2 passages " +
-                        "(sinon, le plus grand écart entre les passages connus est mesuré)",
-                    value = headway,
-                    min = 1,
-                    onChange = onHeadway,
-                )
-            }
-            if (!ride.typicalRide.isZero) {
-                Text(
-                    "Durée habituelle : ${ride.typicalRide.minutesCeil()} min (utilisée seulement si le temps réel manque)",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            // Réglages rarement utiles : repliés.
+            val hasAdvanced = ride.fallbackHeadway != null || !ride.typicalRide.isZero
+            if (hasAdvanced) {
+                var advanced by rememberSaveable(ride.lineRef, ride.boardStopRef, ride.alightStopRef) { mutableStateOf(false) }
+                TextButton(onClick = { advanced = !advanced }) {
+                    Text(if (advanced) "Masquer les réglages avancés" else "Réglages avancés")
+                }
+                if (advanced) {
+                    ride.fallbackHeadway?.let { headway ->
+                        MinutesStepper(
+                            label = "Fréquence de secours",
+                            help = "Utilisée si le temps réel donne moins de 2 passages.",
+                            value = headway,
+                            min = 1,
+                            onChange = onHeadway,
+                        )
+                    }
+                    if (!ride.typicalRide.isZero) {
+                        Text("Durée habituelle : ${ride.typicalRide.minutesCeil()} min", style = MaterialTheme.typography.bodyMedium)
+                        Text("Utilisée si le temps réel manque.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
     }
@@ -288,10 +298,11 @@ internal fun exampleText(state: OptionEditorState): String? {
 
 /** Compteur en minutes : « − 4 min + ». */
 @Composable
-private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) -> Unit, min: Long = 0) {
+private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) -> Unit, min: Long = 0, help: String? = null) {
     val minutes = value.minutesCeil()
     Column {
         Text(label, style = MaterialTheme.typography.bodyMedium)
+        help?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { onChange(Duration.ofMinutes(minutes - 1)) }, enabled = minutes > min) { Text("−") }
             Text("$minutes min", textAlign = TextAlign.Center, modifier = Modifier.width(80.dp), style = MaterialTheme.typography.titleMedium)

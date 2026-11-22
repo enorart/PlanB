@@ -1,5 +1,8 @@
 package com.example.planb.home
 
+import com.example.planb.tracking.updatedText
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
 import com.example.planb.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
@@ -47,7 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.core.engine.Alert
-import com.example.core.engine.Recommendation
 import com.example.core.model.Itinerary
 import com.example.core.model.Journey
 import com.example.core.model.OptionPlan
@@ -58,14 +60,11 @@ import com.example.planb.tracking.TrackingState
 import com.example.planb.tracking.catchUpLabel
 import com.example.planb.tracking.catchUpLine
 import com.example.planb.tracking.notificationTitle
-import com.example.planb.ui.PARIS
 import com.example.planb.ui.createLabel
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
 import java.time.Instant
-import java.time.format.DateTimeFormatter
 
-private val HHMMSS = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(PARIS)
 
 /**
  * Écran « Prochains départs ». Tirer la liste vers le bas rafraîchit, comme le bouton « Rafraîchir » ; l'indicateur
@@ -113,6 +112,14 @@ private fun HomeContent(
     }
     val alerts = state.alerts
     val now = state.fetchedAt ?: Instant.now()
+    // L'heure avance entre deux rafraîchissements : « Mis à jour il y a 2 min » suit l'horloge.
+    var clock by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            clock = Instant.now()
+        }
+    }
     sheet?.let { content ->
         val names = state.journey?.options.orEmpty().associate { it.id to it.name }
         AlertSheet(content, names, now, onDismiss = { sheet = null })
@@ -145,25 +152,32 @@ private fun HomeContent(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
                 Spacer(Modifier.width(12.dp))
-                state.fetchedAt?.let { Text("Données de ${HHMMSS.format(it)}", style = MaterialTheme.typography.bodySmall) }
+                state.fetchedAt?.let { Text(updatedText(it, clock), style = MaterialTheme.typography.bodySmall) }
             }
         }
         val errors = stopErrorMessages(journey, state.stopErrors)
-        if (errors.isNotEmpty()) {
-            item {
-                Column {
-                    errors.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                }
-            }
-        }
+        if (errors.isNotEmpty()) item { StopErrorBanner(errors, onRetry = onRefresh, retryEnabled = !state.loading) }
+        // La recommandation est la carte de l'option recommandée, en grand (plus de doublon dans la liste).
+        val rec = state.recommendation
         item {
-            val rec = state.recommendation
-            val recAlerts = rec?.let { alerts.byOption[it.plan.option.id] }.orEmpty()
-            RecommendationCard(
-                rec, loading = state.loading, alerts = recAlerts,
-                onTrack = rec?.takeIf { it.plan.option.id != trackedOptionId }?.let { r -> { onTrack(r.plan, r.itinerary) } },
-            ) {
-                sheet = AlertSheetContent("Info trafic · ${rec?.plan?.option?.name}", recAlerts)
+            if (rec != null) {
+                val recAlerts = alerts.byOption[rec.plan.option.id].orEmpty()
+                OptionCard(
+                    rec.plan, itinerary = rec.itinerary, hero = true, alerts = recAlerts,
+                    tracked = rec.plan.option.id == trackedOptionId,
+                    onTrack = { onTrack(rec.plan, it) },
+                    recent = state.recentDepartures[rec.plan.option.id].orEmpty(),
+                    onCatchUp = onCatchUp,
+                    onOtherDepartures = { otherDepartures = it },
+                ) { sheet = AlertSheetContent("Info trafic · ${rec.plan.option.name}", recAlerts) }
+            } else {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Text(
+                        if (state.loading) "Calcul en cours…" else "Aucune option possible pour le moment.",
+                        color = if (state.loading) Color.Unspecified else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
             }
         }
         // Le reste de l'info trafic, juste sous « Partir à » : deux petits boutons, masqués s'il n'y a rien.
@@ -178,10 +192,14 @@ private fun HomeContent(
                 )
             }
         }
-        items(state.plans, key = { it.option.id }) { plan ->
+        val others = state.plans.filter { it.option.id != rec?.plan?.option?.id }
+        if (others.isNotEmpty() && rec != null) {
+            item { Text("Autres options", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
+        }
+        items(others, key = { it.option.id }) { plan ->
             val optionAlerts = alerts.byOption[plan.option.id].orEmpty()
             OptionCard(
-                plan, recommended = plan == state.recommendation?.plan, alerts = optionAlerts,
+                plan, alerts = optionAlerts,
                 tracked = plan.option.id == trackedOptionId,
                 onTrack = { onTrack(plan, it) },
                 recent = state.recentDepartures[plan.option.id].orEmpty(),
@@ -192,6 +210,22 @@ private fun HomeContent(
             }
         }
         footer?.let { item { it() } }
+    }
+}
+
+/** Erreurs des gares : un seul bandeau, avec « Réessayer ». */
+@Composable
+private fun StopErrorBanner(messages: List<String>, onRetry: () -> Unit, retryEnabled: Boolean) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { messages.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) } }
+            TextButton(onClick = onRetry, enabled = retryEnabled) { Text("Réessayer") }
+        }
     }
 }
 
@@ -210,52 +244,15 @@ private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect
     }
 }
 
-@Composable
-private fun RecommendationCard(
-    rec: Recommendation?,
-    loading: Boolean,
-    alerts: List<Alert>,
-    /** Null : option déjà suivie (pas de bouton). */
-    onTrack: (() -> Unit)?,
-    onAlerts: () -> Unit,
-) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            when {
-                rec != null -> {
-                    Text(
-                        "Partir à ${rec.itinerary.leaveAt.hhmm()}",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text("via ${rec.plan.option.name}", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Arrivée ${rec.itinerary.arrival.hhmm()} · ${rec.itinerary.shownDuration.pretty()}" +
-                            if (rec.itinerary.isEstimated) " · en partie estimé" else "",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    AlertBanner(alerts, onAlerts)
-                    onTrack?.let { Button(onClick = it) { Text(TRACK_LABEL) } }
-                }
-                loading -> Text("Calcul en cours…")
-                else -> Text("Aucune option possible pour le moment.", color = MaterialTheme.colorScheme.error)
-            }
-        }
-    }
-}
-
 /**
- * Carte d'une option, repliée par défaut : nom, statut et résumé (partir / arriver / durée).
+ * Carte d'une option, repliée par défaut. [hero] : l'option recommandée, en grand (« Partir à 17:52 », via, arrivée,
+ * « Suivre ce trajet » visible sans déplier). Sinon : nom, puis l'heure de départ en gros et l'arrivée à côté.
  * Un appui déplie le détail (récapitulatif des temps et chronologie). L'état est conservé par option
  * (clé = id de l'option) lors des rafraîchissements et de la rotation de l'écran.
  */
 @Composable
 private fun OptionCard(
     plan: OptionPlan,
-    recommended: Boolean,
     alerts: List<Alert>,
     tracked: Boolean,
     onTrack: (Itinerary) -> Unit,
@@ -263,49 +260,64 @@ private fun OptionCard(
     recent: List<TrackedTrip>,
     onCatchUp: (TrackedTrip) -> Unit,
     onOtherDepartures: (List<TrackedTrip>) -> Unit,
+    itinerary: Itinerary? = plan.itineraries.firstOrNull(),
+    hero: Boolean = false,
     onAlerts: () -> Unit,
 ) {
     var expanded by rememberSaveable(plan.option.id) { mutableStateOf(false) }
-    val itinerary = plan.itineraries.firstOrNull()
     Card(
         Modifier
             .fillMaxWidth()
             .clickable(enabled = itinerary != null) { expanded = !expanded },
+        colors = if (hero) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(plan.option.name, style = MaterialTheme.typography.titleLarge)
-                    if (recommended) {
-                        Text("Recommandée", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-                    if (tracked) {
-                        Text("Suivi en cours", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+        Column(Modifier.padding(if (hero) 16.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (hero && itinerary != null) {
+                Text("Partir à ${itinerary.leaveAt.hhmm()}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("via ${plan.option.name}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}" +
+                        if (itinerary.isEstimated) " · en partie estimé" else "",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(plan.option.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    StatusBadge(plan.status)
+                }
+                if (itinerary != null) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(itinerary.leaveAt.hhmm(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "  arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f).padding(bottom = 2.dp),
+                        )
+                        ExpandIcon(expanded)
                     }
                 }
-                StatusBadge(plan.status)
             }
+            if (tracked && !hero) Text("Suivi en cours", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
             AlertBanner(alerts, onAlerts)
             if (itinerary != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Partir à ${itinerary.leaveAt.hhmm()} · arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
-                        contentDescription = if (expanded) "Replier" else "Déplier",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                // Carte principale : « Suivre ce trajet » visible sans déplier, le chevron à droite.
+                if (hero) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!tracked) Button(onClick = { onTrack(itinerary) }) { Text(TRACK_LABEL) }
+                        else Text("Suivi en cours", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
+                        Spacer(Modifier.weight(1f))
+                        ExpandIcon(expanded)
+                    }
                 }
                 AnimatedVisibility(visible = expanded) {
                     Column {
                         ItineraryDetail(itinerary)
                         if (!tracked) {
-                            OutlinedButton(onClick = { onTrack(itinerary) }, modifier = Modifier.padding(top = 8.dp)) {
-                                Text(TRACK_LABEL)
+                            if (!hero) {
+                                OutlinedButton(onClick = { onTrack(itinerary) }, modifier = Modifier.padding(top = 8.dp)) {
+                                    Text(TRACK_LABEL)
+                                }
                             }
                             CatchUpRow(recent, onCatchUp, onOtherDepartures)
                         }
@@ -317,6 +329,16 @@ private fun OptionCard(
             ProblemBanner(shownProblems(plan, hasAlertBanner = alerts.isNotEmpty()))
         }
     }
+}
+
+/** Chevron « voir le détail » / « replier le détail ». */
+@Composable
+private fun ExpandIcon(expanded: Boolean) {
+    Icon(
+        painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
+        contentDescription = if (expanded) "Replier le détail" else "Voir le détail",
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Raisons d'échec d'une option, dans un bloc comme le bandeau d'info trafic. Rien sans raison. */
@@ -392,14 +414,17 @@ private fun TrackingBanner(tracking: TrackingState, onOpen: () -> Unit) {
 
 internal const val TRACK_LABEL = "Suivre ce trajet"
 
+/**
+ * Statut d'une option, seulement s'il y a quelque chose à signaler : « ~ estimé » discret (souvent le métro, au-delà de
+ * son temps réel), « impossible » en rouge. Le temps réel est la norme : rien n'est affiché.
+ */
 @Composable
 private fun StatusBadge(status: PlanStatus) {
-    val (label, color) = when (status) {
-        PlanStatus.OK -> "temps réel" to Color(0xFF2E7D32)
-        PlanStatus.DEGRADED -> "en partie estimé" to Color(0xFFEF6C00)
-        PlanStatus.IMPOSSIBLE -> "impossible" to MaterialTheme.colorScheme.error
+    when (status) {
+        PlanStatus.OK -> Unit
+        PlanStatus.DEGRADED -> Text("~ estimé", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        PlanStatus.IMPOSSIBLE -> Text("impossible", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
     }
-    Text(label, color = color, style = MaterialTheme.typography.labelLarge)
 }
 
 /** Détail dépliable d'un itinéraire : récapitulatif des temps puis chronologie étape par étape. */

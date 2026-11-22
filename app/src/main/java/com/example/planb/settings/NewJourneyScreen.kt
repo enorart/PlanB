@@ -59,6 +59,9 @@ import com.example.planb.ui.pretty
 import com.example.planb.ui.clockDuration
 import java.time.LocalTime
 
+/** En dessous de ce nombre de recherches restantes aujourd'hui, l'écran le signale. */
+private const val LOW_QUOTA = 100
+
 /**
  * Création de l'Aller ou du Retour, ou ajout d'options : départ, arrivée, heure, propositions, choix.
  * L'étape suivante (« Générer les propositions », puis « Enregistrer N options ») est dans une barre fixe en bas ;
@@ -69,8 +72,6 @@ fun NewJourneyScreen(
     state: NewJourneyState,
     vm: NewJourneyViewModel,
     modifier: Modifier = Modifier,
-    /** Premier lancement : sans le coût en appels. */
-    simple: Boolean = false,
     /** Action secondaire à gauche de la barre du bas (ex. « Passer » au premier lancement). */
     secondaryAction: (@Composable () -> Unit)? = null,
 ) {
@@ -81,7 +82,9 @@ fun NewJourneyScreen(
     // Lieu choisi : le clavier se ferme (évite de relancer une recherche par erreur).
     val select = { end: End, place: Place -> focus.clearFocus(); vm.selectPlace(end, place) }
     // Index de la première proposition dans la liste (les éléments au-dessus sont comptés à la main).
-    val firstProposalIndex = (if (simple) 0 else 1) + 4 + 1 + (if (state.error != null) 1 else 0)
+    // Coût en appels : seulement s'il reste peu de recherches aujourd'hui (sinon, voir Paramètres).
+    val remaining = state.quota?.remainingToday?.takeIf { it < LOW_QUOTA }
+    val firstProposalIndex = (if (remaining != null) 1 else 0) + 4 + 1 + (if (state.error != null) 1 else 0)
     var shownProposals by remember { mutableIntStateOf(state.proposals.size) }
     LaunchedEffect(state.proposals.size) {
         // Nouvelles propositions : on les montre, sans avoir à faire défiler le formulaire.
@@ -96,11 +99,11 @@ fun NewJourneyScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            if (!simple) item {
+            if (remaining != null) item {
                 Text(
-                    "Chaque recherche coûte 1 appel Navitia (1 000 par jour)." +
-                        (state.quota?.remainingToday?.let { " Restant aujourd'hui : $it." } ?: ""),
+                    "Il te reste ${count(remaining, "recherche")} aujourd'hui.",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
             item { PlaceInput("Départ", state.origin, state.busy, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }

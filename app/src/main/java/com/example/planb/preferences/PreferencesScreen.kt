@@ -1,5 +1,10 @@
 package com.example.planb.preferences
 
+import androidx.compose.ui.Alignment
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,8 +40,12 @@ fun PreferencesScreen(
     vm: ApiKeyViewModel,
     onDeleteKey: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Feuille « Utilisation de ta clé », ouverte par le (i) de la carte de la clé (null : pas de bouton). */
+    usageSheet: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
     sections: @Composable () -> Unit = {},
 ) {
+    var showUsage by rememberSaveable { mutableStateOf(false) }
+    if (showUsage) usageSheet?.invoke { showUsage = false }
     var replacing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     // Nouvelle clé enregistrée : le formulaire se referme (le message de succès reste affiché).
@@ -50,7 +59,14 @@ fun PreferencesScreen(
     ) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Clé API PRIM", style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Clé API PRIM", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    if (usageSheet != null) {
+                        IconButton(onClick = { showUsage = true }) {
+                            Icon(painterResource(R.drawable.ic_info), contentDescription = "Utilisation de ta clé")
+                        }
+                    }
+                }
                 Text(
                     if (apiKey != null) "Enregistrée sur ce téléphone (${maskedApiKey(apiKey)})" else "Aucune clé enregistrée",
                     style = MaterialTheme.typography.bodyMedium,

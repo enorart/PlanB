@@ -53,7 +53,7 @@ internal fun TripStatus.upcomingRide(): Leg.RideLeg? {
 internal fun TripStatus.upcomingRideIndex(): Int? = upcomingRide()?.let { ride -> itinerary.legs.indexOf(ride) }
 
 /** Un train qui vient de partir peut encore être signalé raté pendant ce délai (on le voit souvent partir). */
-internal val MISSED_GRACE: Duration = Duration.ofMinutes(5)
+internal val MISSED_GRACE: Duration = Duration.ofMinutes(2)
 
 /**
  * Boutons « J'ai raté le H de 18:02 », une fois en route : le prochain train à prendre, et tout train parti depuis

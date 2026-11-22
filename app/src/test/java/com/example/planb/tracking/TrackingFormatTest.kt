@@ -87,28 +87,30 @@ class TrackingFormatTest {
     }
 
     @Test
-    fun `j'ai rate - prochain train et train parti depuis moins de 5 min, jamais avant d'etre parti`() {
+    fun `j'ai rate - prochain train et train parti depuis moins de 2 min, jamais avant d'etre parti`() {
         fun missed(now: String) = status(now).missableRides(t(now))
         assertEquals(emptyList<Pair<Int, String>>(), missed("07:46"))            // pas encore parti
         assertEquals(listOf(1 to "J'ai raté le L1 de 09:00"), missed("07:55"))   // en route vers le L1
-        assertEquals(listOf(1 to "J'ai raté le L1 de 09:00"), missed("08:04"))   // L1 parti il y a 4 min
-        assertEquals(emptyList<Pair<Int, String>>(), missed("08:05"))            // 5 min : on est à bord
+        assertEquals(listOf(1 to "J'ai raté le L1 de 09:00"), missed("08:01"))   // L1 parti il y a 1 min
+        assertEquals(emptyList<Pair<Int, String>>(), missed("08:02"))            // 2 min : on est à bord
         assertEquals(listOf(2 to "J'ai raté le L2 de 09:36"), missed("08:32"))   // correspondance
-        assertEquals(listOf(2 to "J'ai raté le L2 de 09:36"), missed("08:38"))   // L2 parti il y a 2 min
+        assertEquals(listOf(2 to "J'ai raté le L2 de 09:36"), missed("08:37"))   // L2 parti il y a 1 min
+        assertEquals(emptyList<Pair<Int, String>>(), missed("08:38"))            // 2 min : à bord du L2
     }
 
     @Test
     fun `j'ai rate - deux boutons quand un train vient de partir et qu'une correspondance arrive`() {
-        // L1 08:00 → B 08:03, marge 5 min, L2 08:10 : à 08:04, le L1 est parti il y a 4 min et le L2 est le suivant.
+        // L1 08:00 → B 08:01, marge 5 min, L2 08:10 : à 08:01:30, le L1 est parti il y a 1 min 30 et le L2 est le suivant.
         val short = mapOf(
             A to listOf(dep(A, "L1", "t1", "08:00")),
-            B to listOf(arr(B, "L1", "t1", "08:03"), dep(B, "L2", "d2", "08:10")),
+            B to listOf(arr(B, "L1", "t1", "08:01"), dep(B, "L2", "d2", "08:10")),
             C to listOf(arr(C, "L2", "d2", "08:15")),
         )
         val shortTrip = tracker.start("aller", option, planner.plan(option, short, t("07:45"), maxItineraries = 1).itineraries.single(), t("07:45"))
+        val now = Instant.parse("2026-11-09T08:01:30Z")
         assertEquals(
             listOf(1 to "J'ai raté le L1 de 09:00", 2 to "J'ai raté le L2 de 09:10"),
-            tracker.track(shortTrip, short, t("08:04")).missableRides(t("08:04")),
+            tracker.track(shortTrip, short, now).missableRides(now),
         )
     }
 

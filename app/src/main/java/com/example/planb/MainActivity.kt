@@ -1,5 +1,6 @@
 package com.example.planb
 
+import com.example.planb.preferences.UsageSheet
 import androidx.compose.runtime.remember
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -198,7 +199,7 @@ private fun FirstJourneyStep(container: AppContainer, onFinished: () -> Unit) {
                 )
             }
             NewJourneyScreen(
-                state, vm, Modifier.weight(1f), simple = true,
+                state, vm, Modifier.weight(1f),
                 secondaryAction = { TextButton(onClick = onFinished) { Text("Passer") } },
             )
         }
@@ -417,8 +418,9 @@ private fun PreferencesRoute(container: AppContainer, navigator: AppNavigator, m
             navigator.openRoot(Screen.Home)
         },
         modifier = modifier,
+        usageSheet = { onDismiss -> UsageSheet(journeys.orEmpty(), placedWidgets.orEmpty(), container.widgetSchedule, onDismiss) },
     ) {
-        WidgetsSection(placedWidgets, journeys.orEmpty(), container.widgetSchedule)
+        WidgetsSection(placedWidgets)
     }
 }
 

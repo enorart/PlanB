@@ -345,18 +345,16 @@ Quotas PRIM :
 
 ### Écrans et navigation
 
-Tant qu'aucune clé PRIM n'est enregistrée, l'application affiche l'**onboarding** à la place des écrans ci-dessous. Une **barre de navigation en bas** donne accès à
-trois onglets : Départs, Trajets, Paramètres (clé API, widgets). Elle est masquée dans les écrans de création et de
-modification, qui ont une flèche de retour. Après la création d'un trajet, on revient à l'écran de départ (accueil ou
-Mes trajets) ; si l'autre trajet n'existe pas encore, sa création est proposée, départ et arrivée inversés.
+Tant qu'aucune clé PRIM n'est enregistrée, l'application affiche l'**onboarding** à la place des écrans ci-dessous.  
+Une **barre de navigation en bas** donne accès à trois onglets : Départs, Trajets, Paramètres (clé API, widgets).  
 ```mermaid
 flowchart LR
     O[Onboarding 1-2<br/>bienvenue, clé PRIM] -- clé vérifiée --> O3[Onboarding 3<br/>premier trajet, puis retour proposé]
     O -- clé vérifiée, trajets déjà présents --> H
     O3 -- enregistré ou passé --> H
-    P[Paramètres<br/>clé PRIM] -- Supprimer la clé --> O
+    P[Paramètres<br/>clé PRIM, widgets,<br/>utilisation de ta clé] -- Supprimer la clé --> O
     H -- onglet --> P
-    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- onglet --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
+    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- onglet --> L[Mes trajets<br/>Aller et Retour,<br/>options, menus ⋮]
     H -- Créer l'aller --> N
     L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]
     L -- Ajouter une option --> N

@@ -44,7 +44,6 @@ import com.example.core.model.Journey
 import com.example.core.model.RouteOption
 import com.example.planb.ui.count
 import com.example.planb.ui.createLabel
-import com.example.planb.ui.plural
 
 /** « Mes trajets » : l'Aller et le Retour, coût en appels par rafraîchissement, options. */
 @Composable
@@ -141,7 +140,6 @@ private fun JourneyCard(
                     items = listOf(MenuAction("Supprimer le trajet", R.drawable.ic_delete, destructive = true, onClick = onDelete)),
                 )
             }
-            Text(costText(journey), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
             HorizontalDivider(Modifier.padding(top = 4.dp))
             if (journey.options.isEmpty()) {
                 Text("Aucune option.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
@@ -205,13 +203,9 @@ internal fun OverflowMenu(contentDescription: String, items: List<MenuAction>) {
     }
 }
 
-/** « 7 gares et 4 lignes (info trafic) interrogées quand ce trajet est rafraîchi (quota 1 000 chacun) ». */
+/** « 7 appels pour les horaires et 4 pour l'info trafic à chaque rafraîchissement » (Paramètres → Utilisation de ta clé). */
 internal fun costText(journey: Journey): String {
     val cost = journey.refreshCost
-    if (cost == 0) return "Aucune gare à interroger."
-    val lines = journey.lineRefs.size
-    return "${count(cost, "gare")} et ${count(lines, "ligne")} (info trafic) ${plural(cost + lines, "interrogée")} " +
-        "quand ce trajet est rafraîchi (quota $DEFAULT_DAILY_QUOTA_TEXT chacun)"
+    if (cost == 0) return "aucun appel"
+    return "${count(cost, "appel")} pour les horaires et ${journey.lineRefs.size} pour l'info trafic à chaque rafraîchissement"
 }
-
-private const val DEFAULT_DAILY_QUOTA_TEXT = "1 000"

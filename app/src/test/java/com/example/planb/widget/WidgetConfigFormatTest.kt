@@ -17,13 +17,16 @@ class WidgetConfigFormatTest {
     private fun time(hhmm: String) = LocalTime.parse(hhmm)
 
     @Test
-    fun `resume d'un widget - deplacement, plages, jours, frequence`() {
-        assertEquals("Aller, puis Retour dès 13:00 · rafraîchissement manuel", WidgetConfig(1).summary())
+    fun `resume court d'un widget - deplacement, plages, jours, frequence`() {
+        assertEquals("Aller, puis Retour dès 13:00 · manuel", WidgetConfig(1).summary())
         val auto = WidgetConfig(
             2, journey = WidgetJourney.RETURN,
             refresh = RefreshPlan(auto = true, windows = listOf(RefreshPlan.MORNING, RefreshPlan.EVENING)),
         )
-        assertEquals("Retour · rafraîchissement 07:00–09:00, 17:00–19:30 · lun.–ven. · toutes les 10 min", auto.summary())
+        assertEquals("Retour · auto · 2 plages · lun.–ven. · 10 min", auto.summary())
+        // Une seule plage : ses heures ; jours choisis un par un : leur nombre (le détail est dans les réglages).
+        val oneWindow = auto.copy(refresh = RefreshPlan(auto = true).toggled(DayOfWeek.WEDNESDAY))
+        assertEquals("Retour · auto · 07:00–09:00 · 4 jours · 10 min", oneWindow.summary())
     }
 
     @Test

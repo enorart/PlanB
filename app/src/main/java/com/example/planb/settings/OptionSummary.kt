@@ -3,9 +3,6 @@ package com.example.planb.settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import com.example.core.model.RouteOption
 import com.example.core.model.Segment
 import com.example.planb.ui.count
@@ -46,18 +43,13 @@ internal fun RouteOption.stopCountText(): String {
     return "${count(stopRefs.size, "gare")} à interroger"
 }
 
-/** Détail d'une option : gares, puis marche et correspondances, puis le coût en appels (autre couleur : API). */
+/**
+ * Détail d'une option : gares, puis marche et correspondances. Le coût en appels n'est plus affiché ici : il est
+ * regroupé dans Paramètres → « Utilisation de ta clé ».
+ */
 @Composable
 internal fun OptionDetails(option: RouteOption) {
     val chain = option.stationChain()
     if (chain.isNotEmpty()) Text(chain, style = MaterialTheme.typography.bodyMedium)
-    val apiColor = MaterialTheme.colorScheme.tertiary
-    Text(
-        buildAnnotatedString {
-            append(option.summary())
-            append(" · ")
-            withStyle(SpanStyle(color = apiColor)) { append(option.stopCountText()) }
-        },
-        style = MaterialTheme.typography.bodySmall,
-    )
+    Text(option.summary(), style = MaterialTheme.typography.bodySmall)
 }
