@@ -36,18 +36,12 @@ Versions principales (voir `gradle/libs.versions.toml`) :
 
 2. **Synchroniser Gradle** : `File > Sync Project with Gradle Files`.
 
-3. **Clé API PRIM** : elle n'est **pas** dans le projet. Au premier lancement, l'application affiche un onboarding qui
-   explique comment l'obtenir et la demande :
-   - créer un compte sur https://prim.iledefrance-mobilites.fr/fr (« Connexion », puis « S'inscrire ») ;
-   - une fois connecté, « Mes jetons d'authentification », puis « Générer un jeton » ;
-   - copier le jeton et le coller dans l'application, qui le vérifie (1 appel) avant de l'enregistrer.
+3. **Clé API PRIM** : Pour obtenir une clé API, créer un compte sur https://prim.iledefrance-mobilites.fr/fr puis « Mes jetons d'authentification », puis « Générer un jeton ».
 
    La clé reste sur le téléphone, chiffrée (Android Keystore), exclue des sauvegardes Google ; elle n'est envoyée
-   qu'au serveur PRIM. Onglet « Paramètres » pour la remplacer ou la supprimer. Tant qu'aucune clé n'est enregistrée,
-   aucune requête n'est envoyée.
+   qu'au serveur PRIM. 
 
-   Pour le développeur seulement : `local.properties` (ignoré par git) peut contenir `prim.apiKey=...`, utilisé par
-   les scripts d'enregistrement de fixtures.
+   `local.properties` (ignoré par git) peut contenir `prim.apiKey=...`, utilisé par les scripts d'enregistrement de fixtures.
 
 ## Lancer l'application
 ### Depuis Android Studio
@@ -357,7 +351,9 @@ modification, qui ont une flèche de retour. Après la création d'un trajet, on
 Mes trajets) ; si l'autre trajet n'existe pas encore, sa création est proposée, départ et arrivée inversés.
 ```mermaid
 flowchart LR
-    O[Onboarding<br/>bienvenue, clé PRIM] -- clé vérifiée --> H
+    O[Onboarding 1-2<br/>bienvenue, clé PRIM] -- clé vérifiée --> O3[Onboarding 3<br/>premier trajet, puis retour proposé]
+    O -- clé vérifiée, trajets déjà présents --> H
+    O3 -- enregistré ou passé --> H
     P[Paramètres<br/>clé PRIM] -- Supprimer la clé --> O
     H -- onglet --> P
     H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- onglet --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]

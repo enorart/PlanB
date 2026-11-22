@@ -1,5 +1,17 @@
 package com.example.planb
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import kotlinx.coroutines.delay
+import com.example.planb.settings.FollowUpDialog
+import com.example.planb.onboarding.KeyStep
+import com.example.planb.onboarding.WelcomeStep
+import com.example.planb.onboarding.OnboardingBottomBar
+import com.example.planb.onboarding.OnboardingScaffold
+import com.example.planb.onboarding.OnboardingStep
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -13,7 +25,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,7 +50,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.core.config.JourneyRole
 import com.example.planb.home.HomeScreen
 import com.example.planb.home.HomeViewModel
-import com.example.planb.onboarding.OnboardingScreen
 import com.example.planb.preferences.ApiKeyViewModel
 import com.example.planb.preferences.PreferencesScreen
 import com.example.planb.settings.JourneyListScreen
@@ -69,9 +79,12 @@ class MainActivity : ComponentActivity() {
         handleOpenIntent(intent)
         setContent {
             PlanBTheme {
-                // Sans clé PRIM, aucun appel ne peut fonctionner : onboarding à la place de l'application.
+                // Sans clé PRIM, aucun appel ne peut fonctionner : onboarding à la place de l'application. Il continue
+                // après l'enregistrement de la clé (premier trajet), jusqu'à ce qu'il soit terminé ou passé.
                 val apiKey by container.apiKeyStore.apiKey.collectAsState()
-                if (apiKey == null) OnboardingRoute(container) else PlanBApp(container)
+                var onboarding by rememberSaveable { mutableStateOf(apiKey == null) }
+                LaunchedEffect(apiKey) { if (apiKey == null) onboarding = true }
+                if (onboarding) OnboardingRoute(container, onFinished = { onboarding = false }) else PlanBApp(container)
             }
         }
     }
@@ -117,11 +130,72 @@ private fun apiKeyViewModel(container: AppContainer, key: String): ApiKeyViewMod
 )
 
 @Composable
-private fun OnboardingRoute(container: AppContainer) {
+private fun OnboardingRoute(container: AppContainer, onFinished: () -> Unit) {
     val vm = apiKeyViewModel(container, "onboarding")
     val state by vm.state.collectAsState()
-    Scaffold(Modifier.fillMaxSize()) { innerPadding ->
-        OnboardingScreen(state, vm, Modifier.padding(innerPadding))
+    var step by rememberSaveable { mutableStateOf(OnboardingStep.WELCOME) }
+    LaunchedEffect(state.saved) {
+        if (!state.saved) return@LaunchedEffect
+        delay(800)   // le temps de lire « Clé vérifiée, c'est bon ! »
+        // Trajets déjà présents (clé remplacée, version debug) : rien à créer.
+        if (container.journeyStore.load().isEmpty()) step = OnboardingStep.FIRST_JOURNEY else onFinished()
+    }
+    when (step) {
+        OnboardingStep.WELCOME -> WelcomeStep(onStart = { step = OnboardingStep.KEY })
+        OnboardingStep.KEY -> {
+            BackHandler { step = OnboardingStep.WELCOME }
+            KeyStep(state, vm, onBack = { step = OnboardingStep.WELCOME })
+        }
+        OnboardingStep.FIRST_JOURNEY -> FirstJourneyStep(container, onFinished)
+    }
+}
+
+/**
+ * Étape 3 : création de l'Aller (écran de propositions habituel), puis le Retour s'il est accepté. Passable : les
+ * trajets se créent aussi plus tard, depuis l'onglet Trajets. Le retour arrière passe l'étape.
+ */
+@Composable
+private fun FirstJourneyStep(container: AppContainer, onFinished: () -> Unit) {
+    var role by rememberSaveable { mutableStateOf(JourneyRole.OUTBOUND) }
+    val journeys by container.journeyStore.journeys.collectAsState()
+    val vm: NewJourneyViewModel = viewModel(
+        key = "onboarding-journey-${role.id}",
+        factory = viewModelFactory {
+            initializer {
+                NewJourneyViewModel(container.tripSearch, container.journeyStore, container.clock, createRequest(role, journeys.orEmpty()))
+            }
+        },
+    )
+    val state by vm.state.collectAsState()
+    val followUp = state.followUp
+    BackHandler(onBack = onFinished)
+    LaunchedEffect(state.saved) { if (state.saved && followUp == null) onFinished() }
+    OnboardingScaffold(
+        OnboardingStep.FIRST_JOURNEY,
+        onBack = null,
+        bottomBar = { OnboardingBottomBar { TextButton(onClick = onFinished) { Text("Passer, je le ferai plus tard") } } },
+    ) { modifier ->
+        Column(modifier) {
+            Column(Modifier.padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (role == JourneyRole.OUTBOUND) "Ton trajet aller" else "Ton trajet retour",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    if (role == JourneyRole.OUTBOUND) {
+                        "D'où pars-tu le matin, et où vas-tu ? Plan B te propose des façons d'y aller : coche celles que tu utilises."
+                    } else {
+                        "Départ et arrivée sont déjà inversés : lance la recherche et coche tes options."
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            NewJourneyScreen(state, vm, Modifier.weight(1f), simple = true)
+        }
+    }
+    if (state.saved && followUp != null) {
+        FollowUpDialog(followUp, onAccept = { role = followUp.role }, onLater = onFinished)
     }
 }
 
@@ -325,22 +399,7 @@ private fun NewJourneyRoute(container: AppContainer, navigator: AppNavigator, sc
     }
     NewJourneyScreen(state, vm, modifier)
     if (state.saved && followUp != null) {
-        val saved = followUp.role.opposite.label
-        AlertDialog(
-            onDismissRequest = { navigator.back() },
-            title = { Text("$saved enregistré") },
-            text = {
-                val places = listOfNotNull(followUp.origin?.name, followUp.destination?.name)
-                Text(
-                    if (places.size == 2) "${followUp.role.createLabel} maintenant ? Départ et arrivée sont déjà inversés : ${places.joinToString(" → ")}."
-                    else "${followUp.role.createLabel} maintenant ?",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { navigator.replace(Screen.NewJourney(followUp)) }) { Text(followUp.role.createLabel) }
-            },
-            dismissButton = { TextButton(onClick = { navigator.back() }) { Text("Plus tard") } },
-        )
+        FollowUpDialog(followUp, onAccept = { navigator.replace(Screen.NewJourney(followUp)) }, onLater = { navigator.back() })
     }
 }
 

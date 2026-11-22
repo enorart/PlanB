@@ -1,5 +1,6 @@
 package com.example.planb.settings
 
+import com.example.planb.ui.createLabel
 import androidx.compose.material3.FilterChipDefaults
 import com.example.planb.R
 import androidx.compose.ui.res.painterResource
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,14 +61,17 @@ fun NewJourneyScreen(
     state: NewJourneyState,
     vm: NewJourneyViewModel,
     modifier: Modifier = Modifier,
+    /** Premier lancement : sans le coût en appels, filtres repliés sous « Plus de critères ». */
+    simple: Boolean = false,
 ) {
     var pickingTime by remember { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(!simple) }
     val focus = LocalFocusManager.current
     // Lieu choisi : le clavier se ferme (évite de relancer une recherche par erreur).
     val select = { end: End, place: Place -> focus.clearFocus(); vm.selectPlace(end, place) }
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
+        if (!simple) item {
             Text(
                 "Chaque recherche coûte 1 appel Navitia (1 000 par jour)." +
                     (state.quota?.remainingToday?.let { " Restant aujourd'hui : $it." } ?: ""),
@@ -82,7 +87,10 @@ fun NewJourneyScreen(
             }
             Text("Propositions calculées pour le prochain jour de semaine, à cette heure.", style = MaterialTheme.typography.bodySmall)
         }
-        item { FiltersSection(state, vm) }
+        item {
+            if (showFilters) FiltersSection(state, vm)
+            else TextButton(onClick = { showFilters = true }) { Text("Plus de critères (lignes à éviter…)") }
+        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { focus.clearFocus(); vm.generate() }, enabled = state.canGenerate) {
@@ -124,6 +132,27 @@ fun NewJourneyScreen(
     }
 
     if (pickingTime) TimeDialog(state.time, onDismiss = { pickingTime = false }) { vm.setTime(it); pickingTime = false }
+}
+
+/**
+ * Après l'enregistrement d'un trajet : création de l'autre proposée (« Aller enregistré · Créer le retour
+ * maintenant ? »), lieux déjà inversés.
+ */
+@Composable
+fun FollowUpDialog(followUp: JourneyRequest, onAccept: () -> Unit, onLater: () -> Unit) {
+    val places = listOfNotNull(followUp.origin?.name, followUp.destination?.name)
+    AlertDialog(
+        onDismissRequest = onLater,
+        title = { Text("${followUp.role.opposite.label} enregistré") },
+        text = {
+            Text(
+                if (places.size == 2) "${followUp.role.createLabel} maintenant ? ${places.joinToString(" → ")}."
+                else "${followUp.role.createLabel} maintenant ?",
+            )
+        },
+        confirmButton = { TextButton(onClick = onAccept) { Text(followUp.role.createLabel) } },
+        dismissButton = { TextButton(onClick = onLater) { Text("Plus tard") } },
+    )
 }
 
 @Composable
