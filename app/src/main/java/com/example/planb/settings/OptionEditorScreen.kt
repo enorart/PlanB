@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -309,7 +310,14 @@ private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) 
         help?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { onChange(Duration.ofMinutes(minutes - 1)) }, enabled = minutes > min) { Text("−") }
-            Text("$minutes min", textAlign = TextAlign.Center, modifier = Modifier.width(80.dp), style = MaterialTheme.typography.titleMedium)
+            // 80 dp, élargi en grande police plutôt que de couper « 10 min ».
+            Text(
+                "$minutes min",
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = 80.dp).padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
             OutlinedButton(onClick = { onChange(Duration.ofMinutes(minutes + 1)) }) { Text("+") }
         }
     }

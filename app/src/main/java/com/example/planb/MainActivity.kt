@@ -1,6 +1,7 @@
 package com.example.planb
 
 import com.example.planb.ui.count
+import com.example.planb.ui.FittedLabel
 import com.example.planb.ui.rememberHaptics
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -380,7 +381,7 @@ private fun BottomBar(current: Screen, onSelect: (Screen) -> Unit) {
                 selected = current == tab.screen,
                 onClick = { if (current != tab.screen) onSelect(tab.screen) },
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(tab.label) },
+                label = { FittedLabel(tab.label) },
             )
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.planb.ui.createLabel
+import com.example.planb.ui.isLargeFont
 import androidx.compose.material3.FilterChipDefaults
 import com.example.planb.R
 import androidx.compose.ui.res.painterResource
@@ -109,12 +110,18 @@ fun NewJourneyScreen(
             item { PlaceInput("Départ", state.origin, state.busy, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }
             item { PlaceInput("Arrivée", state.destination, state.busy, { vm.setQuery(End.DESTINATION, it) }, { vm.searchPlaces(End.DESTINATION) }) { select(End.DESTINATION, it) } }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                val timeText = @Composable { modifier: Modifier ->
+                    Column(modifier) {
                         Text("Départ habituel : ${state.time}")
                         Text("Pour le prochain jour de semaine", style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = { pickingTime = true }) { Text("Changer l'heure") }
+                }
+                val changeTime = @Composable { TextButton(onClick = { pickingTime = true }) { Text("Changer l'heure") } }
+                // Grande police : le bouton passe sous le texte au lieu de l'écraser.
+                if (isLargeFont()) {
+                    Column { timeText(Modifier); changeTime() }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) { timeText(Modifier.weight(1f)); changeTime() }
                 }
             }
             item {
@@ -215,7 +222,7 @@ private fun PlaceInput(
     onSelect: (Place) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val input = @Composable { modifier: Modifier ->
             OutlinedTextField(
                 field.query, onQuery,
                 label = { Text(label) },
@@ -223,9 +230,16 @@ private fun PlaceInput(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { if (!busy) onSearch() }),
                 supportingText = { field.selected?.let { CheckedLabel(it.name) } },
-                modifier = Modifier.weight(1f),
+                modifier = modifier,
             )
-            TextButton(onClick = onSearch, enabled = !busy && field.query.isNotBlank()) { Text("Chercher") }
+        }
+        val search = @Composable { TextButton(onClick = onSearch, enabled = !busy && field.query.isNotBlank()) { Text("Chercher") } }
+        // Grande police : le champ garde toute la largeur, « Chercher » passe dessous.
+        if (isLargeFont()) {
+            input(Modifier.fillMaxWidth())
+            search()
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) { input(Modifier.weight(1f)); search() }
         }
         field.results.take(8).forEach { place ->
             Text(

@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -62,6 +65,8 @@ import com.example.planb.tracking.catchUpLabel
 import com.example.planb.tracking.catchUpLine
 import com.example.planb.tracking.notificationTitle
 import com.example.planb.ui.createLabel
+import com.example.planb.ui.isLargeFont
+import com.example.planb.ui.FittedLabel
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
 import java.time.Instant
@@ -241,7 +246,7 @@ private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect
                 selected = journey.id == selected.id,
                 onClick = { if (journey.id != selected.id) haptics.tick(); onSelect(journey) },
                 shape = SegmentedButtonDefaults.itemShape(index, journeys.size),
-            ) { Text(journey.name) }
+            ) { FittedLabel(journey.name) }
         }
     }
 }
@@ -288,14 +293,21 @@ private fun OptionCard(
                     StatusBadge(plan.status)
                 }
                 if (itinerary != null) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(itinerary.leaveAt.hhmm(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            "  arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f).padding(bottom = 2.dp),
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Grande police : l'arrivée passe sous l'heure de départ au lieu de se coincer à côté.
+                        FlowRow(
+                            Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            itemVerticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(itinerary.leaveAt.hhmm(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                "arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 2.dp),
+                            )
+                        }
                         ExpandIcon(expanded)
                     }
                 }
@@ -366,9 +378,13 @@ private fun ProblemBanner(problems: List<String>) {
 @Composable
 private fun CatchUpRow(recent: List<TrackedTrip>, onCatchUp: (TrackedTrip) -> Unit, onOther: (List<TrackedTrip>) -> Unit) {
     val latest = recent.firstOrNull() ?: return
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+    // Grande police : les boutons passent à la ligne au lieu de s'écraser.
+    FlowRow(
+        modifier = Modifier.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Text("Déjà en route ?", style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.width(8.dp))
         FilledTonalButton(onClick = { onCatchUp(latest) }) { Text(latest.catchUpLabel()) }
         if (recent.size > 1) {
             TextButton(onClick = { onOther(recent) }) { Text("Autre départ") }
@@ -415,6 +431,9 @@ private fun TrackingBanner(tracking: TrackingState, onOpen: () -> Unit) {
     }
 }
 
+/** Espace insécable. */
+private const val NBSP = '\u00A0'
+
 internal const val TRACK_LABEL = "Suivre ce trajet"
 
 /**
@@ -450,11 +469,21 @@ private fun DurationSummary(it: Itinerary) {
         "Correspondance" to shown.transfer,
         "Attente" to shown.wait,
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        parts.forEach { (label, d) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(d.pretty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(label, style = MaterialTheme.typography.labelSmall)
+    val cell = @Composable { label: String, d: java.time.Duration, modifier: Modifier ->
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(d.pretty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+    if (!isLargeFont()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            parts.forEach { (label, d) -> cell(label, d, Modifier) }
+        }
+    } else {
+        // Grande police : 4 colonnes ne tiennent plus (« Correspondance » coupé lettre par lettre), grille 2 × 2.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            parts.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth()) { pair.forEach { (label, d) -> cell(label, d, Modifier.weight(1f)) } }
             }
         }
     }
@@ -478,8 +507,15 @@ internal fun TimelineRow(step: TimelineStep, past: Boolean = false, current: Boo
     val rowModifier = if (current) {
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)).padding(4.dp)
     } else Modifier.fillMaxWidth()
+    // Colonne d'heure : 52 dp, élargie si « 00:00 » n'y tient pas (grande police), même largeur sur chaque ligne.
+    val timeStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val timeWidth = remember(timeStyle, density) {
+        maxOf(52.dp, with(density) { measurer.measure("00:00", timeStyle).size.width.toDp() } + 8.dp)
+    }
     Row(rowModifier) {
-        Column(Modifier.width(52.dp)) {
+        Column(Modifier.width(timeWidth)) {
             Text(
                 step.time.hhmm(),
                 style = MaterialTheme.typography.bodyMedium,
@@ -499,7 +535,7 @@ internal fun TimelineRow(step: TimelineStep, past: Boolean = false, current: Boo
             Text(
                 buildString {
                     append(step.title)
-                    step.duration?.let { append(" · ${it.pretty()}") }
+                    step.duration?.let { append(" · ${it.pretty().replace(' ', NBSP)}") }   // « 5 min » jamais coupé
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,

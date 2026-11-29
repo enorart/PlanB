@@ -7,6 +7,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,7 +74,8 @@ fun PreferencesScreen(
                 )
                 if (!replacing) {
                     state.message?.takeIf { state.saved }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Grande police : les boutons passent l'un sous l'autre au lieu de s'écraser.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { vm.reset(); replacing = true }) { Text("Remplacer la clé") }
                         OutlinedButton(onClick = { confirmDelete = true }) { Text("Supprimer la clé") }
                     }
