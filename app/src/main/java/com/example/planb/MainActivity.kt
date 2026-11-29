@@ -324,7 +324,7 @@ private fun PlanBApp(container: AppContainer) {
                 Modifier.padding(top).consumeWindowInsets(top)
             }
             when (target) {
-                Screen.Home -> HomeRoute(container, navigator, showOptions, { showOptions = it }, modifier)
+                Screen.Home -> HomeRoute(container, navigator, showOptions, { showOptions = it }, notify, modifier)
                 Screen.Journeys -> JourneysRoute(container, navigator, notify, modifier)
                 Screen.Preferences -> PreferencesRoute(container, navigator, modifier)
                 is Screen.NewJourney -> NewJourneyRoute(container, navigator, target, notify, modifier)
@@ -398,6 +398,9 @@ private fun Screen.title(): String = when (this) {
     is Screen.EditOption -> if (optionId == null) "Nouvelle option" else "Modifier l'option"
 }
 
+/** Rafraîchir moins de 30 s après le précédent : rien à demander, les données sont déjà les dernières (L3). */
+private const val UP_TO_DATE = "Déjà à jour"
+
 /**
  * Accueil : « Trajet en cours » tant qu'un suivi est actif (avec « Voir les autres options »), sinon « Prochains
  * départs ». « Suivre ce trajet » demande la permission des notifications la première fois (Android 13+) ; refusée,
@@ -410,6 +413,7 @@ private fun HomeRoute(
     /** Pendant un suivi : les options affichées à la place du trajet en cours (« Autres options », barre du haut). */
     showOptions: Boolean,
     setShowOptions: (Boolean) -> Unit,
+    notify: (String) -> Unit,
     modifier: Modifier,
 ) {
     val vm: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(container) } })
@@ -436,7 +440,7 @@ private fun HomeRoute(
         val trip = tracking ?: return@Crossfade
         TrackingScreen(
             trip,
-            onRefresh = container.tracking::refresh,
+            onRefresh = { if (!container.tracking.refresh()) notify(UP_TO_DATE) },
             onMissed = container.tracking::markMissed,
             onTakenEarlier = container.tracking::markTakenEarlier,
             modifier = modifier,
@@ -445,7 +449,7 @@ private fun HomeRoute(
     }
     HomeScreen(
         state,
-        onRefresh = vm::refresh,
+        onRefresh = { if (!vm.refresh()) notify(UP_TO_DATE) },
         onSelectJourney = vm::selectJourney,
         onConfigure = { navigator.navigate(Screen.NewJourney(createRequest(JourneyRole.OUTBOUND, state.journeys))) },
         onTrack = { plan, itinerary ->

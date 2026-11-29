@@ -15,6 +15,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import com.example.planb.ui.ProgressButton
 import com.example.planb.ui.BottomActionBar
+import com.example.planb.ui.Skeleton
+import com.example.planb.ui.Bone
+import com.example.planb.ui.CardBones
+import com.example.planb.ui.ChipBones
+import com.example.planb.ui.ListBones
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -75,7 +82,14 @@ fun OptionEditorScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!state.loaded) {
-            Text(state.error ?: "Chargement…")
+            if (state.error != null) Text(state.error)
+            else Skeleton("Chargement de l'option") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Bone(height = 56.dp, shape = RoundedCornerShape(4.dp))
+                    CardBones()
+                    CardBones()
+                }
+            }
             return@Column
         }
         OutlinedTextField(
@@ -228,7 +242,7 @@ private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
                 val lines = state.lines
                 val line = picker.line
                 when {
-                    lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
+                    lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
                     line == null -> {
                         Text("1. Ligne", style = MaterialTheme.typography.bodyMedium)
                         LineChips(lines, selected = { false }, onClick = vm::pickLine)
@@ -240,7 +254,7 @@ private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
                         }
                         val stops = state.stopsOf(line)
                         if (stops == null) {
-                            Text("Chargement des gares…", style = MaterialTheme.typography.bodySmall)
+                            Skeleton("Chargement des gares") { ListBones() }
                         } else {
                             StopChooser("2. Gare de montée", stops, picker.board, vm::pickBoard)
                             if (picker.board != null) {
@@ -254,10 +268,14 @@ private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(onClick = vm::cancelPicker, modifier = Modifier.weight(1f)) { Text("Annuler") }
-                Button(onClick = vm::confirmPicker, enabled = picker.complete && !state.busy, modifier = Modifier.weight(1f)) {
-                    Text("Valider")
-                }
+                OutlinedButton(onClick = vm::cancelPicker, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Annuler") }
+                ProgressButton(
+                    "Valider",
+                    onClick = vm::confirmPicker,
+                    enabled = picker.complete,
+                    busy = state.busy,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -276,7 +294,8 @@ private fun StopChooser(label: String, stops: List<LineStop>, selected: LineStop
     var query by remember(label) { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         OutlinedTextField(query, { query = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        val matches = stops.filter { it.name.normalizedForSearch().contains(query.normalizedForSearch()) }
+        // Recherche souple (tirets, accents, abréviations, petites fautes), meilleurs résultats d'abord.
+        val matches = searchByName(stops, query) { it.name }
         matches.take(8).forEach { stop ->
             Text(
                 stop.name,
@@ -322,7 +341,3 @@ private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) 
         }
     }
 }
-
-/** Recherche insensible à la casse et aux accents (« epinay » trouve « Épinay - Villetaneuse »). */
-private fun String.normalizedForSearch(): String =
-    java.text.Normalizer.normalize(lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")

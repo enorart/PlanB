@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -132,6 +133,20 @@ class TripTrackingControllerTest {
         runCurrent()
         assertEquals(setOf(B, C), passages.calls.toSet())
         assertEquals(setOf("L1", "L2"), traffic.calls.toSet())
+    }
+
+    @Test
+    fun `rafraichir deux fois de suite - deja a jour, sans appel`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        clock.now = t("08:10")
+        assertTrue(c.refresh())
+        runCurrent()
+        passages.calls.clear()
+        // 10 s plus tard : simple recalcul, l'écran affiche « Déjà à jour ».
+        clock.now = t("08:10").plusSeconds(10)
+        assertFalse(c.refresh())
+        runCurrent()
+        assertTrue(passages.calls.isEmpty())
     }
 
     @Test

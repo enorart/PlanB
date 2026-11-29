@@ -144,15 +144,17 @@ class TripTrackingController(
     /**
      * Rafraîchissement demandé (geste « tirer vers le bas ») : relance la boucle immédiatement, sauf si les données ont
      * moins de [MANUAL_MIN_INTERVAL] (anti-rebond) ; le trajet est alors seulement recalculé, sans appel.
+     * @return false si les données étaient déjà à jour (aucun appel) : l'écran le dit (« Déjà à jour »).
      */
-    fun refresh() {
-        val current = _state.value ?: return
+    fun refresh(): Boolean {
+        val current = _state.value ?: return true
         val fetchedAt = current.fetchedAt
         if (fetchedAt != null && Duration.between(fetchedAt, clock.instant()) < MANUAL_MIN_INTERVAL) {
             scope.launch { recomputeLocally() }
-        } else {
-            runLoop()
+            return false
         }
+        runLoop()
+        return true
     }
 
     /** Recalcul sans appel (les dernières valeurs connues sont gardées) : l'heure a avancé, la phase peut changer. */

@@ -1,6 +1,8 @@
 package com.example.planb.settings
 
 import com.example.planb.ui.ProgressButton
+import com.example.planb.ui.Skeleton
+import com.example.planb.ui.ChipBones
 import com.example.planb.ui.BottomActionBar
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +14,11 @@ import androidx.compose.material3.FilterChipDefaults
 import com.example.planb.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -107,8 +114,8 @@ fun NewJourneyScreen(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            item { PlaceInput("Départ", state.origin, state.busy, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }
-            item { PlaceInput("Arrivée", state.destination, state.busy, { vm.setQuery(End.DESTINATION, it) }, { vm.searchPlaces(End.DESTINATION) }) { select(End.DESTINATION, it) } }
+            item { PlaceInput("Départ", state.origin, state.busy, state.searching == End.ORIGIN, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }
+            item { PlaceInput("Arrivée", state.destination, state.busy, state.searching == End.DESTINATION, { vm.setQuery(End.DESTINATION, it) }, { vm.searchPlaces(End.DESTINATION) }) { select(End.DESTINATION, it) } }
             item {
                 val timeText = @Composable { modifier: Modifier ->
                     Column(modifier) {
@@ -217,6 +224,8 @@ private fun PlaceInput(
     label: String,
     field: PlaceField,
     busy: Boolean,
+    /** Recherche de ce lieu en cours : chargement dans « Chercher ». */
+    searching: Boolean,
     onQuery: (String) -> Unit,
     onSearch: () -> Unit,
     onSelect: (Place) -> Unit,
@@ -233,7 +242,15 @@ private fun PlaceInput(
                 modifier = modifier,
             )
         }
-        val search = @Composable { TextButton(onClick = onSearch, enabled = !busy && field.query.isNotBlank()) { Text("Chercher") } }
+        val search = @Composable {
+            TextButton(onClick = onSearch, enabled = !busy && field.query.isNotBlank()) {
+                if (searching) {
+                    CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), color = LocalContentColor.current, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                }
+                Text("Chercher")
+            }
+        }
         // Grande police : le champ garde toute la largeur, « Chercher » passe dessous.
         if (isLargeFont()) {
             input(Modifier.fillMaxWidth())
@@ -312,7 +329,7 @@ private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
                 onClick = { showLines = true; vm.loadLines() },
                 enabled = !state.busy || lines != null,
             ) { Text("Exclure des lignes précises") }
-            lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
+            lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
             else -> {
                 LineChips(
                     lines,

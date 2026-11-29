@@ -43,6 +43,8 @@ import com.example.core.source.lineRefs
 import com.example.core.model.Journey
 import com.example.core.model.RouteOption
 import com.example.planb.ui.count
+import com.example.planb.ui.Skeleton
+import com.example.planb.ui.CardBones
 import com.example.planb.ui.createLabel
 
 /** « Mes trajets » : l'Aller et le Retour, coût en appels par rafraîchissement, options. */
@@ -63,7 +65,11 @@ fun JourneyListScreen(
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (journeys == null) {
-            item { Text("Chargement des trajets…") }
+            item {
+                Skeleton("Chargement des trajets") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { CardBones(); CardBones() }
+                }
+            }
             return@LazyColumn
         }
         JourneyRole.entries.forEach { role ->

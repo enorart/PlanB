@@ -68,6 +68,8 @@ data class NewJourneyState(
     val lines: List<TransitLine>? = null,
     /** Un appel est en cours : les boutons d'appel sont désactivés (pas d'appel en double). */
     val busy: Boolean = false,
+    /** Recherche de lieu en cours pour ce champ (chargement affiché dans son bouton « Chercher »). */
+    val searching: End? = null,
     val error: String? = null,
     val quota: ApiQuota? = null,
     val saved: Boolean = false,
@@ -126,7 +128,7 @@ class NewJourneyViewModel(
     fun searchPlaces(end: End) {
         val query = _state.value.field(end).query.trim()
         if (query.isEmpty()) return
-        call {
+        call(searching = end) {
             val places = tripSearch.searchPlaces(query)
             // Le lieu déjà choisi reste valable tant qu'un autre n'est pas sélectionné.
             updateField(end) { it.copy(results = places) }
@@ -235,12 +237,12 @@ class NewJourneyViewModel(
     fun dismissError() = _state.update { it.copy(error = null) }
 
     /** Exécute un appel réseau : un seul à la fois, erreurs affichées, quota mis à jour. */
-    private fun call(block: suspend () -> Unit) {
+    private fun call(searching: End? = null, block: suspend () -> Unit) {
         if (_state.value.busy) return
-        _state.update { it.copy(busy = true, error = null) }
+        _state.update { it.copy(busy = true, searching = searching, error = null) }
         viewModelScope.launch {
             val error = apiErrorOf(block)
-            _state.update { it.copy(busy = false, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
+            _state.update { it.copy(busy = false, searching = null, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
         }
     }
 

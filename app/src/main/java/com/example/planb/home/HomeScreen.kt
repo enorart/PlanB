@@ -65,6 +65,8 @@ import com.example.planb.tracking.catchUpLabel
 import com.example.planb.tracking.catchUpLine
 import com.example.planb.tracking.notificationTitle
 import com.example.planb.ui.createLabel
+import com.example.planb.ui.Skeleton
+import com.example.planb.ui.CardBones
 import com.example.planb.ui.isLargeFont
 import com.example.planb.ui.FittedLabel
 import com.example.planb.ui.hhmm
@@ -147,7 +149,10 @@ private fun HomeContent(
                     )
                     Button(onClick = onConfigure) { Text(JourneyRole.OUTBOUND.createLabel) }
                 } else {
-                    Text("Chargement des trajets…")
+                    // Lecture des trajets : la forme de l'accueil à venir, plutôt qu'un texte.
+                    Skeleton("Chargement des trajets") {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { CardBones(hero = true); CardBones(); CardBones() }
+                    }
                 }
             }
             return@LazyColumn
@@ -176,11 +181,19 @@ private fun HomeContent(
                     onCatchUp = onCatchUp,
                     onOtherDepartures = { otherDepartures = it },
                 ) { sheet = AlertSheetContent("Info trafic · ${rec.plan.option.name}", recAlerts) }
+            } else if (state.loading) {
+                // Premier calcul : squelette de la carte « Partir à » (et des autres options s'il n'y en a pas encore).
+                Skeleton("Calcul des départs") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CardBones(hero = true)
+                        if (state.plans.isEmpty()) { CardBones(); CardBones() }
+                    }
+                }
             } else {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Text(
-                        if (state.loading) "Calcul en cours…" else "Aucune option possible pour le moment.",
-                        color = if (state.loading) Color.Unspecified else MaterialTheme.colorScheme.error,
+                        "Aucune option possible pour le moment.",
+                        color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(16.dp),
                     )
                 }

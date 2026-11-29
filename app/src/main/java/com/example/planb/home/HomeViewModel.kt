@@ -109,10 +109,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /**
      * Bouton « Rafraîchir » ou geste « tirer vers le bas ». Anti-rebond : si les données couvrent le déplacement et ont
      * moins de [MANUAL_MIN_INTERVAL], on recalcule seulement (l'heure a avancé), sans appel.
+     * @return false si les données étaient déjà à jour (aucun appel) : l'écran le dit (« Déjà à jour »).
      */
-    fun refresh() {
-        val journey = _state.value.journey ?: return
-        reuseOrFetch(journey, MANUAL_MIN_INTERVAL)
+    fun refresh(): Boolean {
+        val journey = _state.value.journey ?: return true
+        return reuseOrFetch(journey, MANUAL_MIN_INTERVAL)
     }
 
     /**
@@ -160,13 +161,23 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * Si les données récentes couvrent toutes les gares du déplacement (ex. Aller / Retour sur les mêmes gares,
      * ou une marge modifiée), on recalcule seulement, sans réseau.
      */
-    private fun recomputeOrRefresh(journey: Journey) = reuseOrFetch(journey, SNAPSHOT_MAX_AGE)
+    private fun recomputeOrRefresh(journey: Journey) {
+        reuseOrFetch(journey, SNAPSHOT_MAX_AGE)
+    }
 
-    /** Données partagées de moins de [maxAge] couvrant le déplacement (gares et lignes) : recalcul seul ; sinon appel. */
-    private fun reuseOrFetch(journey: Journey, maxAge: Duration) {
+    /**
+     * Données partagées de moins de [maxAge] couvrant le déplacement (gares et lignes) : recalcul seul ; sinon appel.
+     * @return true si un appel est lancé (ou déjà en cours), false pour un recalcul seul.
+     */
+    private fun reuseOrFetch(journey: Journey, maxAge: Duration): Boolean {
         val now = container.clock.instant()
         val passages = latest.passagesFor(journey, now, maxAge)
-        if (passages != null && latest.disruptionsFor(journey, now, maxAge) != null) compute(journey, passages) else fetch()
+        if (passages != null && latest.disruptionsFor(journey, now, maxAge) != null) {
+            compute(journey, passages)
+            return false
+        }
+        fetch()
+        return true
     }
 
     /** Moteur + sélection : calcul pur, sans réseau. Seul le prochain itinéraire de chaque option est affiché. */
