@@ -69,7 +69,8 @@ private fun LinePill(label: String, color: String?, height: Dp, modifier: Modifi
     val background = color?.toColorOrNull() ?: MaterialTheme.colorScheme.surfaceVariant
     val content = when {
         color == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        background.luminance() > 0.5f -> Color.Black
+        // Le plus lisible des deux (contraste WCAG) : noir sur le gris des TER, blanc sur l'olive de la V.
+        contrast(background, Color.Black) >= contrast(background, Color.White) -> Color.Black
         else -> Color.White
     }
     Box(
@@ -105,6 +106,12 @@ fun OptionTitle(option: RouteOption, style: TextStyle, modifier: Modifier = Modi
             }
         }
     }
+}
+
+/** Rapport de contraste WCAG entre deux couleurs (1 à 21). */
+private fun contrast(a: Color, b: Color): Float {
+    val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
+    return (light + 0.05f) / (dark + 0.05f)
 }
 
 /** "8D653D" → couleur ; null si illisible. */

@@ -60,6 +60,8 @@ internal data class TimelineStep(
     val title: String,
     val duration: Duration?,
     val detail: String?,
+    /** Trajet en train : identifiant PRIM de la ligne, pour afficher son logo à la place de [title]. */
+    val lineRef: String? = null,
 )
 
 /** [planB] : afficher « Plan B : Suivant à … » sous ce train (le suivi le masque pour un train déjà parti). */
@@ -107,7 +109,7 @@ internal fun Itinerary.timeline(planB: (Leg.RideLeg) -> Boolean = { true }): Lis
                     }
                     if (!leg.staysOnBoard && planB(leg)) append("\n${leg.missedText()}")
                 }
-                add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail))
+                add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail, leg.segment.lineRef))
             }
         }
     }

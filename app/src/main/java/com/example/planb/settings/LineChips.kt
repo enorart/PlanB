@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.core.model.TransitLine
 import com.example.planb.ui.LineBadge
-import com.example.planb.ui.LocalLineVisuals
 
 /**
  * Lignes groupées par famille (trains, RER, métros, trams), une puce par ligne.
@@ -41,12 +40,8 @@ internal fun LineChips(
                     selected = isSelected,
                     enabled = enabled(line),
                     onClick = { onClick(line) },
-                    // Logo officiel s'il est connu (annoncé « Ligne … »), sinon le nom.
-                    label = {
-                        val ref = line.refs.first()
-                        if (LocalLineVisuals.current.icon(ref) != null) LineBadge(ref, line.label, height = 22.dp)
-                        else Text(line.label)
-                    },
+                    // Logo officiel, ou pastille à la couleur de la ligne (V, TER), comme partout ailleurs.
+                    label = { LineBadge(line.refs.first(), line.label, height = 22.dp) },
                     leadingIcon = if (isSelected && selectedIcon != null) {
                         { Icon(painterResource(selectedIcon), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                     } else null,

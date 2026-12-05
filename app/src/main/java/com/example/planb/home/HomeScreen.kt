@@ -70,6 +70,9 @@ import com.example.planb.ui.CardBones
 import com.example.planb.ui.isLargeFont
 import com.example.planb.ui.FittedLabel
 import com.example.planb.ui.OptionTitle
+import com.example.planb.ui.LineBadge
+import com.example.planb.ui.badgeHeight
+import androidx.compose.ui.draw.alpha
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
 import java.time.Instant
@@ -546,15 +549,18 @@ internal fun TimelineRow(step: TimelineStep, past: Boolean = false, current: Boo
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                buildString {
-                    append(step.title)
-                    step.duration?.let { append(" · ${it.pretty().replace(' ', NBSP)}") }   // « 5 min » jamais coupé
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = color,
-            )
+            val titleStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, color = color)
+            val duration = step.duration?.let { " · ${it.pretty().replace(' ', NBSP)}" }.orEmpty()   // « 5 min » jamais coupé
+            // Train : logo de la ligne (« [13] · 7 min »), ou pastille à sa couleur (V, TER), comme dans les titres.
+            val lineRef = step.lineRef
+            if (lineRef != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LineBadge(lineRef, step.title, Modifier.alpha(if (past) 0.5f else 1f), height = badgeHeight(titleStyle))
+                    Text(duration, style = titleStyle)
+                }
+            } else {
+                Text(step.title + duration, style = titleStyle)
+            }
             step.detail?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = if (past) MaterialTheme.colorScheme.outline else Color.Unspecified)
             }
