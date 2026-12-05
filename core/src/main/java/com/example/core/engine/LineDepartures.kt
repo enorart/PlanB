@@ -42,6 +42,17 @@ internal class LineDepartures(
     /** Passage du train [journeyRef] à l'arrêt de montée (null s'il n'y est pas ou plus listé). */
     fun boardVisit(journeyRef: String): Visit? = lineVisits.firstOrNull { it.journeyRef == journeyRef }
 
+    /**
+     * Les numéros de train (`DatedVehicleJourneyRef`) sont-ils les mêmes aux deux gares ? Vérifié pour H, RER C, RER D
+     * et M14 ; FAUX pour le M13 le 05/12/2026 (le train parti de Saint-Lazare à 16:05 est « 170.A » là-bas,
+     * « 177.A » à Porte de Saint-Ouen). Sans aucun numéro commun alors que les deux gares listent la ligne, le
+     * rapprochement par numéro est impossible : un train absent de la descente ne prouve plus rien.
+     */
+    private val refsComparable: Boolean = run {
+        val boardRefs = lineVisits.mapNotNull { it.journeyRef }.toSet()
+        boardRefs.isEmpty() || alightByJourney.isEmpty() || boardRefs.any { it in alightByJourney }
+    }
+
     // Horizon calculé sur les ARRIVÉES uniquement : à un terminus (ex. M14 à Pleyel), les départs
     // listés ne disent rien des trains qui arrivent.
     private val alightHorizon = alightVisits.mapNotNull { it.arrivalTime }.maxOrNull()
@@ -88,7 +99,18 @@ internal class LineDepartures(
         .mapNotNull { board ->
             val departure = board.departureTime!!
             val match = board.journeyRef?.let { alightByJourney[it] }
-            if (match != null) {
+            if (!refsComparable) {
+                // Numéros différents d'une gare à l'autre : sens garanti seulement par le filtre de direction (déjà
+                // appliqué à la montée) ; arrivée lue à la descente par l'heure, sinon estimée.
+                if (ride.directionFilter == null) return@mapNotNull null
+                val arrival = arrivalByTime(departure)
+                Leg.RideLeg(
+                    ride, board.journeyRef, board.destinationName, readyAt, departure,
+                    arrival ?: (departure + ride.typicalRide),
+                    if (arrival != null) ArrivalSource.REAL_TIME else ArrivalSource.ESTIMATED,
+                    transfer, platform = board.platform,
+                )
+            } else if (match != null) {
                 // Même train trouvé à l'arrêt de descente : il doit y ARRIVER, et après être parti d'ici
                 // (sinon c'est le sens inverse, ou une gare d'origine).
                 val arrival = match.arrivalTime
@@ -107,6 +129,21 @@ internal class LineDepartures(
                 Leg.RideLeg(ride, board.journeyRef, board.destinationName, readyAt, departure, estimated, ArrivalSource.ESTIMATED, transfer, platform = board.platform)
             }
         }
+
+    /**
+     * Numéros non comparables : arrivée du train parti à [departure], lue à la descente par l'heure. Le passage dans le
+     * bon sens dont l'arrivée est la plus proche de l'arrivée prévue (départ + durée habituelle), à
+     * [TIME_MATCH_TOLERANCE] près ; null sinon (arrivée estimée).
+     */
+    private fun arrivalByTime(departure: Instant): Instant? {
+        val expected = departure + ride.typicalRide
+        return alightVisits.asSequence()
+            .filter { !it.cancelled && (ride.directionFilter == null || it.destinationName.matches(ride.directionFilter)) }
+            .mapNotNull { it.arrivalTime }
+            .filter { it > departure }
+            .minByOrNull { Duration.between(it, expected).abs() }
+            ?.takeIf { Duration.between(it, expected).abs() <= TIME_MATCH_TOLERANCE }
+    }
 
     /**
      * Repli par fréquence (métro, tram…) : quand les passages connus sont épuisés — typiquement parce que le
@@ -197,4 +234,17 @@ internal val Leg.RideLeg.onPlatform: Instant get() = if (departureEstimated) rea
 private fun observedWorstHeadway(sortedDepartures: List<Instant>): Duration? =
     sortedDepartures.zipWithNext { a, b -> Duration.between(a, b) }.maxOrNull()
 
-private fun String?.matches(filter: String): Boolean = this?.contains(filter, ignoreCase = true) == true
+/**
+ * La destination contient-elle le filtre de direction, sans tenir compte de la casse, des accents, des espaces ni de la
+ * ponctuation ? Navitia écrit « Saint-Denis - Université », le temps réel « Saint-Denis-Université » (vérifié le
+ * 05/12/2026 : avec une comparaison stricte, aucun M13 n'était retenu).
+ */
+private fun String?.matches(filter: String): Boolean = this != null && compact(this).contains(compact(filter))
+
+private fun compact(text: String): String =
+    java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(NOT_ALPHANUMERIC, "")
+
+private val NOT_ALPHANUMERIC = Regex("[^a-z0-9]")
+
+/** Arrivée lue par l'heure (numéros non comparables) : écart maximal avec l'arrivée prévue. */
+private val TIME_MATCH_TOLERANCE: Duration = Duration.ofMinutes(2)

@@ -216,6 +216,11 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 - **Hypothèse critique — VÉRIFIÉE le 07/11/2026** (H Taverny → Gare du Nord, RER D Gare du Nord → Stade de France) :
   le `DatedVehicleJourneyRef` d'un même train est identique dans les réponses de deux gares différentes.
   Le sens se déduit du rapprochement (arrivée à la descente postérieure au départ de la montée).
+  **Exception constatée le 05/12/2026 : M13** (Saint-Lazare → Porte de Saint-Ouen) : numéros différents d'une gare à
+  l'autre pour le même train (« 170.A » / « 177.A »). Règle du moteur (`LineDepartures.refsComparable`) : si aucun
+  numéro de la ligne n'est commun aux deux gares, le train est accepté via le filtre de direction et son arrivée lue à la
+  descente par l'heure (±2 min autour de départ + durée habituelle), sinon estimée. Filtre de direction comparé sans
+  casse, accents, espaces ni ponctuation (« Saint-Denis - Université » = « Saint-Denis-Université »).
   L'API renvoie parfois des doublons exacts d'un même passage (dédoublonnés au parsing). Si ce n'est pas le cas, rapprocher par
   numéro de train / nom de mission, ou envisager l'API « requête ligne » (estimated-timetable par `LineRef`)
   qui donne tous les arrêts d'une circulation en une réponse.

@@ -63,6 +63,44 @@ class LineDeparturesTest {
         assertNull(after("08:45"))
     }
 
+    private fun dest(stop: String, ref: String, dest: String, dep: String?, arr: String?) =
+        Visit(stop, "L1", ref, dest, dep?.let(::t), dep?.let(::t), arr?.let(::t), arr?.let(::t), false)
+
+    @Test
+    fun `filtre de direction - casse, accents, espaces et tirets ignores`() {
+        val filtered = ride.copy(directionFilter = "Saint-Denis - Université")
+        val v = mapOf(
+            "B" to listOf(dest("B", "t1", "Saint-Denis-Universite", "08:30", null), dest("B", "t2", "Asnières", "08:31", null)),
+            "C" to listOf(dest("C", "t1", "Saint-Denis-Universite", null, "08:35"), dest("C", "t2", "Asnières", null, "08:36")),
+        )
+        val leg = RoutePlanner().departures(filtered, v).nextLeg(t("08:29"), Duration.ZERO, previous = null)!!
+        assertEquals("t1", leg.journeyRef)
+        assertFalse(leg.departureEstimated)
+    }
+
+    @Test
+    fun `numeros differents d'une gare a l'autre - depart reel, arrivee lue par l'heure`() {
+        // Même train « 70 » à B et « 77 » à C (cas réel du M13) : aucun numéro commun.
+        val filtered = ride.copy(directionFilter = "Nord")
+        val v = mapOf(
+            "B" to listOf(dest("B", "70", "Nord", "08:30", null), dest("B", "72", "Nord", "08:36", null)),
+            "C" to listOf(dest("C", "77", "Nord", null, "08:34"), dest("C", "79", "Nord", null, "08:41"), dest("C", "80", "Sud", null, "08:35")),
+        )
+        val legs = RoutePlanner().departures(filtered, v).realLegs(t("08:29"), Duration.ZERO).toList()
+        assertEquals(listOf(t("08:30"), t("08:36")), legs.map { it.departure })
+        // 08:30 + 5 min = 08:35 attendu → « Nord » arrivé à 08:34 (1 min d'écart ; « Sud » ignoré) ; 08:41 pour le suivant.
+        assertEquals(listOf(t("08:34"), t("08:41")), legs.map { it.arrival })
+        assertTrue(legs.all { it.arrivalSource == ArrivalSource.REAL_TIME })
+
+        // Sans filtre de direction, le sens n'est pas vérifiable : rien (comme avant).
+        assertTrue(RoutePlanner().departures(ride, v).realLegs(t("08:29"), Duration.ZERO).toList().isEmpty())
+        // Aucune arrivée à moins de 2 min de l'heure prévue : arrivée estimée.
+        val far = v + ("C" to listOf(dest("C", "77", "Nord", null, "08:50")))
+        val leg = RoutePlanner().departures(filtered, far).realLegs(t("08:29"), Duration.ZERO).first()
+        assertEquals(t("08:35"), leg.arrival)
+        assertEquals(ArrivalSource.ESTIMATED, leg.arrivalSource)
+    }
+
     @Test
     fun `prochain trajet - aucun train`() {
         assertNull(departures.nextLeg(t("09:00"), Duration.ZERO, previous = null))
