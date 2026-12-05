@@ -1,6 +1,8 @@
 package com.example.prim
 
 import com.example.core.engine.AlertFilter
+import com.example.core.engine.AlertKind
+import com.example.core.engine.kind
 import com.example.core.model.Disruption
 import com.example.core.model.Disruption.Impact
 import com.example.core.model.DisruptionEffect
@@ -73,6 +75,16 @@ class NavitiaDisruptionTest {
         val closed = disruptions("M14").single { !it.accessibilityOnly }
         assertEquals(DisruptionEffect.NO_SERVICE, closed.effect)
         assertTrue(closed.impacts.contains(Impact.Stop(zone = null, stopRef = "STIF:StopArea:SP:42587:")))   // Châtelet
+    }
+
+    @Test
+    fun `types pour le regroupement - travaux, interruption, perturbation`() {
+        // Travaux qui interrompent la ligne (cause « travaux », gravité « perturbée ») : Travaux.
+        assertTrue(disruptions("RER-D").filter { !it.accessibilityOnly && it.isWorks }.all { it.kind == AlertKind.WORKS })
+        // Arrêts fermés du métro 14 (« bloquante ») : Interruption.
+        assertEquals(AlertKind.INTERRUPTION, disruptions("M14").single { !it.accessibilityOnly }.kind)
+        // H trafic ralenti : Perturbation.
+        assertEquals(AlertKind.DISRUPTION, h.single { it.title == "Ligne H : Trafic ralenti" }.kind)
     }
 
     @Test

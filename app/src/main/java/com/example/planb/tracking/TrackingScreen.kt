@@ -2,11 +2,6 @@ package com.example.planb.tracking
 
 import com.example.planb.ui.rememberHaptics
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
-import com.example.planb.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,7 +40,8 @@ import com.example.core.model.Journey
 import com.example.planb.home.AlertBanner
 import com.example.planb.home.AlertSheet
 import com.example.planb.home.AlertSheetContent
-import com.example.planb.home.LINE_INFO_TITLE
+import com.example.planb.home.TRAFFIC_INFO_TITLE
+import com.example.planb.home.TrafficInfoButton
 import com.example.planb.home.TimelineRow
 import com.example.planb.home.stopErrorMessages
 import com.example.planb.ui.hhmm
@@ -100,12 +96,11 @@ fun TrackingScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(state, now) { sheet = AlertSheetContent("Info trafic · ${option.name}", state.alerts) } }
-            if (state.lineAlerts.isNotEmpty()) {
+            // Toute l'info trafic des lignes restantes, comme sur l'accueil.
+            if (state.allAlerts.isNotEmpty()) {
                 item {
-                    TextButton(onClick = { sheet = AlertSheetContent(LINE_INFO_TITLE, state.lineAlerts) }) {
-                        Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text("$LINE_INFO_TITLE (${state.lineAlerts.size})")
+                    TrafficInfoButton(state.allAlerts.size, failedLines = emptyList()) {
+                        sheet = AlertSheetContent(TRAFFIC_INFO_TITLE, state.allAlerts, state.onRouteAlertIds)
                     }
                 }
             }

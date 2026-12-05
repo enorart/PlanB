@@ -46,7 +46,9 @@ data class TrackingState(
     /** Info trafic sur le trajet (lignes restantes). */
     val alerts: List<Alert> = emptyList(),
     /** Info trafic sur les lignes restantes, sans preuve que le trajet est touché. */
-    val lineAlerts: List<Alert> = emptyList(),
+    /** Toute l'info trafic des lignes restantes (bouton « Info trafic ») et ce qui touche le trajet. */
+    val allAlerts: List<Alert> = emptyList(),
+    val onRouteAlertIds: Set<String> = emptySet(),
 )
 
 /**
@@ -239,7 +241,8 @@ class TripTrackingController(
             fetchedAt = fetchedAt,
             stopErrors = stopErrors,
             alerts = alerts?.byOption?.get(status.trip.option.id).orEmpty(),
-            lineAlerts = alerts?.onLines.orEmpty(),
+            allAlerts = alerts?.all.orEmpty(),
+            onRouteAlertIds = alerts?.onRouteIds.orEmpty(),
         )
         repository.save(status.trip)
     }

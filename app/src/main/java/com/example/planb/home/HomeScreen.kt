@@ -215,15 +215,14 @@ private fun HomeContent(
                 }
             }
         }
-        // Le reste de l'info trafic, juste sous « Partir à » : deux petits boutons, masqués s'il n'y a rien.
-        if (alerts.onLines.isNotEmpty() || alerts.upcomingWorks.isNotEmpty() || alerts.failedLines.isNotEmpty()) {
+        // Toute l'info trafic du déplacement, juste sous « Partir à » : un seul bouton, masqué s'il n'y a rien. Les
+        // bandeaux des options restent (ce qui touche leur parcours).
+        if (alerts.all.isNotEmpty() || alerts.failedLines.isNotEmpty()) {
             item {
-                AlertButtons(
-                    infoCount = alerts.onLines.size,
-                    worksCount = alerts.upcomingWorks.size,
+                TrafficInfoButton(
+                    count = alerts.all.size,
                     failedLines = alerts.failedLines,
-                    onInfo = { sheet = AlertSheetContent(LINE_INFO_TITLE, alerts.onLines) },
-                    onWorks = { sheet = AlertSheetContent("Travaux des 7 prochains jours", alerts.upcomingWorks) },
+                    onClick = { sheet = AlertSheetContent(TRAFFIC_INFO_TITLE, alerts.all, alerts.onRouteIds) },
                 )
             }
         }

@@ -111,6 +111,7 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | SpriteParserTest, IlicoClientTest | Logos des lignes : sprite réel (46 lignes, couleurs en classes CSS, clip-path ignoré), chemin `getIcon/sprite`, sans bus, `lastUpdate` DDMMYYYY, erreurs |
 | core | LineVisualsUpdaterTest, FileLineVisualsRepositoryTest | Cache des logos : premier appel complet, rien avant 7 jours, mise à jour incrémentale, échec retenté, relecture |
 | core | AlertFilterTest | Info trafic : section sur le trajet ou non, ascenseurs, travaux à 7 jours, doublons                                                                                         |
+| core | AlertKindTest | Type d'une info trafic pour le regroupement : travaux, interruption, perturbation |
 | prim | NavitiaDisruptionTest | `line_reports` réels (H, RER C, RER D, M14), parcours `via`, bout en bout                                                                                                   |
 | app | AlertFormatTest | Plages d'une perturbation (« jusqu'à 16:30 », nuits répétées)                                                                                                               |
 | app | ItineraryFormatTest | Durées en minutes d'horloge (somme = durée affichée), chronologie (correspondance sur une ligne), départ suivant                                                                                           |
@@ -414,9 +415,9 @@ Plusieurs widgets possibles, par exemple un Aller et un Retour.
 
 | Groupe | Contenu | Affichage                                                              |
 |---|---|------------------------------------------------------------------------|
-| Sur le trajet | En cours (ou qui commence dans 2 h), sur une section traversée par un train de l'option, ou à sa gare de montée / descente | Bandeau d'une ligne dans la carte de l'option (et de la recommandation) |
-| Sur tes lignes | En cours, sur une ligne empruntée, sans preuve que le trajet est touché | Bouton « Info » sous la carte « Partir à »                             |
-| Travaux à venir | Travaux des 7 prochains jours sur le trajet | Bouton « Travaux » sous la carte « Partir à »                          |
+| Sur le trajet | En cours (ou qui commence dans 2 h), sur une section traversée par un train de l'option, ou à sa gare de montée / descente | Bandeau dans la carte de l'option, et tiroir « Info trafic » (« Sur ton trajet ») |
+| Sur tes lignes | En cours, sur une ligne empruntée, sans preuve que le trajet est touché | Tiroir « Info trafic » (« Sur tes lignes ») |
+| Travaux à venir | Travaux des 7 prochains jours sur le trajet | Tiroir « Info trafic » (« Sur ton trajet ») |
 | Masqué | Ascenseurs et escaliers, sections hors du trajet, perturbations passées | —                                                                      |
 
 

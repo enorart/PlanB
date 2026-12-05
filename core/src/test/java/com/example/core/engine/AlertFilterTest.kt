@@ -68,6 +68,17 @@ class AlertFilterTest {
     }
 
     @Test
+    fun `bouton Info trafic - tout une seule fois, ce qui touche le trajet d'abord`() {
+        val j = journey("o1" to listOf(ride("A", "B", "C")))
+        // Travaux en cours sur le trajet (bandeau de l'option ET travaux à venir) ; perturbation partant de la dernière gare.
+        val works = disruption("w", section("A", "B"), works = true)
+        val other = disruption("x", section("C", "X"))
+        val alerts = filter.filter(j, snapshot(works, other), now)
+        assertEquals(listOf("w", "x"), alerts.all.map { it.disruption.id })
+        assertEquals(setOf("w"), alerts.onRouteIds)
+    }
+
+    @Test
     fun `section dont une extremite est a l'interieur du trajet - sur le trajet`() {
         val j = journey("o1" to listOf(ride("A", "B", "C", "D")))
         val alerts = filter.filter(j, snapshot(disruption("1", section("C", "X"))), now)

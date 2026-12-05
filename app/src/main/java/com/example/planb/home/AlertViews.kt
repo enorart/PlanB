@@ -27,6 +27,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.engine.Alert
+import com.example.core.engine.AlertKind
+import com.example.core.engine.kind
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.semantics
 import com.example.core.model.DisruptionEffect
 import com.example.planb.ui.LineBadge
 import com.example.planb.ui.badgeHeight
@@ -34,7 +40,12 @@ import androidx.compose.foundation.layout.FlowRow
 import java.time.Instant
 
 /** Contenu de la feuille de détail : un titre et les alertes à détailler. */
-internal data class AlertSheetContent(val title: String, val alerts: List<Alert>)
+internal data class AlertSheetContent(
+    val title: String,
+    val alerts: List<Alert>,
+    /** Tiroir de toute l'info trafic : ids des perturbations qui touchent le trajet ; null = pas de mention. */
+    val onRouteIds: Set<String>? = null,
+)
 
 /**
  * Bandeau d'une ligne, dans une carte d'option : titre de la perturbation la plus grave, « +N » s'il y en a d'autres.
@@ -52,6 +63,7 @@ internal fun AlertBanner(alerts: List<Alert>, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(first.kind.icon), contentDescription = first.kind.label(1), modifier = Modifier.padding(end = 8.dp).size(18.dp))
             Text(
                 "Info trafic · ${first.disruption.title}",
                 style = MaterialTheme.typography.bodyMedium,
@@ -67,37 +79,23 @@ internal fun AlertBanner(alerts: List<Alert>, onClick: () -> Unit) {
     }
 }
 
-/** Titre de la feuille « sur tes lignes » (accueil et suivi). */
-internal const val LINE_INFO_TITLE = "Infos sur tes lignes"
+/** Titre du tiroir de toute l'info trafic (accueil et suivi). */
+internal const val TRAFFIC_INFO_TITLE = "Info trafic"
 
 /**
- * Sous la carte « Partir à » : « Infos lignes (3) » et « Travaux (1) », chacun avec son icône.
- * Un bouton sans alerte n'est pas affiché.
+ * Sous la carte « Partir à » (et dans le suivi) : un seul bouton « Info trafic (3) » pour toute l'info trafic du
+ * déplacement, qui touche ou non le trajet (choix de l'utilisatrice du 05/12/2026 : un seul endroit à regarder).
+ * Masqué sans alerte ; les lignes dont l'info n'a pas pu être lue sont signalées dessous.
  */
 @Composable
-internal fun AlertButtons(
-    infoCount: Int,
-    worksCount: Int,
-    failedLines: List<String>,
-    onInfo: () -> Unit,
-    onWorks: () -> Unit,
-) {
+internal fun TrafficInfoButton(count: Int, failedLines: List<String>, onClick: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (infoCount > 0) {
-                AssistChip(
-                    onClick = onInfo,
-                    label = { Text("Infos lignes ($infoCount)") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
-                )
-            }
-            if (worksCount > 0) {
-                AssistChip(
-                    onClick = onWorks,
-                    label = { Text("Travaux ($worksCount)") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_construction), contentDescription = null) },
-                )
-            }
+        if (count > 0) {
+            AssistChip(
+                onClick = onClick,
+                label = { Text("$TRAFFIC_INFO_TITLE ($count)") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
+            )
         }
         if (failedLines.isNotEmpty()) {
             Text(
@@ -124,16 +122,22 @@ internal fun AlertSheet(content: AlertSheetContent, optionNames: Map<String, Str
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(content.title, style = MaterialTheme.typography.titleLarge)
-            content.alerts.forEachIndexed { index, alert ->
-                if (index > 0) HorizontalDivider()
-                AlertDetail(alert, optionNames, now)
+            // Regroupées par type, du plus grave au plus prévisible ; groupes vides masqués.
+            val groups = content.alerts.groupBy { it.kind }
+            AlertKind.entries.filter { it in groups }.forEach { kind ->
+                val alerts = groups.getValue(kind)
+                KindHeader(kind, alerts.size, Modifier.padding(top = 8.dp))
+                alerts.forEachIndexed { index, alert ->
+                    if (index > 0) HorizontalDivider()
+                    AlertDetail(alert, optionNames, now, content.onRouteIds?.let { alert.disruption.id in it })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AlertDetail(alert: Alert, optionNames: Map<String, String>, now: Instant) {
+private fun AlertDetail(alert: Alert, optionNames: Map<String, String>, now: Instant, onRoute: Boolean? = null) {
     val d = alert.disruption
     val withLogos = alert.lineRefs.isNotEmpty() && alert.lineRefs.size == alert.lineLabels.size
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -154,12 +158,47 @@ private fun AlertDetail(alert: Alert, optionNames: Map<String, String>, now: Ins
             Text(it.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
         // Lignes déjà dans le titre (logos) : il ne reste que les options touchées.
+        // Tiroir de toute l'info trafic : touche-t-elle le trajet, ou seulement une de tes lignes ?
+        onRoute?.let {
+            Text(
+                if (it) "Sur ton trajet" else "Sur tes lignes",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (it) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         val concerned = concernedText(if (withLogos) emptyList() else alert.lineLabels, alert.optionIds.mapNotNull(optionNames::get))
         if (concerned.isNotBlank()) {
             Text(concerned, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         d.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
+}
+
+/** En-tête d'un groupe du tiroir : icône du type et libellé, ex. « Perturbations · 2 ». */
+@Composable
+private fun KindHeader(kind: AlertKind, count: Int, modifier: Modifier = Modifier) {
+    val color = if (kind == AlertKind.INTERRUPTION) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        // À la taille du texte : grandit avec la police du téléphone.
+        Icon(painterResource(kind.icon), contentDescription = null, tint = color, modifier = Modifier.size(badgeHeight(MaterialTheme.typography.titleSmall)))
+        Spacer(Modifier.width(8.dp))
+        Text("${kind.label(count)} · $count", style = MaterialTheme.typography.titleSmall, color = color)
+    }
+}
+
+/** Icône d'un type : croix (interruption, arrêt non desservi), « ! » (perturbation), plot (travaux). */
+private val AlertKind.icon: Int
+    get() = when (this) {
+        AlertKind.INTERRUPTION -> R.drawable.ic_cancel
+        AlertKind.DISRUPTION -> R.drawable.ic_warning
+        AlertKind.WORKS -> R.drawable.ic_traffic_cone
+    }
+
+/** Libellé d'un type, au singulier pour une seule info. */
+internal fun AlertKind.label(count: Int): String = when (this) {
+    AlertKind.INTERRUPTION -> if (count > 1) "Interruptions" else "Interruption"
+    AlertKind.DISRUPTION -> if (count > 1) "Perturbations" else "Perturbation"
+    AlertKind.WORKS -> "Travaux"
 }
 
 /** Interruption : couleurs d'erreur ; autres perturbations : couleurs tertiaires, plus discrètes. */

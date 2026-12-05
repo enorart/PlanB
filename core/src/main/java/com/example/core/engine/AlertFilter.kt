@@ -20,6 +20,23 @@ data class Alert(
     val lineRefs: List<String> = emptyList(),
 )
 
+/**
+ * Type d'une info trafic, pour la regrouper à l'écran (croix, point d'exclamation, plot). Classement officiel d'IDFM,
+ * dans cet ordre (choix de l'utilisatrice du 05/12/2026) : des travaux restent des travaux même s'ils interrompent la
+ * ligne (les vrais « RER D … interrompu » ont la cause « travaux » et la gravité « perturbée ») ; « bloquante »
+ * (`NO_SERVICE`, ex. arrêts fermés du métro 14) = interruption ; le reste = perturbation.
+ */
+enum class AlertKind { INTERRUPTION, DISRUPTION, WORKS }
+
+val Disruption.kind: AlertKind
+    get() = when {
+        isWorks -> AlertKind.WORKS
+        effect == DisruptionEffect.NO_SERVICE -> AlertKind.INTERRUPTION
+        else -> AlertKind.DISRUPTION
+    }
+
+val Alert.kind: AlertKind get() = disruption.kind
+
 /** Info trafic du déplacement, regroupée pour ne pas surcharger l'écran. */
 data class JourneyAlerts(
     /** Perturbations actuelles qui touchent un train de l'option (id d'option → alertes, les plus graves d'abord). */
@@ -32,6 +49,15 @@ data class JourneyAlerts(
     val failedLines: List<String> = emptyList(),
 ) {
     val isEmpty: Boolean get() = byOption.isEmpty() && onLines.isEmpty() && upcomingWorks.isEmpty() && failedLines.isEmpty()
+
+    /**
+     * Toute l'info trafic du déplacement, une seule fois chacune (bouton « Info trafic ») : d'abord ce qui touche le
+     * trajet (en cours, puis travaux à venir), puis le reste des lignes.
+     */
+    val all: List<Alert> get() = (byOption.values.flatten() + upcomingWorks + onLines).distinctBy { it.disruption.id }
+
+    /** Perturbations (ids) qui touchent le parcours d'une option : marquées « Sur ton trajet ». */
+    val onRouteIds: Set<String> get() = (byOption.values.flatten() + upcomingWorks).map { it.disruption.id }.toSet()
 }
 
 /** Portée d'une perturbation pour un trajet. */
