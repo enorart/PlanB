@@ -44,4 +44,14 @@ class AlertFormatTest {
     fun `lignes et options concernees`() {
         assertEquals("H · H + RER D, H + H", concernedText(listOf("H"), listOf("H + RER D", "H + H")))
     }
+
+    @Test
+    fun `titre sans le nom de ligne remplace par le logo`() {
+        assertEquals("Stade de France <> Creil interrompu du 05 au 06/12.",
+            titleWithoutLine("RER D : Stade de France <> Creil interrompu du 05 au 06/12.", listOf("RER D")))
+        assertEquals("Trafic ralenti", titleWithoutLine("Ligne H : Trafic ralenti", listOf("H")))
+        // Ne commence pas par la ligne : inchangé (le logo s'ajoute simplement devant).
+        assertEquals("Travaux à Épinay", titleWithoutLine("Travaux à Épinay", listOf("H")))
+        assertEquals("H", titleWithoutLine("H", listOf("H")))
+    }
 }

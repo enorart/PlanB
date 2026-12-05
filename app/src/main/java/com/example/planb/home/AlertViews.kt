@@ -135,40 +135,28 @@ internal fun AlertSheet(content: AlertSheetContent, optionNames: Map<String, Str
 @Composable
 private fun AlertDetail(alert: Alert, optionNames: Map<String, String>, now: Instant) {
     val d = alert.disruption
+    val withLogos = alert.lineRefs.isNotEmpty() && alert.lineRefs.size == alert.lineLabels.size
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            d.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = if (d.effect == DisruptionEffect.NO_SERVICE) MaterialTheme.colorScheme.error else Color.Unspecified,
-        )
+        val titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+        val titleColor = if (d.effect == DisruptionEffect.NO_SERVICE) MaterialTheme.colorScheme.error else Color.Unspecified
+        if (withLogos) {
+            // Titre précédé des logos des lignes ; « RER D : » en tête du titre devient le logo.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    alert.lineRefs.zip(alert.lineLabels).forEach { (ref, label) -> LineBadge(ref, label, height = badgeHeight(titleStyle)) }
+                }
+                Text(titleWithoutLine(d.title, alert.lineLabels), style = titleStyle, color = titleColor, modifier = Modifier.weight(1f))
+            }
+        } else {
+            Text(d.title, style = titleStyle, color = titleColor)
+        }
         periodsText(d.periods, now).takeIf { it.isNotEmpty() }?.let {
             Text(it.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
-        // Lignes concernées : leurs logos (pastille de couleur sans logo), puis les options touchées.
-        val options = alert.optionIds.mapNotNull(optionNames::get)
-        if (alert.lineRefs.size == alert.lineLabels.size && alert.lineRefs.isNotEmpty()) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                val style = MaterialTheme.typography.bodyMedium
-                alert.lineRefs.zip(alert.lineLabels).forEach { (ref, label) -> LineBadge(ref, label, height = badgeHeight(style)) }
-                if (options.isNotEmpty()) {
-                    Text(
-                        concernedText(emptyList(), options),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        } else {
-            Text(
-                concernedText(alert.lineLabels, options),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        // Lignes déjà dans le titre (logos) : il ne reste que les options touchées.
+        val concerned = concernedText(if (withLogos) emptyList() else alert.lineLabels, alert.optionIds.mapNotNull(optionNames::get))
+        if (concerned.isNotBlank()) {
+            Text(concerned, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         d.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
