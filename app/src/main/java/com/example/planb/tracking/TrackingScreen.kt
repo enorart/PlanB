@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -123,12 +124,15 @@ fun TrackingScreen(
                     }
                 }
             }
-            items(status.trackedTimeline(now)) { tracked ->
+            val timeline = status.trackedTimeline(now)
+            itemsIndexed(timeline) { index, tracked ->
                 TimelineRow(
                     tracked.step,
                     past = tracked.state == StepState.PAST,
                     current = tracked.state == StepState.CURRENT,
                     plannedTime = tracked.plannedTime,
+                    isLast = index == timeline.lastIndex,
+                    gapBelow = 12.dp,   // espacement de la liste
                 )
             }
             item {

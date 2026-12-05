@@ -16,6 +16,8 @@ data class Alert(
     val lineLabels: List<String>,
     /** Options touchées, dans l'ordre du déplacement. */
     val optionIds: List<String>,
+    /** Identifiants PRIM des lignes concernées, dans le même ordre que [lineLabels] (pour leurs logos). */
+    val lineRefs: List<String> = emptyList(),
 )
 
 /** Info trafic du déplacement, regroupée pour ne pas surcharger l'écran. */
@@ -50,7 +52,7 @@ class AlertFilter(
 ) {
 
     fun filter(journey: Journey, snapshot: DisruptionsSnapshot, now: Instant): JourneyAlerts {
-        class Hit(val optionId: String, val lineLabel: String, val scope: AlertScope)
+        class Hit(val optionId: String, val lineLabel: String, val scope: AlertScope, val lineRef: String)
 
         val disruptions = linkedMapOf<String, Disruption>()
         val hits = linkedMapOf<String, MutableList<Hit>>()
@@ -61,7 +63,7 @@ class AlertFilter(
                     val scope = scopeOf(ride, d)
                     if (scope == AlertScope.NONE) continue
                     disruptions.putIfAbsent(d.id, d)
-                    hits.getOrPut(d.id) { mutableListOf() } += Hit(option.id, ride.lineLabel, scope)
+                    hits.getOrPut(d.id) { mutableListOf() } += Hit(option.id, ride.lineLabel, scope, ride.lineRef)
                 }
             }
         }
@@ -76,6 +78,7 @@ class AlertFilter(
                 disruption = d,
                 lineLabels = selected.map { it.lineLabel }.distinct(),
                 optionIds = selected.map { it.optionId }.distinct(),
+                lineRefs = selected.distinctBy { it.lineLabel }.map { it.lineRef },
             )
             when {
                 d.isCurrent(now) && onRoute.isNotEmpty() -> {

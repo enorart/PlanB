@@ -71,7 +71,19 @@ import com.example.planb.ui.isLargeFont
 import com.example.planb.ui.FittedLabel
 import com.example.planb.ui.OptionTitle
 import com.example.planb.ui.LineBadge
+import com.example.planb.ui.LocalLineVisuals
 import com.example.planb.ui.badgeHeight
+import com.example.planb.ui.toColorOrNull
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.alpha
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
@@ -451,6 +463,45 @@ private fun TrackingBanner(tracking: TrackingState, onOpen: () -> Unit) {
 /** Espace insécable. */
 private const val NBSP = '\u00A0'
 
+/**
+ * Rail vertical d'une étape, façon Google Maps : un rond creux à l'heure de l'étape, puis jusqu'au rond suivant une
+ * barre pleine à la couleur de la ligne (train) ou des pointillés gris (marche, correspondance, attente). Grisé pour
+ * une étape passée du suivi. Le rond est centré sur la première ligne de texte, quelle que soit la taille de police.
+ */
+@Composable
+private fun TimelineRail(step: TimelineStep, past: Boolean, isLast: Boolean, gapBelow: Dp) {
+    val visuals = LocalLineVisuals.current
+    val outline = MaterialTheme.colorScheme.outline
+    val lineColor = when {
+        past -> outline
+        else -> step.lineRef?.let { visuals.color(it)?.toColorOrNull() } ?: MaterialTheme.colorScheme.primary
+    }
+    val dots = if (past) outline else MaterialTheme.colorScheme.onSurfaceVariant
+    val ring = if (past) outline else MaterialTheme.colorScheme.onSurface
+    val firstLine = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
+    Canvas(Modifier.width(24.dp).fillMaxHeight()) {
+        val cx = size.width / 2
+        val cy = firstLine.toPx() / 2
+        val radius = 5.dp.toPx()
+        if (!isLast) {
+            val start = cy + radius
+            // Jusqu'au haut du rond de l'étape suivante (même position dans sa ligne), espace entre les lignes compris.
+            val end = size.height + gapBelow.toPx() + cy - radius
+            if (step.kind == StepKind.RIDE) {
+                drawLine(lineColor, Offset(cx, start), Offset(cx, end), strokeWidth = 6.dp.toPx())
+            } else {
+                val spacing = 7.dp.toPx()
+                var y = start + spacing / 2
+                while (y < end - 1.dp.toPx()) {
+                    drawCircle(dots, radius = 2.dp.toPx(), center = Offset(cx, y))
+                    y += spacing
+                }
+            }
+        }
+        drawCircle(ring, radius = radius, center = Offset(cx, cy), style = Stroke(width = 2.5.dp.toPx()))
+    }
+}
+
 internal const val TRACK_LABEL = "Suivre ce trajet"
 
 /**
@@ -472,7 +523,8 @@ private fun ItineraryDetail(it: Itinerary) {
     Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         DurationSummary(it)
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        it.timeline().forEach { step -> TimelineRow(step) }
+        val steps = it.timeline()
+        steps.forEachIndexed { i, step -> TimelineRow(step, isLast = i == steps.lastIndex, gapBelow = 6.dp) }
     }
 }
 
@@ -511,7 +563,16 @@ private fun DurationSummary(it: Itinerary) {
  * l'heure prévue barrée sous l'heure actuelle.
  */
 @Composable
-internal fun TimelineRow(step: TimelineStep, past: Boolean = false, current: Boolean = false, plannedTime: Instant? = null) {
+internal fun TimelineRow(
+    step: TimelineStep,
+    past: Boolean = false,
+    current: Boolean = false,
+    plannedTime: Instant? = null,
+    /** Dernière étape (arrivée) : rond seul, sans trait dessous. */
+    isLast: Boolean = false,
+    /** Espace laissé par la liste sous cette ligne : le trait le franchit pour rejoindre le rond suivant. */
+    gapBelow: Dp = 0.dp,
+) {
     val color = when {
         past -> MaterialTheme.colorScheme.outline
         else -> when (step.kind) {
@@ -521,9 +582,19 @@ internal fun TimelineRow(step: TimelineStep, past: Boolean = false, current: Boo
             StepKind.ARRIVAL -> MaterialTheme.colorScheme.onSurface
         }
     }
-    val rowModifier = if (current) {
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)).padding(4.dp)
-    } else Modifier.fillMaxWidth()
+    // Étape en cours (suivi) : fond surligné dessiné autour de la ligne, sans la décaler (le rail reste aligné).
+    val highlight = MaterialTheme.colorScheme.secondaryContainer
+    val rowModifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).let { m ->
+        if (!current) m else m.drawBehind {
+            val inset = 4.dp.toPx()
+            drawRoundRect(
+                highlight,
+                topLeft = Offset(-inset, -inset),
+                size = Size(size.width + 2 * inset, size.height + 2 * inset),
+                cornerRadius = CornerRadius(8.dp.toPx()),
+            )
+        }
+    }
     // Colonne d'heure : 52 dp, élargie si « 00:00 » n'y tient pas (grande police), même largeur sur chaque ligne.
     val timeStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
     val measurer = rememberTextMeasurer()
@@ -548,7 +619,8 @@ internal fun TimelineRow(step: TimelineStep, past: Boolean = false, current: Boo
                 )
             }
         }
-        Column(Modifier.weight(1f)) {
+        TimelineRail(step, past, isLast, gapBelow)
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
             val titleStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, color = color)
             val duration = step.duration?.let { " · ${it.pretty().replace(' ', NBSP)}" }.orEmpty()   // « 5 min » jamais coupé
             // Train : logo de la ligne (« [13] · 7 min »), ou pastille à sa couleur (V, TER), comme dans les titres.

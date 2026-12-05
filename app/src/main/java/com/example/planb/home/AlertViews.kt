@@ -28,6 +28,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.engine.Alert
 import com.example.core.model.DisruptionEffect
+import com.example.planb.ui.LineBadge
+import com.example.planb.ui.badgeHeight
+import androidx.compose.foundation.layout.FlowRow
 import java.time.Instant
 
 /** Contenu de la feuille de détail : un titre et les alertes à détailler. */
@@ -142,11 +145,31 @@ private fun AlertDetail(alert: Alert, optionNames: Map<String, String>, now: Ins
         periodsText(d.periods, now).takeIf { it.isNotEmpty() }?.let {
             Text(it.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
-        Text(
-            concernedText(alert.lineLabels, alert.optionIds.mapNotNull(optionNames::get)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Lignes concernées : leurs logos (pastille de couleur sans logo), puis les options touchées.
+        val options = alert.optionIds.mapNotNull(optionNames::get)
+        if (alert.lineRefs.size == alert.lineLabels.size && alert.lineRefs.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                val style = MaterialTheme.typography.bodyMedium
+                alert.lineRefs.zip(alert.lineLabels).forEach { (ref, label) -> LineBadge(ref, label, height = badgeHeight(style)) }
+                if (options.isNotEmpty()) {
+                    Text(
+                        concernedText(emptyList(), options),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
+            Text(
+                concernedText(alert.lineLabels, options),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         d.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
