@@ -168,6 +168,13 @@ class AppContainer(context: Context) {
     val lineVisuals: StateFlow<LineVisuals> get() = _lineVisuals.asStateFlow()
     private val _lineVisuals = MutableStateFlow(LineVisuals())
     private val lineVisualsRepository = FileLineVisualsRepository(File(context.filesDir, "line_visuals.json"))
+    /**
+     * Visuels des lignes pour le widget, lus sur le disque s'ils ne sont pas encore en mémoire (le widget peut être
+     * redessiné juste après le démarrage du processus, avant la lecture lancée au démarrage).
+     */
+    suspend fun lineVisualsNow(): LineVisuals =
+        _lineVisuals.value.takeIf { it.icons.isNotEmpty() || it.lines.isNotEmpty() } ?: lineVisualsRepository.load()
+
     private val lineVisualsUpdater by lazy { LineVisualsUpdater(IlicoClient(apiKey), { tripSearch.listLines() }, clock) }
 
     /** Demande d'ouverture d'un déplacement (appui sur un widget) : l'accueil l'affiche, puis la remet à null. */
