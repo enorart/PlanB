@@ -43,6 +43,7 @@ import com.example.core.source.lineRefs
 import com.example.core.model.Journey
 import com.example.core.model.RouteOption
 import com.example.planb.ui.count
+import com.example.planb.ui.OptionTitle
 import com.example.planb.ui.Skeleton
 import com.example.planb.ui.CardBones
 import com.example.planb.ui.createLabel
@@ -161,7 +162,7 @@ private fun JourneyCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(option.name, style = MaterialTheme.typography.titleMedium)
+                        OptionTitle(option, MaterialTheme.typography.titleMedium)
                         OptionDetails(option)
                     }
                     OverflowMenu(

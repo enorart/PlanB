@@ -69,6 +69,7 @@ import com.example.planb.ui.Skeleton
 import com.example.planb.ui.CardBones
 import com.example.planb.ui.isLargeFont
 import com.example.planb.ui.FittedLabel
+import com.example.planb.ui.OptionTitle
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
 import java.time.Instant
@@ -294,7 +295,7 @@ private fun OptionCard(
         Column(Modifier.padding(if (hero) 16.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (hero && itinerary != null) {
                 Text("Partir à ${itinerary.leaveAt.hhmm()}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("via ${plan.option.name}", style = MaterialTheme.typography.titleMedium)
+                OptionTitle(plan.option, MaterialTheme.typography.titleMedium, prefix = "via")
                 Text(
                     "Arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}" +
                         if (itinerary.isEstimated) " · en partie estimé" else "",
@@ -302,7 +303,7 @@ private fun OptionCard(
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(plan.option.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    OptionTitle(plan.option, MaterialTheme.typography.titleMedium, Modifier.weight(1f))
                     StatusBadge(plan.status)
                 }
                 if (itinerary != null) {
@@ -436,7 +437,7 @@ private fun TrackingBanner(tracking: TrackingState, onOpen: () -> Unit) {
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Trajet en cours · ${status.trip.option.name}", style = MaterialTheme.typography.titleSmall)
+                OptionTitle(status.trip.option, MaterialTheme.typography.titleSmall, prefix = "Trajet en cours ·")
                 Text(status.notificationTitle(), style = MaterialTheme.typography.bodyMedium)
             }
             Text("Voir", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

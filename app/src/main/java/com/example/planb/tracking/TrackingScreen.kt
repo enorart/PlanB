@@ -48,6 +48,7 @@ import com.example.planb.home.LINE_INFO_TITLE
 import com.example.planb.home.TimelineRow
 import com.example.planb.home.stopErrorMessages
 import com.example.planb.ui.hhmm
+import com.example.planb.ui.OptionTitle
 import com.example.planb.ui.text
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -202,7 +203,7 @@ private fun Header(state: TrackingState, now: Instant, onAlerts: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(status.trip.option.name, style = MaterialTheme.typography.titleSmall)
+            OptionTitle(status.trip.option, MaterialTheme.typography.titleSmall)
             if (problem == null) {
                 val headline = status.headline(now)
                 Text(headline.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)

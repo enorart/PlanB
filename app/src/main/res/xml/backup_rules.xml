@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?><!--
    Sauvegarde automatique (Android 11 et moins) : la clé API PRIM (shared_prefs/prim_key.xml) n'est jamais sauvegardée.
    Les trajets (files/journeys.json) le sont. Les réglages des widgets (files/widgets.json) non : Android donne de
-   nouveaux identifiants aux widgets restaurés.
+   nouveaux identifiants aux widgets restaurés. Les logos des lignes (files/line_visuals.json) sont un simple cache.
    https://developer.android.com/guide/topics/data/autobackup
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="prim_key.xml" />
     <exclude domain="file" path="widgets.json" />
+    <exclude domain="file" path="line_visuals.json" />
 </full-backup-content>

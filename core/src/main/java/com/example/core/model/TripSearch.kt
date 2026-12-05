@@ -26,6 +26,7 @@ data class TripProposal(
 )
 
 /** Familles de lignes proposées (les bus sont toujours exclus pour l'instant). */
+@kotlinx.serialization.Serializable
 enum class TransitMode(val label: String) {
     TRAIN("Trains (Transilien, TER)"),
     RER("RER"),

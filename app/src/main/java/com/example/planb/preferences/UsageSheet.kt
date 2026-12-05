@@ -45,6 +45,7 @@ fun UsageSheet(journeys: List<Journey>, placedWidgets: List<WidgetConfig>, sched
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
+            Text("Logos des lignes : 1 appel par semaine au plus.", style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

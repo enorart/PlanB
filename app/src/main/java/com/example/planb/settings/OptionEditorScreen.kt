@@ -15,6 +15,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import com.example.planb.ui.ProgressButton
 import com.example.planb.ui.BottomActionBar
+import com.example.planb.ui.LineBadge
+import com.example.planb.ui.badgeHeight
 import com.example.planb.ui.Skeleton
 import com.example.planb.ui.Bone
 import com.example.planb.ui.CardBones
@@ -164,11 +166,11 @@ private fun RideCard(
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${ride.lineLabel} · ${ride.boardLabel} → ${ride.alightLabel}",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
+                // Logo de la ligne, puis « montée → descente ».
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LineBadge(ride.lineRef, ride.lineLabel, height = badgeHeight(MaterialTheme.typography.titleMedium))
+                    Text("${ride.boardLabel} → ${ride.alightLabel}", style = MaterialTheme.typography.titleMedium)
+                }
                 IconButton(onClick = onEdit, enabled = !busy) {
                     Icon(painterResource(R.drawable.ic_edit), contentDescription = "Modifier le train ${ride.lineLabel}")
                 }
@@ -249,7 +251,10 @@ private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
                     }
                     else -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Ligne ${line.label}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Ligne", style = MaterialTheme.typography.bodyMedium)
+                                LineBadge(line.refs.first(), line.label)
+                            }
                             TextButton(onClick = vm::cancelLine) { Text("Changer") }
                         }
                         val stops = state.stopsOf(line)

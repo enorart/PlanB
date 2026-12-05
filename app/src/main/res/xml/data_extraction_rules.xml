@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?><!--
    Sauvegarde Google (Android 12 et plus) et transfert vers un nouveau téléphone.
    La clé API PRIM (shared_prefs/prim_key.xml, chiffrée par le Keystore) ne quitte jamais le téléphone.
-   Les trajets (files/journeys.json) restent sauvegardés ; pas les réglages des widgets (files/widgets.json).
+   Les trajets (files/journeys.json) restent sauvegardés ; pas les réglages des widgets (files/widgets.json),
+   ni les logos des lignes (files/line_visuals.json, simple cache retéléchargé).
    https://developer.android.com/about/versions/12/backup-restore#xml-changes
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="prim_key.xml" />
         <exclude domain="file" path="widgets.json" />
+        <exclude domain="file" path="line_visuals.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="prim_key.xml" />
         <exclude domain="file" path="widgets.json" />
+        <exclude domain="file" path="line_visuals.json" />
     </device-transfer>
 </data-extraction-rules>

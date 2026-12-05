@@ -1,6 +1,8 @@
 package com.example.planb
 
 import com.example.planb.ui.count
+import com.example.planb.ui.LocalLineVisuals
+import androidx.compose.runtime.CompositionLocalProvider
 import com.example.planb.ui.FittedLabel
 import com.example.planb.ui.rememberHaptics
 import kotlinx.coroutines.launch
@@ -99,6 +101,9 @@ class MainActivity : ComponentActivity() {
         val container = (application as PlanBApplication).container
         handleOpenIntent(intent)
         setContent {
+            // Logos des lignes : fournis à tous les écrans, mis à jour dès qu'ils arrivent.
+            val lineVisuals by container.lineVisuals.collectAsState()
+            CompositionLocalProvider(LocalLineVisuals provides lineVisuals) {
             PlanBTheme {
                 // Sans clé PRIM, aucun appel ne peut fonctionner : onboarding à la place de l'application. Il continue
                 // après l'enregistrement de la clé (premier trajet), jusqu'à ce qu'il soit terminé ou passé.
@@ -106,6 +111,7 @@ class MainActivity : ComponentActivity() {
                 var onboarding by rememberSaveable { mutableStateOf(apiKey == null) }
                 LaunchedEffect(apiKey) { if (apiKey == null) onboarding = true }
                 if (onboarding) OnboardingRoute(container, onFinished = { onboarding = false }) else PlanBApp(container)
+            }
             }
         }
     }

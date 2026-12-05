@@ -228,6 +228,15 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   Attention : `stop_area:IDFM:N` de Navitia est une zone de correspondance (zdcid), pas une zone d'arrêt.
   Implémenté dans `:prim` (`NavitiaClient`, `NavitiaJourneyMapper`) ; fixtures dans `fixtures/navitia/`.
 
+- **Signalétique (logos des lignes)** : `GET https://prim.iledefrance-mobilites.fr/marketplace/ilico/getIcon/sprite`
+  (**vérifié** 05/12/2026 ; les chemins de la documentation `/icons/sprite` et `/getSprite` renvoient 404), même en-tête
+  `apikey`, **quota de getIcon : 50 appels/jour**. `getAll=true&transportMode=metro,tram,train,rer,cable` (sans bus) :
+  46 lignes, 57 Ko. `lastUpdate` au format **`DDMMYYYY`** (la doc dit ISO 8601 : 400) = seulement les logos modifiés.
+  SVG : un `<symbol id="line:IDFM:C0xxxx">` par ligne (indice seul). Implémenté dans `:prim` (`IlicoClient`,
+  `SpriteParser`) ; cache `files/line_visuals.json` (`LineVisualsUpdater` : tout au premier appel, puis 1 appel
+  incrémental par semaine au plus ; couleurs et familles par Navitia `lines`, 1 appel par mois), exclu des sauvegardes.
+  Fixtures dans `fixtures/ilico/`.
+
 ## 8. Clé API
 
 - **Chaque utilisateur saisit sa propre clé** (compte gratuit PRIM → « Mes jetons d'authentification » → « Générer un

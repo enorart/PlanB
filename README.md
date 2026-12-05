@@ -108,6 +108,8 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | AllerFixturesPlanTest | Bout en bout : itinéraires attendus                                                                                                                                         |
 | prim | NavitiaJourneyMapperTest | Itinéraire Navitia → option : identifiants, marges, doublons, bout en bout avec le moteur                                                                                   |
 | prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution)                                                                                       |
+| prim | SpriteParserTest, IlicoClientTest | Logos des lignes : sprite réel (46 lignes, couleurs en classes CSS, clip-path ignoré), chemin `getIcon/sprite`, sans bus, `lastUpdate` DDMMYYYY, erreurs |
+| core | LineVisualsUpdaterTest, FileLineVisualsRepositoryTest | Cache des logos : premier appel complet, rien avant 7 jours, mise à jour incrémentale, échec retenté, relecture |
 | core | AlertFilterTest | Info trafic : section sur le trajet ou non, ascenseurs, travaux à 7 jours, doublons                                                                                         |
 | prim | NavitiaDisruptionTest | `line_reports` réels (H, RER C, RER D, M14), parcours `via`, bout en bout                                                                                                   |
 | app | AlertFormatTest | Plages d'une perturbation (« jusqu'à 16:30 », nuits répétées)                                                                                                               |
@@ -342,6 +344,7 @@ Quotas PRIM :
 |---|---|---|
 | Prochains passages (stop-monitoring) | 1 000 requêtes/jour | 1 appel par arrêt et par rafraîchissement |
 | Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options, et 1 appel par ligne et par rafraîchissement (info trafic) |
+| Signalétique (logos des lignes) | 50 requêtes/jour | 1 appel au premier lancement (toutes les lignes sauf les bus), puis 1 par semaine au plus (logos modifiés) |
 
 ## Frontend 
 

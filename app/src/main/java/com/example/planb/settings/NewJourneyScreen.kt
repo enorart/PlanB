@@ -1,6 +1,7 @@
 package com.example.planb.settings
 
 import com.example.planb.ui.ProgressButton
+import com.example.planb.ui.OptionTitle
 import com.example.planb.ui.Skeleton
 import com.example.planb.ui.ChipBones
 import com.example.planb.ui.BottomActionBar
@@ -284,7 +285,7 @@ private fun ProposalCard(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(selected, { onToggle() })
-                Text(proposal.option.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                OptionTitle(proposal.option, MaterialTheme.typography.titleLarge, Modifier.weight(1f))
             }
             val duration = clockDuration(proposal.departure, proposal.arrival)
             OptionDetails(proposal.option)
