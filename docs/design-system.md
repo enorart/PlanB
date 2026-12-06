@@ -43,7 +43,7 @@ ce document), puis l'utiliser.
 | `hero` / `onHero` / `onHeroMuted` | carte « meilleur trajet » | `#3B4FD8` / blanc / `#D9DEFF` | `#FF6B35` / `#141833` / `#3A1E10` |
 | `action` / `onAction` | bouton principal (« Suivre ce trajet ») | `#FF6B35` / `#151935` | `#141833` / blanc |
 | `tonal` / `onTonal` | bouton secondaire (« Rafraîchir »), onglet actif | `#E2E6FB` / `#2A3AB8` | `#252D63` / `#EEF0FA` |
-| `link` | liens texte | `#2A3AB8` | `#FF9A6E` |
+| `link` | liens texte, boutons texte | `#2A3AB8` | `#9FAAFF` (pervenche, jamais orange) |
 | `segmentSelected` / `onSegmentSelected` | segment choisi (Aller) | blanc / `#2A3AB8` | `#FF6B35` / `#141833` |
 | `planBBadge` / `onPlanBBadge` | badge « Plan B » | `#ECEEFB` / `#1D2770` | `#262E66` / blanc |
 | `onTime` / `onTimeContainer` | « à l'heure » | `#14703C` / `#E3F6EA` | `#5BD48C` / `#141833` |
@@ -117,7 +117,7 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 | `PlanBButton(text, onClick, busy, icon)` | action principale hors carte héros (« Enregistrer ») : bleu en clair, pervenche en sombre, chargement intégré |
 | `PlanBTonalButton` / `PlanBOutlinedButton` | action secondaire (« Rafraîchir », « Ajouter une option ») / neutre (« Annuler », « − » « + », heures) |
 | `PlanBTextButton(text, onClick, destructive)` | lien d'action en `link` ; `destructive` = `danger` (« Supprimer », « Retirer ») |
-| `PlanBSegmentedControl(labels, selectedIndex, onSelect)` | choix unique (Aller / Retour, Manuel / Auto, fréquence), libellé réduit en grande police |
+| `PlanBSegmentedControl(labels, selectedIndex, onSelect)` | choix unique (Aller / Retour, Manuel / Auto, fréquence). Piste `surfaceMuted`, rayon `segmentTrack` (14), marge intérieure `spacing.xxs` (4) ; segments de largeur égale, 40 dp de haut (piste : 48 dp), rayon `segment` (10). Choisi : `segmentSelected` / `onSegmentSelected`, `bodyStrong` (700) ; autres : fond de la piste (`surfaceMuted`, jamais `Color.Transparent` qui ferait un fondu gris), `onSurfaceMuted`, `bodyStrong` en 600. Ni bordure, ni coche, ni séparateur ; fondu de couleur de 150 ms, sans glissement. TalkBack : groupe d'onglets. Libellé réduit en grande police |
 | `PlanBChip(selected, onClick, leadingIcon) { … }` | puce à cocher (filtres, jours, lignes), choisie sur `tonal` |
 | `PlanBTextField(value, onValueChange, label, …)` | champ de saisie d'une ligne (rayon `segment`) |
 | `PlanBBottomBar { … }` | barre d'action fixe en bas d'écran (fond `surface`, filet `outlineSoft`) |
