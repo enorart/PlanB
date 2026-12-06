@@ -1,5 +1,7 @@
 package fr.enorart.planb.home
 
+import fr.enorart.planb.designsystem.component.PlanBAlertBanner
+import fr.enorart.planb.designsystem.component.PlanBAlertTone
 import fr.enorart.planb.designsystem.component.PlanBBottomSheet
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.heading
@@ -12,20 +14,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import fr.enorart.planb.core.engine.Alert
 import fr.enorart.planb.core.engine.AlertKind
 import fr.enorart.planb.core.engine.kind
@@ -36,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import fr.enorart.planb.core.model.DisruptionEffect
 import fr.enorart.planb.ui.LineBadge
 import fr.enorart.planb.ui.badgeHeight
-import androidx.compose.foundation.layout.FlowRow
 import java.time.Instant
 
 /** Contenu de la feuille de détail : un titre et les alertes à détailler. */
@@ -54,29 +47,14 @@ internal data class AlertSheetContent(
 @Composable
 internal fun AlertBanner(alerts: List<Alert>, onClick: () -> Unit) {
     val first = alerts.firstOrNull() ?: return
-    val (container, content) = colorsOf(first.disruption.effect)
-    Surface(
+    PlanBAlertBanner(
+        text = "Info trafic · ${first.disruption.title}",
+        icon = painterResource(first.kind.icon),
+        iconDescription = first.kind.label(1),
         onClick = onClick,
-        color = container,
-        contentColor = content,
-        shape = RoundedCornerShape(8.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(first.kind.icon), contentDescription = first.kind.label(1), modifier = Modifier.padding(end = 8.dp).size(18.dp))
-            Text(
-                "Info trafic · ${first.disruption.title}",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            val more = alerts.size - 1
-            if (more > 0) Text("+$more", style = MaterialTheme.typography.labelLarge)
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = "Détail")
-        }
-    }
+        tone = if (first.disruption.effect == DisruptionEffect.NO_SERVICE) PlanBAlertTone.Danger else PlanBAlertTone.Warning,
+        moreCount = alerts.size - 1,
+    )
 }
 
 /** Titre du tiroir de toute l'info trafic (accueil et suivi). */
@@ -193,11 +171,4 @@ internal fun AlertKind.label(count: Int): String = when (this) {
     AlertKind.INTERRUPTION -> if (count > 1) "Interruptions" else "Interruption"
     AlertKind.DISRUPTION -> if (count > 1) "Perturbations" else "Perturbation"
     AlertKind.WORKS -> "Travaux"
-}
-
-/** Interruption : couleurs d'erreur ; autres perturbations : couleurs tertiaires, plus discrètes. */
-@Composable
-private fun colorsOf(effect: DisruptionEffect): Pair<Color, Color> = when (effect) {
-    DisruptionEffect.NO_SERVICE -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-    else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
 }

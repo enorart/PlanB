@@ -49,6 +49,7 @@ ce document), puis l'utiliser.
 | `onTime` / `onTimeContainer` | « à l'heure » | `#14703C` / `#E3F6EA` | `#5BD48C` / `#141833` |
 | `late` / `lateContainer` | « 3 min de retard » | `#9A4A00` / `#FFE9D9` | `#FFB870` / `#141833` |
 | `warning` | icône info trafic | `#E4521C` | `#FF9A6E` |
+| `warningContainer` / `onWarningContainer` | bandeau de perturbation (hors interruption) | `#FFE9D9` / `#6B3300` | `#4A2810` / `#FFDCC2` |
 | `danger` / `onDanger` | erreur, suppression, « impossible » | `#BA1A1A` / blanc | `#FFB4AB` / `#690005` |
 | `dangerContainer` / `onDangerContainer` | bandeau d'erreur | `#FFDAD6` / `#410002` | `#93000A` / `#FFDAD6` |
 | `walk` / `transfer` / `arrival` | chronologie : marche, correspondance, arrivée | `#9AA0BD` / `#2A3AB8` / `#FF6B35` | `#5C648F` / `#9FAAFF` / `#FF6B35` |
@@ -127,6 +128,7 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 | `PlanBStepNumber(number)` | pastille ronde d'une étape numérotée (clé PRIM) |
 | `PlanBBottomSheet(onDismiss, title, skipPartiallyExpanded, spacing) { … }` | tiroir du bas : fond `surface`, angles du haut au rayon `hero` (22), poignée `outline`, titre `screenTitle` (titre de section pour TalkBack), contenu défilant avec marge `screen` et `spacing.xl` en bas ; écart entre éléments `spacing.ml` par défaut ; `footer` : actions fixées en bas hors défilement (« Annuler » / « Valider »), écart `spacing.ml` ; remonte au-dessus du clavier ; chaque ouverture repart du haut. Tous les tiroirs de l'app : Info trafic, Déjà en route ?, Quel train as-tu pris ?, Utilisation de ta clé, choix d'un train de l'éditeur |
 | `PlanBSheetChoice(text, onClick)` | un choix dans une liste de tiroir (« Quel train as-tu pris ? ») : `PlanBCard` cliquable, texte `body` à gauche, au moins `touchTarget` de haut |
+| `PlanBAlertBanner(text, icon, iconDescription, onClick, tone, moreCount)` | bandeau d'info trafic dans une carte d'option et le héros du suivi : rayon `segment`, marges `spacing.m` / `spacing.xs`, icône 18 dp, texte `bodyStrong` (2 lignes au plus), « +N » en `badge`, chevron ; au moins `touchTarget` de haut, rôle bouton. `tone` : `Danger` (interruption, `dangerContainer`) ou `Warning` (autres, `warningContainer`) |
 | `PlanBTrafficInfoChip(count, onClick, loading)` | puce « Info trafic » de l'écran Départs : pilule `surface`, bord `outline` 1,5 dp, 40 dp de haut (zone tactile 48 dp), marge `spacing.l` (14), écart icône-texte `spacing.s` (8), icône (i) 18 dp, texte `chip` en `onSurface`. `count` > 0 : « Info trafic (n) », icône `warning` ; `count` = 0 : « Info trafic », icône `onSurfaceMuted` (état prévu par le composant ; l'écran Départs masque la puce sans perturbation) ; `loading` : indicateur 16 dp à la place de l'icône. TalkBack : « Info trafic, n perturbations », bouton |
 
 Avant de créer un composant dans un écran, vérifier s'il existe ici. Un élément réutilisé dans

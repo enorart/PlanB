@@ -82,6 +82,8 @@ data class PlanBColors(
     val late: Color,              // « 3 min de retard »
     val lateContainer: Color,
     val warning: Color,           // icône info trafic
+    val warningContainer: Color,  // bandeau de perturbation (hors interruption)
+    val onWarningContainer: Color,
     val danger: Color,            // erreur, suppression, « impossible »
     val onDanger: Color,
     val dangerContainer: Color,   // bandeau d'erreur
@@ -118,6 +120,8 @@ val SignalColors = PlanBColors(
     late = Color(0xFF9A4A00),
     lateContainer = Color(0xFFFFE9D9),
     warning = PlanBPalette.OrangeDeep,
+    warningContainer = Color(0xFFFFE9D9),
+    onWarningContainer = Color(0xFF6B3300),
     danger = PlanBPalette.Red,
     onDanger = Color.White,
     dangerContainer = PlanBPalette.RedContainer,
@@ -153,6 +157,8 @@ val QuaiColors = PlanBColors(
     late = Color(0xFFFFB870),
     lateContainer = PlanBPalette.NavyDeep,
     warning = Color(0xFFFF9A6E),
+    warningContainer = Color(0xFF4A2810),
+    onWarningContainer = Color(0xFFFFDCC2),
     danger = PlanBPalette.RedLight,
     onDanger = PlanBPalette.RedNight,
     dangerContainer = PlanBPalette.RedNightContainer,
