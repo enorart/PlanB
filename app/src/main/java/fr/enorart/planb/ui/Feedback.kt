@@ -1,5 +1,6 @@
 package fr.enorart.planb.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
@@ -7,6 +8,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -37,8 +39,10 @@ fun ClickableCard(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(),
+    shape: Shape = CardDefaults.shape,
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (onClick != null) Card(onClick = onClick, modifier = modifier, colors = colors, content = content)
-    else Card(modifier = modifier, colors = colors, content = content)
+    if (onClick != null) Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors, border = border, content = content)
+    else Card(modifier = modifier, shape = shape, colors = colors, border = border, content = content)
 }

@@ -31,7 +31,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -88,6 +87,18 @@ import androidx.compose.ui.draw.alpha
 import fr.enorart.planb.ui.hhmm
 import fr.enorart.planb.ui.pretty
 import java.time.Instant
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import fr.enorart.planb.designsystem.component.HeroAction
+import fr.enorart.planb.designsystem.component.HeroCard
+import fr.enorart.planb.designsystem.component.PlanBFallback
+import fr.enorart.planb.designsystem.component.RailLink
+import fr.enorart.planb.designsystem.component.TimelineDefaults
+import fr.enorart.planb.designsystem.component.TimelineRail
+import fr.enorart.planb.designsystem.theme.PlanBTheme
 
 
 /**
@@ -148,26 +159,31 @@ private fun HomeContent(
         val names = state.journey?.options.orEmpty().associate { it.id to it.name }
         AlertSheet(content, names, now, onDismiss = { sheet = null })
     }
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
     LazyColumn(
         // Toute la hauteur : le geste fonctionne aussi sous les cartes.
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = space.screen),
+        verticalArrangement = Arrangement.spacedBy(space.ml),
     ) {
         val journey = state.journey
         if (journey == null) {
             item {
                 if (state.journeysLoaded) {
-                    Text("Aucun trajet paramétré", style = MaterialTheme.typography.headlineSmall)
+                    Text("Aucun trajet paramétré", style = t.screenTitle, color = c.onSurface)
                     Text(
                         "Indique ton départ et ton arrivée : l'application te propose des options, " +
                             "puis te dit chaque jour laquelle prendre et quand partir.",
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        style = t.body,
+                        color = c.onSurface,
+                        modifier = Modifier.padding(vertical = space.s),
                     )
                     Button(onClick = onConfigure) { Text(JourneyRole.OUTBOUND.createLabel) }
                 } else {
                     // Lecture des trajets : la forme de l'accueil à venir, plutôt qu'un texte.
                     Skeleton("Chargement des trajets") {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { CardBones(hero = true); CardBones(); CardBones() }
+                        Column(verticalArrangement = Arrangement.spacedBy(space.ml)) { CardBones(hero = true); CardBones(); CardBones() }
                     }
                 }
             }
@@ -177,9 +193,10 @@ private fun HomeContent(
         item {
             if (state.journeys.size > 1) JourneySelector(state.journeys, journey, onSelectJourney)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
-                Spacer(Modifier.width(12.dp))
-                state.fetchedAt?.let { Text(updatedText(it, clock), style = MaterialTheme.typography.bodySmall) }
+                // Action secondaire (rôle « tonal ») : l'action principale de l'écran est « Suivre ce trajet ».
+                FilledTonalButton(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
+                Spacer(Modifier.width(space.ml))
+                state.fetchedAt?.let { Text(updatedText(it, clock), style = t.detail, color = c.onSurfaceMuted) }
             }
         }
         val errors = stopErrorMessages(journey, state.stopErrors)
@@ -200,17 +217,18 @@ private fun HomeContent(
             } else if (state.loading) {
                 // Premier calcul : squelette de la carte « Partir à » (et des autres options s'il n'y en a pas encore).
                 Skeleton("Calcul des départs") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(space.ml)) {
                         CardBones(hero = true)
                         if (state.plans.isEmpty()) { CardBones(); CardBones() }
                     }
                 }
             } else {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Card(Modifier.fillMaxWidth(), shape = PlanBTheme.shapes.card, colors = optionCardColors(), border = optionCardBorder()) {
                     Text(
                         "Aucune option possible pour le moment.",
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(16.dp),
+                        style = t.body,
+                        color = c.danger,
+                        modifier = Modifier.padding(space.screen),
                     )
                 }
             }
@@ -228,7 +246,14 @@ private fun HomeContent(
         }
         val others = state.plans.filter { it.option.id != rec?.plan?.option?.id }
         if (others.isNotEmpty() && rec != null) {
-            item { Text("Autres options", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
+            item {
+                Text(
+                    "Autres options".uppercase(),
+                    style = t.overline,
+                    color = c.onSurfaceMuted,
+                    modifier = Modifier.padding(top = space.xxs),
+                )
+            }
         }
         items(others, key = { it.option.id }) { plan ->
             val optionAlerts = alerts.byOption[plan.option.id].orEmpty()
@@ -250,14 +275,18 @@ private fun HomeContent(
 /** Erreurs des gares : un seul bandeau, avec « Réessayer ». */
 @Composable
 private fun StopErrorBanner(messages: List<String>, onRetry: () -> Unit, retryEnabled: Boolean) {
+    val space = PlanBTheme.spacing
     Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = RoundedCornerShape(8.dp),
+        color = PlanBTheme.colors.dangerContainer,
+        contentColor = PlanBTheme.colors.onDangerContainer,
+        shape = PlanBTheme.shapes.segment,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { messages.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) } }
+        Row(
+            Modifier.padding(start = space.ml, end = space.xxs, top = space.xxs, bottom = space.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) { messages.forEach { Text(it, style = PlanBTheme.typography.body) } }
             TextButton(onClick = onRetry, enabled = retryEnabled) { Text("Réessayer") }
         }
     }
@@ -268,12 +297,23 @@ private fun StopErrorBanner(messages: List<String>, onRetry: () -> Unit, retryEn
 @Composable
 private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect: (Journey) -> Unit) {
     val haptics = rememberHaptics()
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    val c = PlanBTheme.colors
+    // Piste `surfaceMuted`, segment choisi `segmentSelected` (docs/design-system.md).
+    val colors = SegmentedButtonDefaults.colors(
+        activeContainerColor = c.segmentSelected,
+        activeContentColor = c.onSegmentSelected,
+        activeBorderColor = c.outline,
+        inactiveContainerColor = c.surfaceMuted,
+        inactiveContentColor = c.onSurfaceMuted,
+        inactiveBorderColor = c.outline,
+    )
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = PlanBTheme.spacing.xxs)) {
         journeys.forEachIndexed { index, journey ->
             SegmentedButton(
                 selected = journey.id == selected.id,
                 onClick = { if (journey.id != selected.id) haptics.tick(); onSelect(journey) },
                 shape = SegmentedButtonDefaults.itemShape(index, journeys.size),
+                colors = colors,
             ) { FittedLabel(journey.name) }
         }
     }
@@ -301,65 +341,54 @@ private fun OptionCard(
     onAlerts: () -> Unit,
 ) {
     var expanded by rememberSaveable(plan.option.id) { mutableStateOf(false) }
+    val toggle = if (itinerary != null) ({ expanded = !expanded }) else null
+    if (hero) {
+        HeroOptionCard(plan, alerts, tracked, onTrack, recent, onCatchUp, onOtherDepartures, itinerary, expanded, toggle, modifier, onAlerts)
+        return
+    }
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
     ClickableCard(
-        onClick = if (itinerary != null) ({ expanded = !expanded }) else null,
+        onClick = toggle,
         modifier = modifier.fillMaxWidth(),
-        colors = if (hero) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
+        colors = optionCardColors(),
+        shape = PlanBTheme.shapes.card,
+        border = optionCardBorder(),
     ) {
-        Column(Modifier.padding(if (hero) 16.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (hero && itinerary != null) {
-                Text("Partir à ${itinerary.leaveAt.hhmm()}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                OptionTitle(plan.option, MaterialTheme.typography.titleMedium, prefix = "via")
-                Text(
-                    "Arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}" +
-                        if (itinerary.isEstimated) " · en partie estimé" else "",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            } else {
+        Column(Modifier.padding(space.ml), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OptionTitle(plan.option, t.bodyStrong, Modifier.weight(1f))
+                StatusBadge(plan.status)
+            }
+            if (itinerary != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OptionTitle(plan.option, MaterialTheme.typography.titleMedium, Modifier.weight(1f))
-                    StatusBadge(plan.status)
-                }
-                if (itinerary != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Grande police : l'arrivée passe sous l'heure de départ au lieu de se coincer à côté.
-                        FlowRow(
-                            Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            itemVerticalAlignment = Alignment.Bottom,
-                        ) {
-                            Text(itinerary.leaveAt.hhmm(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text(
-                                "arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 2.dp),
-                            )
-                        }
-                        ExpandIcon(expanded)
+                    // Grande police : l'arrivée passe sous l'heure de départ au lieu de se coincer à côté.
+                    FlowRow(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(space.s),
+                        itemVerticalAlignment = Alignment.Bottom,
+                    ) {
+                        Text(itinerary.leaveAt.hhmm(), style = t.optionTime, color = c.onSurface)
+                        Text(
+                            "arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}",
+                            style = t.body,
+                            color = c.onSurfaceMuted,
+                            modifier = Modifier.padding(bottom = space.xxxs),
+                        )
                     }
+                    ExpandIcon(expanded, c.onSurfaceMuted)
                 }
             }
-            if (tracked && !hero) Text("Suivi en cours", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+            if (tracked) Text("Suivi en cours", style = t.badge, color = c.link)
             AlertBanner(alerts, onAlerts)
             if (itinerary != null) {
-                // Carte principale : « Suivre ce trajet » visible sans déplier, le chevron à droite.
-                if (hero) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!tracked) Button(onClick = { onTrack(itinerary) }) { Text(TRACK_LABEL) }
-                        else Text("Suivi en cours", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
-                        Spacer(Modifier.weight(1f))
-                        ExpandIcon(expanded)
-                    }
-                }
                 AnimatedVisibility(visible = expanded) {
                     Column {
                         ItineraryDetail(itinerary)
                         if (!tracked) {
-                            if (!hero) {
-                                OutlinedButton(onClick = { onTrack(itinerary) }, modifier = Modifier.padding(top = 8.dp)) {
-                                    Text(TRACK_LABEL)
-                                }
+                            OutlinedButton(onClick = { onTrack(itinerary) }, modifier = Modifier.padding(top = space.s)) {
+                                Text(TRACK_LABEL)
                             }
                             CatchUpRow(recent, onCatchUp, onOtherDepartures)
                         }
@@ -373,13 +402,88 @@ private fun OptionCard(
     }
 }
 
+/**
+ * Carte de l'option recommandée ([HeroCard]) : « Partir à 17:52 », via, arrivée, « Suivre ce trajet » ([HeroAction])
+ * visible sans déplier. Le détail déplié est posé sur un panneau `surface`, lisible sur le fond du héros.
+ */
+@Composable
+private fun HeroOptionCard(
+    plan: OptionPlan,
+    alerts: List<Alert>,
+    tracked: Boolean,
+    onTrack: (Itinerary) -> Unit,
+    recent: List<TrackedTrip>,
+    onCatchUp: (TrackedTrip) -> Unit,
+    onOtherDepartures: (List<TrackedTrip>) -> Unit,
+    itinerary: Itinerary?,
+    expanded: Boolean,
+    onToggle: (() -> Unit)?,
+    modifier: Modifier,
+    onAlerts: () -> Unit,
+) {
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
+    val click = onToggle?.let { Modifier.clip(PlanBTheme.shapes.hero).clickable(onClick = it) } ?: Modifier
+    HeroCard(modifier.then(click)) {
+        CompositionLocalProvider(LocalContentColor provides c.onHero) {
+            if (itinerary != null) {
+                Text("Partir à ${itinerary.leaveAt.hhmm()}", style = t.heroTime, color = c.onHero)
+                OptionTitle(plan.option, t.bodyStrong, prefix = "via")
+                Text(
+                    "Arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}" +
+                        if (itinerary.isEstimated) " · en partie estimé" else "",
+                    style = t.detail,
+                    color = c.onHeroMuted,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OptionTitle(plan.option, t.bodyStrong, Modifier.weight(1f))
+                    StatusBadge(plan.status)
+                }
+            }
+            AlertBanner(alerts, onAlerts)
+            if (itinerary != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!tracked) HeroAction(TRACK_LABEL, onClick = { onTrack(itinerary) })
+                    else Text("Suivi en cours", style = t.bodyStrong, color = c.onHero)
+                    Spacer(Modifier.weight(1f))
+                    ExpandIcon(expanded, c.onHero)
+                }
+                AnimatedVisibility(visible = expanded) {
+                    Surface(
+                        color = c.surface,
+                        contentColor = c.onSurface,
+                        shape = PlanBTheme.shapes.card,
+                        modifier = Modifier.fillMaxWidth().padding(top = space.xxs),
+                    ) {
+                        Column(Modifier.padding(horizontal = space.ml, vertical = space.s)) {
+                            ItineraryDetail(itinerary)
+                            if (!tracked) CatchUpRow(recent, onCatchUp, onOtherDepartures)
+                        }
+                    }
+                }
+            }
+            if (itinerary == null && !tracked) CatchUpRow(recent, onCatchUp, onOtherDepartures)
+            ProblemBanner(shownProblems(plan, hasAlertBanner = alerts.isNotEmpty()))
+        }
+    }
+}
+
+/** Carte d'option : fond `surface`, bord `outlineSoft` (docs/design-system.md). */
+@Composable
+private fun optionCardColors() = CardDefaults.cardColors(containerColor = PlanBTheme.colors.surface, contentColor = PlanBTheme.colors.onSurface)
+
+@Composable
+private fun optionCardBorder() = BorderStroke(1.dp, PlanBTheme.colors.outlineSoft)
+
 /** Chevron « voir le détail » / « replier le détail ». */
 @Composable
-private fun ExpandIcon(expanded: Boolean) {
+private fun ExpandIcon(expanded: Boolean, tint: Color) {
     Icon(
         painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
         contentDescription = if (expanded) "Replier le détail" else "Voir le détail",
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        tint = tint,
     )
 }
 
@@ -387,14 +491,15 @@ private fun ExpandIcon(expanded: Boolean) {
 @Composable
 private fun ProblemBanner(problems: List<String>) {
     if (problems.isEmpty()) return
+    val space = PlanBTheme.spacing
     Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = RoundedCornerShape(8.dp),
+        color = PlanBTheme.colors.dangerContainer,
+        contentColor = PlanBTheme.colors.onDangerContainer,
+        shape = PlanBTheme.shapes.segment,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            problems.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        Column(Modifier.padding(horizontal = space.m, vertical = space.xs), verticalArrangement = Arrangement.spacedBy(space.xxxs)) {
+            problems.forEach { Text(it, style = PlanBTheme.typography.body) }
         }
     }
 }
@@ -408,11 +513,11 @@ private fun CatchUpRow(recent: List<TrackedTrip>, onCatchUp: (TrackedTrip) -> Un
     val latest = recent.firstOrNull() ?: return
     // Grande police : les boutons passent à la ligne au lieu de s'écraser.
     FlowRow(
-        modifier = Modifier.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = PlanBTheme.spacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.s),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Déjà en route ?", style = MaterialTheme.typography.bodyMedium)
+        Text("Déjà en route ?", style = PlanBTheme.typography.body)
         FilledTonalButton(onClick = { onCatchUp(latest) }) { Text(latest.catchUpLabel()) }
         if (recent.size > 1) {
             TextButton(onClick = { onOther(recent) }) { Text("Autre départ") }
@@ -426,11 +531,11 @@ private fun CatchUpRow(recent: List<TrackedTrip>, onCatchUp: (TrackedTrip) -> Un
 private fun OtherDeparturesSheet(trips: List<TrackedTrip>, onPick: (TrackedTrip) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = PlanBTheme.spacing.screen).padding(bottom = PlanBTheme.spacing.xl).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.xxs),
         ) {
-            Text("Déjà en route ? · ${trips.first().option.name}", style = MaterialTheme.typography.titleLarge)
-            Text("Choisis le départ que tu as pris.", style = MaterialTheme.typography.bodyMedium)
+            Text("Déjà en route ? · ${trips.first().option.name}", style = PlanBTheme.typography.screenTitle, color = PlanBTheme.colors.onSurface)
+            Text("Choisis le départ que tu as pris.", style = PlanBTheme.typography.body, color = PlanBTheme.colors.onSurface)
             trips.forEach { trip ->
                 TextButton(onClick = { onPick(trip) }, modifier = Modifier.fillMaxWidth()) {
                     Text(trip.catchUpLine(), modifier = Modifier.fillMaxWidth())
@@ -444,62 +549,25 @@ private fun OtherDeparturesSheet(trips: List<TrackedTrip>, onPick: (TrackedTrip)
 @Composable
 private fun TrackingBanner(tracking: TrackingState, onOpen: () -> Unit) {
     val status = tracking.status
+    val c = PlanBTheme.colors
     Card(
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        shape = PlanBTheme.shapes.card,
+        colors = CardDefaults.cardColors(containerColor = c.tonal, contentColor = c.onTonal),
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(PlanBTheme.spacing.ml), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                OptionTitle(status.trip.option, MaterialTheme.typography.titleSmall, prefix = "Trajet en cours ·")
-                Text(status.notificationTitle(), style = MaterialTheme.typography.bodyMedium)
+                OptionTitle(status.trip.option, PlanBTheme.typography.bodyStrong, prefix = "Trajet en cours ·")
+                Text(status.notificationTitle(), style = PlanBTheme.typography.body)
             }
-            Text("Voir", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text("Voir", style = PlanBTheme.typography.bodyStrong, color = c.link)
         }
     }
 }
 
 /** Espace insécable. */
 private const val NBSP = '\u00A0'
-
-/**
- * Rail vertical d'une étape, façon Google Maps : un rond creux à l'heure de l'étape, puis jusqu'au rond suivant une
- * barre pleine à la couleur de la ligne (train) ou des pointillés gris (marche, correspondance, attente). Grisé pour
- * une étape passée du suivi. Le rond est centré sur la première ligne de texte, quelle que soit la taille de police.
- */
-@Composable
-private fun TimelineRail(step: TimelineStep, past: Boolean, isLast: Boolean, gapBelow: Dp) {
-    val visuals = LocalLineVisuals.current
-    val outline = MaterialTheme.colorScheme.outline
-    val lineColor = when {
-        past -> outline
-        else -> step.lineRef?.let { visuals.color(it)?.toColorOrNull() } ?: MaterialTheme.colorScheme.primary
-    }
-    val dots = if (past) outline else MaterialTheme.colorScheme.onSurfaceVariant
-    val ring = if (past) outline else MaterialTheme.colorScheme.onSurface
-    val firstLine = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
-    Canvas(Modifier.width(24.dp).fillMaxHeight()) {
-        val cx = size.width / 2
-        val cy = firstLine.toPx() / 2
-        val radius = 5.dp.toPx()
-        if (!isLast) {
-            val start = cy + radius
-            // Jusqu'au haut du rond de l'étape suivante (même position dans sa ligne), espace entre les lignes compris.
-            val end = size.height + gapBelow.toPx() + cy - radius
-            if (step.kind == StepKind.RIDE) {
-                drawLine(lineColor, Offset(cx, start), Offset(cx, end), strokeWidth = 6.dp.toPx())
-            } else {
-                val spacing = 7.dp.toPx()
-                var y = start + spacing / 2
-                while (y < end - 1.dp.toPx()) {
-                    drawCircle(dots, radius = 2.dp.toPx(), center = Offset(cx, y))
-                    y += spacing
-                }
-            }
-        }
-        drawCircle(ring, radius = radius, center = Offset(cx, cy), style = Stroke(width = 2.5.dp.toPx()))
-    }
-}
 
 internal const val TRACK_LABEL = "Suivre ce trajet"
 
@@ -511,19 +579,20 @@ internal const val TRACK_LABEL = "Suivre ce trajet"
 private fun StatusBadge(status: PlanStatus) {
     when (status) {
         PlanStatus.OK -> Unit
-        PlanStatus.DEGRADED -> Text("~ estimé", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-        PlanStatus.IMPOSSIBLE -> Text("impossible", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+        PlanStatus.DEGRADED -> Text("~ estimé", color = PlanBTheme.colors.onSurfaceMuted, style = PlanBTheme.typography.detail)
+        PlanStatus.IMPOSSIBLE -> Text("impossible", color = PlanBTheme.colors.danger, style = PlanBTheme.typography.bodyStrong)
     }
 }
 
 /** Détail dépliable d'un itinéraire : récapitulatif des temps puis chronologie étape par étape. */
 @Composable
 private fun ItineraryDetail(it: Itinerary) {
-    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val space = PlanBTheme.spacing
+    Column(Modifier.padding(top = space.xs), verticalArrangement = Arrangement.spacedBy(space.xs)) {
         DurationSummary(it)
-        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        HorizontalDivider(Modifier.padding(vertical = space.xxs), color = PlanBTheme.colors.outlineSoft)
         val steps = it.timeline()
-        steps.forEachIndexed { i, step -> TimelineRow(step, isLast = i == steps.lastIndex, gapBelow = 6.dp) }
+        steps.forEachIndexed { i, step -> TimelineRow(step, isLast = i == steps.lastIndex, gapBelow = space.xs) }
     }
 }
 
@@ -539,8 +608,8 @@ private fun DurationSummary(it: Itinerary) {
     )
     val cell = @Composable { label: String, d: java.time.Duration, modifier: Modifier ->
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(d.pretty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.labelSmall)
+            Text(d.pretty(), style = PlanBTheme.typography.bodyStrong, color = PlanBTheme.colors.onSurface)
+            Text(label, style = PlanBTheme.typography.detail, color = PlanBTheme.colors.onSurfaceMuted)
         }
     }
     if (!isLargeFont()) {
@@ -549,7 +618,7 @@ private fun DurationSummary(it: Itinerary) {
         }
     } else {
         // Grande police : 4 colonnes ne tiennent plus (« Correspondance » coupé lettre par lettre), grille 2 × 2.
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.xs)) {
             parts.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth()) { pair.forEach { (label, d) -> cell(label, d, Modifier.weight(1f)) } }
             }
@@ -572,57 +641,64 @@ internal fun TimelineRow(
     /** Espace laissé par la liste sous cette ligne : le trait le franchit pour rejoindre le rond suivant. */
     gapBelow: Dp = 0.dp,
 ) {
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
     val color = when {
-        past -> MaterialTheme.colorScheme.outline
+        past -> c.onSurfaceMuted
         else -> when (step.kind) {
-            StepKind.RIDE -> MaterialTheme.colorScheme.primary
-            StepKind.TRANSFER, StepKind.WAIT -> MaterialTheme.colorScheme.tertiary
-            StepKind.WALK -> MaterialTheme.colorScheme.onSurfaceVariant
-            StepKind.ARRIVAL -> MaterialTheme.colorScheme.onSurface
+            StepKind.RIDE, StepKind.ARRIVAL -> c.onSurface
+            StepKind.TRANSFER, StepKind.WAIT -> c.transfer
+            StepKind.WALK -> c.onSurfaceMuted
         }
     }
     // Étape en cours (suivi) : fond surligné dessiné autour de la ligne, sans la décaler (le rail reste aligné).
-    val highlight = MaterialTheme.colorScheme.secondaryContainer
+    val highlight = c.tonal
+    val highlightShape = PlanBTheme.shapes.segment
     val rowModifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).let { m ->
         if (!current) m else m.drawBehind {
-            val inset = 4.dp.toPx()
-            drawRoundRect(
-                highlight,
-                topLeft = Offset(-inset, -inset),
-                size = Size(size.width + 2 * inset, size.height + 2 * inset),
-                cornerRadius = CornerRadius(8.dp.toPx()),
-            )
+            val inset = space.xxs.toPx()
+            val box = Size(size.width + 2 * inset, size.height + 2 * inset)
+            val radius = highlightShape.topStart.toPx(box, this)
+            drawRoundRect(highlight, topLeft = Offset(-inset, -inset), size = box, cornerRadius = CornerRadius(radius))
         }
     }
-    // Colonne d'heure : 52 dp, élargie si « 00:00 » n'y tient pas (grande police), même largeur sur chaque ligne.
-    val timeStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+    // Colonne d'heure : largeur minimale du design system, élargie si « 00:00 » n'y tient pas (grande police).
+    val timeStyle = t.bodyStrong
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val minTime = TimelineDefaults.TimeColumnMinWidth
     val timeWidth = remember(timeStyle, density) {
-        maxOf(52.dp, with(density) { measurer.measure("00:00", timeStyle).size.width.toDp() } + 8.dp)
+        maxOf(minTime, with(density) { measurer.measure("00:00", timeStyle).size.width.toDp() } + space.s)
     }
+    val lineColor = step.lineRef?.let { LocalLineVisuals.current.color(it)?.toColorOrNull() } ?: c.onSurfaceMuted
     Row(rowModifier) {
         Column(Modifier.width(timeWidth)) {
-            Text(
-                step.time.hhmm(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (past) MaterialTheme.colorScheme.outline else Color.Unspecified,
-            )
+            Text(step.time.hhmm(), style = timeStyle, color = if (past) c.onSurfaceMuted else c.onSurface)
             plannedTime?.let {
-                Text(
-                    it.hhmm(),
-                    style = MaterialTheme.typography.bodySmall,
-                    textDecoration = TextDecoration.LineThrough,
-                    color = MaterialTheme.colorScheme.outline,
-                )
+                Text(it.hhmm(), style = t.detail, textDecoration = TextDecoration.LineThrough, color = c.onSurfaceMuted)
             }
         }
-        TimelineRail(step, past, isLast, gapBelow)
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            val titleStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, color = color)
+        TimelineRail(
+            link = when {
+                isLast -> RailLink.None
+                step.kind == StepKind.RIDE -> RailLink.Line
+                else -> RailLink.Dots
+            },
+            lineColor = if (past) c.outline else lineColor,
+            dotColor = if (past) c.outline else c.walk,
+            ringColor = when {
+                past -> c.outline
+                step.kind == StepKind.ARRIVAL -> c.arrival
+                else -> c.onSurface
+            },
+            firstLineHeight = with(density) { timeStyle.lineHeight.toDp() },
+            gapBelow = gapBelow,
+        )
+        Column(Modifier.weight(1f).padding(start = space.xxs)) {
+            val titleStyle = t.bodyStrong.copy(color = color)
             val duration = step.duration?.let { " · ${it.pretty().replace(' ', NBSP)}" }.orEmpty()   // « 5 min » jamais coupé
-            // Train : logo de la ligne (« [13] · 7 min »), ou pastille à sa couleur (V, TER), comme dans les titres.
+            // Train : picto de la ligne (« [13] · 7 min »), comme dans les titres.
             val lineRef = step.lineRef
             if (lineRef != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -633,8 +709,10 @@ internal fun TimelineRow(
                 Text(step.title + duration, style = titleStyle)
             }
             step.detail?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = if (past) MaterialTheme.colorScheme.outline else Color.Unspecified)
+                Text(it, style = t.detail, color = if (past) c.onSurfaceMuted else c.onSurface)
             }
+            // « Plan B · Suivant à 08:46 (+10 min) » : badge du design system.
+            step.planB?.let { PlanBFallback(it, Modifier.padding(top = space.xxs)) }
         }
     }
 }

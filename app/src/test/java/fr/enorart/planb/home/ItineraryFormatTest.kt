@@ -92,8 +92,10 @@ class ItineraryFormatTest {
             rerD.copy(next = NextDeparture(at("08:37:30"), estimated = true)).missedText(),
         )
         val rides = itinerary.timeline().filter { it.kind == StepKind.RIDE }
-        assertEquals(true, rides[0].detail!!.endsWith(itinerary.rideLegs[0].missedText()))   // premier train aussi
-        assertEquals(true, rides[1].detail!!.endsWith(rerD.missedText()))
+        assertEquals(itinerary.rideLegs[0].planBText(), rides[0].planB)   // premier train aussi
+        assertEquals("Aucun autre départ connu", rides[1].planB)
+        assertEquals("Suivant à 08:45 (+12 min)", rerD.copy(next = NextDeparture(at("08:45:10"), estimated = false)).planBText())
+        assertEquals(false, rides[1].detail!!.contains("Aucun autre"))   // plus dans le détail : badge « Plan B » à part
     }
 
     @Test

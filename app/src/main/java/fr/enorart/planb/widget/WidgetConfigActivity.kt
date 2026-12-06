@@ -37,6 +37,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -133,6 +134,11 @@ private fun WidgetConfigScreen(
         Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    // Même fond que l'écran : pas de bandeau séparé en haut.
+                    containerColor = PlanBTheme.colors.background,
+                    scrolledContainerColor = PlanBTheme.colors.background,
+                ),
                 title = { Text("Widget Plan B") },
                 navigationIcon = {
                     IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Retour sans enregistrer") }

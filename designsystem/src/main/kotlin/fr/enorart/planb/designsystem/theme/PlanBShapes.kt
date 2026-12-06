@@ -20,10 +20,12 @@ data class PlanBShapes(
 /** Espacements. Ne pas inventer d'autres valeurs : en ajouter une ici si besoin. */
 @Immutable
 data class PlanBSpacing(
+    val xxxs: Dp = 2.dp,      // écart entre deux lignes de texte d'un même bloc
     val xxs: Dp = 4.dp,
     val xs: Dp = 6.dp,
     val s: Dp = 8.dp,
     val m: Dp = 10.dp,
+    val ml: Dp = 12.dp,       // entre les cartes d'une liste, intérieur d'une carte d'option
     val l: Dp = 14.dp,
     val screen: Dp = 16.dp,   // marge latérale des écrans
     val heroPadding: Dp = 18.dp,

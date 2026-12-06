@@ -57,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -87,6 +88,7 @@ import fr.enorart.planb.tracking.TrackingScreen
 import fr.enorart.planb.tracking.TripTrackingService
 import fr.enorart.planb.settings.createRequest
 import fr.enorart.planb.ui.createLabel
+import fr.enorart.planb.designsystem.component.PlanBLogotype
 import fr.enorart.planb.designsystem.theme.PlanBTheme
 import fr.enorart.planb.widget.WidgetHintCard
 import fr.enorart.planb.widget.WidgetsSection
@@ -285,7 +287,15 @@ private fun PlanBApp(container: AppContainer) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(if (showingTrip) "Trajet en cours" else screen.title()) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    // Même fond que l'écran : pas de bandeau séparé en haut.
+                    containerColor = PlanBTheme.colors.background,
+                    scrolledContainerColor = PlanBTheme.colors.background,
+                ),
+                title = {
+                    // Accueil : logotype du design system (seul écran où il apparaît) ; ailleurs, titre en texte.
+                    if (screen == Screen.Home && !showingTrip) PlanBLogotype() else Text(if (showingTrip) "Trajet en cours" else screen.title())
+                },
                 navigationIcon = {
                     // Les onglets n'ont pas de flèche : on y revient par la barre du bas.
                     if (!screen.isRoot) {

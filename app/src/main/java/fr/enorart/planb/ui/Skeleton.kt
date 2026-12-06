@@ -26,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import fr.enorart.planb.designsystem.theme.PlanBTheme
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -77,8 +78,10 @@ fun Bone(width: Dp? = null, height: Dp = 14.dp, modifier: Modifier = Modifier, s
 /** Squelette d'une carte d'option (accueil, « Mes trajets ») : titre, grande ligne, ligne secondaire. */
 @Composable
 fun CardBones(hero: Boolean = false) {
-    val colors = if (hero) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors()
-    Card(Modifier.fillMaxWidth(), colors = colors) {
+    // Même fond et même forme que la carte qu'il annonce (héros ou option, docs/design-system.md).
+    val colors = CardDefaults.cardColors(containerColor = if (hero) PlanBTheme.colors.hero else PlanBTheme.colors.surface)
+    val shape = if (hero) PlanBTheme.shapes.hero else PlanBTheme.shapes.card
+    Card(Modifier.fillMaxWidth(), shape = shape, colors = colors) {
         Column(Modifier.padding(if (hero) 16.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (hero) {
                 Bone(width = 200.dp, height = 32.dp)

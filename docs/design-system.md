@@ -47,6 +47,7 @@ ce document), puis l'utiliser.
 | `segmentSelected` / `onSegmentSelected` | segment choisi (Aller) | blanc / `#2A3AB8` | `#FF6B35` / `#141833` |
 | `planBBadge` / `onPlanBBadge` | badge « Plan B » | `#ECEEFB` / `#1D2770` | `#262E66` / blanc |
 | `onTime` / `onTimeContainer` | « à l'heure » | `#14703C` / `#E3F6EA` | `#5BD48C` / `#141833` |
+| `late` / `lateContainer` | « 3 min de retard » | `#9A4A00` / `#FFE9D9` | `#FFB870` / `#141833` |
 | `warning` | icône info trafic | `#E4521C` | `#FF9A6E` |
 | `danger` / `onDanger` | erreur, suppression, « impossible » | `#BA1A1A` / blanc | `#FFB4AB` / `#690005` |
 | `dangerContainer` / `onDangerContainer` | bandeau d'erreur | `#FFDAD6` / `#410002` | `#93000A` / `#FFDAD6` |
@@ -73,6 +74,8 @@ dialogues, interrupteurs, barre de navigation…) :
 Un écran ne lit pas `MaterialTheme.colorScheme` quand un rôle Plan B existe : cette correspondance ne sert qu'aux
 composants Material et aux écrans pas encore migrés.
 
+La barre du haut (`TopAppBar`) prend `background` et non `surface` : elle se fond dans l'écran, sans bandeau séparé.
+
 Les mêmes valeurs existent en ressources XML (`res/values/planb_colors.xml` et `values-night`) pour
 les logos et les widgets RemoteViews.
 
@@ -96,7 +99,8 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 
 - Rayons (`PlanBTheme.shapes`) : `hero` 22, `card` 18, `segmentTrack` 14, `segment` 10, `pill` 50 %,
   `linePictoSquare` 6, `widget` 26.
-- Espacements (`PlanBTheme.spacing`) : 4 · 6 · 8 · 10 · 14 · 16 (marge d'écran) · 18 (intérieur héros) · 24.
+- Espacements (`PlanBTheme.spacing`) : 2 (`xxxs`, lignes d'un même bloc) · 4 · 6 · 8 · 10 · 12 (`ml`, entre les
+  cartes d'une liste, intérieur d'une carte d'option) · 14 · 16 (marge d'écran) · 18 (intérieur héros) · 24.
 - Zone tactile minimale : `spacing.touchTarget` (44 dp).
 
 ## 6. Composants (`fr.enorart.planb.designsystem.component`)
@@ -106,7 +110,8 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 | `PlanBLogotype()` | logotype « Plan B » — **en-tête de l'écran d'accueil uniquement** |
 | `PlanBMark()` | le B seul, sans fond (« À propos », états vides) |
 | `PlanBBadge()` / `PlanBFallback(text)` | badge texte « Plan B » + horaire de secours d'un segment |
-| `LinePill(code, style)` | picto de ligne (rond métro, carré RER/Transilien, barres tram) |
+| `LinePill(code, style)` | picto de ligne (rond métro, carré RER/Transilien, barres tram ; le texte du tram prend la couleur du contenu autour) |
+| `TimelineRail(link, …)` / `TimelineDefaults` | rail vertical de la chronologie (rond, barre de ligne ou pointillés), colonne d'heure |
 | `HeroCard { … }` / `HeroAction(text, onClick)` | carte du meilleur trajet, avec le B en filigrane |
 
 Avant de créer un composant dans un écran, vérifier s'il existe ici. Un élément réutilisé dans

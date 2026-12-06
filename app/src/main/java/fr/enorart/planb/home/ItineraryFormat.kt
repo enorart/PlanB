@@ -43,11 +43,14 @@ internal fun Itinerary.shownBreakdown(): ShownBreakdown {
  * Train raté (premier train ou correspondance) : « Suivant à 08:46 (+10 min) ». Permet de juger la prise de
  * risque d'une marge courte. Départ estimé par fréquence : « au plus tard ».
  */
-internal fun Leg.RideLeg.missedText(): String {
+internal fun Leg.RideLeg.missedText(): String = if (next == null) planBText() else "Plan B : ${planBText()}"
+
+/** Texte du Plan B sans le préfixe (l'écran le précède du badge « Plan B ») : « Suivant à 08:46 (+10 min) ». */
+internal fun Leg.RideLeg.planBText(): String {
     val next = next ?: return "Aucun autre départ connu"
     val gap = clockDuration(departure, next.departure).pretty()
     val at = if (next.estimated) "au plus tard à" else "à"
-    return "Plan B : Suivant $at ${next.departure.hhmm()} (+$gap)"
+    return "Suivant $at ${next.departure.hhmm()} (+$gap)"
 }
 
 // Chronologie : une ligne par étape (marche, correspondance attente comprise, attente avant le premier train, trajet).
@@ -62,6 +65,8 @@ internal data class TimelineStep(
     val detail: String?,
     /** Trajet en train : identifiant PRIM de la ligne, pour afficher son logo à la place de [title]. */
     val lineRef: String? = null,
+    /** Train : départ suivant si on rate celui-ci (« Suivant à 08:46 (+10 min) »), affiché avec le badge « Plan B ». */
+    val planB: String? = null,
 )
 
 /** [planB] : afficher « Plan B : Suivant à … » sous ce train (le suivi le masque pour un train déjà parti). */
@@ -107,9 +112,9 @@ internal fun Itinerary.timeline(planB: (Leg.RideLeg) -> Boolean = { true }): Lis
                     } else if (leg.arrivalSource == ArrivalSource.ESTIMATED) {
                         append("\nArrivée estimée (hors temps réel)")
                     }
-                    if (!leg.staysOnBoard && planB(leg)) append("\n${leg.missedText()}")
                 }
-                add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail, leg.segment.lineRef))
+                val fallback = if (!leg.staysOnBoard && planB(leg)) leg.planBText() else null
+                add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail, leg.segment.lineRef, fallback))
             }
         }
     }

@@ -10,6 +10,7 @@ import fr.enorart.planb.core.model.TripChange
 import fr.enorart.planb.core.model.Visit
 import fr.enorart.planb.home.StepKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -210,12 +211,12 @@ class TrackingFormatTest {
 
     @Test
     fun `plan B - jamais sous un train deja parti`() {
-        fun rides(now: String) = status(now).trackedTimeline(t(now)).filter { it.step.kind == StepKind.RIDE }.map { it.step.detail!! }
+        fun rides(now: String) = status(now).trackedTimeline(t(now)).filter { it.step.kind == StepKind.RIDE }.map { it.step.planB }
         val before = rides("07:46")
-        assertTrue(before[0].endsWith("Aucun autre départ connu"))   // t1 seul connu : vrai avant le départ
-        assertTrue(before[1].endsWith("Plan B : Suivant à 09:46 (+10 min)"))
+        assertEquals("Aucun autre départ connu", before[0])   // t1 seul connu : vrai avant le départ
+        assertEquals("Suivant à 09:46 (+10 min)", before[1])
         val onBoard = rides("08:10")
-        assertFalse(onBoard[0].contains("Aucun autre") || onBoard[0].contains("Plan B"))   // t1 parti
-        assertTrue(onBoard[1].contains("Plan B"))
+        assertNull(onBoard[0])   // t1 parti
+        assertNotNull(onBoard[1])
     }
 }

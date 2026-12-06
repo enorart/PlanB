@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,7 +48,8 @@ data class LineStyle(val background: Color, val content: Color, val shape: LineS
  */
 @Composable
 fun LinePill(code: String, style: LineStyle, modifier: Modifier = Modifier, size: Dp = 24.dp) {
-    val textColor = if (style.content == Color.Unspecified) PlanBTheme.colors.onSurface else style.content
+    // Tram (barres, sans fond) : le texte prend la couleur du contenu autour (lisible sur une carte comme sur le héros).
+    val textColor = if (style.content == Color.Unspecified) LocalContentColor.current else style.content
     val base = modifier
         .height(size)
         .defaultMinSize(minWidth = size)
