@@ -1,5 +1,9 @@
 package fr.enorart.planb.home
 
+import fr.enorart.planb.designsystem.component.PlanBBottomSheet
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.heading
+import java.util.Locale
 import fr.enorart.planb.designsystem.component.PlanBTrafficInfoChip
 import fr.enorart.planb.designsystem.theme.PlanBTheme
 import fr.enorart.planb.R
@@ -9,15 +13,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,30 +102,18 @@ internal fun TrafficInfoButton(count: Int, failedLines: List<String>, loading: B
     }
 }
 
-/** Détail : titre, plages, lignes et options concernées, texte complet. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Tiroir de détail ([PlanBBottomSheet]) : alertes regroupées par type, titre, plages, lignes et options, texte complet. */
 @Composable
 internal fun AlertSheet(content: AlertSheetContent, optionNames: Map<String, String>, now: Instant, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(content.title, style = MaterialTheme.typography.titleLarge)
-            // Regroupées par type, du plus grave au plus prévisible ; groupes vides masqués.
-            val groups = content.alerts.groupBy { it.kind }
-            AlertKind.entries.filter { it in groups }.forEach { kind ->
-                val alerts = groups.getValue(kind)
-                KindHeader(kind, alerts.size, Modifier.padding(top = 8.dp))
-                alerts.forEachIndexed { index, alert ->
-                    if (index > 0) HorizontalDivider()
-                    AlertDetail(alert, optionNames, now, content.onRouteIds?.let { alert.disruption.id in it })
-                }
+    PlanBBottomSheet(onDismiss = onDismiss, title = content.title) {
+        // Regroupées par type, du plus grave au plus prévisible ; groupes vides masqués.
+        val groups = content.alerts.groupBy { it.kind }
+        AlertKind.entries.filter { it in groups }.forEach { kind ->
+            val alerts = groups.getValue(kind)
+            KindHeader(kind, alerts.size, Modifier.padding(top = PlanBTheme.spacing.s))
+            alerts.forEachIndexed { index, alert ->
+                if (index > 0) HorizontalDivider(color = PlanBTheme.colors.outlineSoft)
+                AlertDetail(alert, optionNames, now, content.onRouteIds?.let { alert.disruption.id in it })
             }
         }
     }
@@ -134,51 +121,62 @@ internal fun AlertSheet(content: AlertSheetContent, optionNames: Map<String, Str
 
 @Composable
 private fun AlertDetail(alert: Alert, optionNames: Map<String, String>, now: Instant, onRoute: Boolean? = null) {
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
     val d = alert.disruption
     val withLogos = alert.lineRefs.isNotEmpty() && alert.lineRefs.size == alert.lineLabels.size
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-        val titleColor = if (d.effect == DisruptionEffect.NO_SERVICE) MaterialTheme.colorScheme.error else Color.Unspecified
+    Column(verticalArrangement = Arrangement.spacedBy(space.xxs)) {
+        val titleColor = if (d.effect == DisruptionEffect.NO_SERVICE) c.danger else c.onSurface
         if (withLogos) {
             // Titre précédé des logos des lignes ; « RER D : » en tête du titre devient le logo.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    alert.lineRefs.zip(alert.lineLabels).forEach { (ref, label) -> LineBadge(ref, label, height = badgeHeight(titleStyle)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(space.xxs), modifier = Modifier.padding(top = space.xxxs)) {
+                    alert.lineRefs.zip(alert.lineLabels).forEach { (ref, label) -> LineBadge(ref, label, height = badgeHeight(t.bodyStrong)) }
                 }
-                Text(titleWithoutLine(d.title, alert.lineLabels), style = titleStyle, color = titleColor, modifier = Modifier.weight(1f))
+                Text(titleWithoutLine(d.title, alert.lineLabels), style = t.bodyStrong, color = titleColor, modifier = Modifier.weight(1f))
             }
         } else {
-            Text(d.title, style = titleStyle, color = titleColor)
+            Text(d.title, style = t.bodyStrong, color = titleColor)
         }
         periodsText(d.periods, now).takeIf { it.isNotEmpty() }?.let {
-            Text(it.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(it.replaceFirstChar(Char::uppercase), style = t.detail, color = c.onSurface)
         }
         // Lignes déjà dans le titre (logos) : il ne reste que les options touchées.
-        // Tiroir de toute l'info trafic : touche-t-elle le trajet, ou seulement une de tes lignes ?
+        // Tiroir de toute l'info trafic : touche-t-elle le trajet (pastille), ou seulement une de tes lignes ?
         onRoute?.let {
-            Text(
-                if (it) "Sur ton trajet" else "Sur tes lignes",
-                style = MaterialTheme.typography.labelLarge,
-                color = if (it) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (it) {
+                Text(
+                    "Sur ton trajet",
+                    style = t.detail,
+                    color = c.onTonal,
+                    modifier = Modifier
+                        .background(c.tonal, PlanBTheme.shapes.pill)
+                        .padding(horizontal = space.s, vertical = space.xxxs),
+                )
+            } else {
+                Text("Sur tes lignes", style = t.detail, color = c.onSurfaceMuted)
+            }
         }
         val concerned = concernedText(if (withLogos) emptyList() else alert.lineLabels, alert.optionIds.mapNotNull(optionNames::get))
         if (concerned.isNotBlank()) {
-            Text(concerned, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(concerned, style = t.detail, color = c.onSurfaceMuted)
         }
-        d.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        d.message?.let { Text(it, style = t.body, color = c.onSurface) }
     }
 }
 
-/** En-tête d'un groupe du tiroir : icône du type et libellé, ex. « Perturbations · 2 ». */
+/** En-tête d'un groupe du tiroir : icône du type et surtitre, ex. « PERTURBATIONS · 2 ». */
 @Composable
 private fun KindHeader(kind: AlertKind, count: Int, modifier: Modifier = Modifier) {
-    val color = if (kind == AlertKind.INTERRUPTION) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val color = if (kind == AlertKind.INTERRUPTION) c.danger else c.onSurfaceMuted
+    Row(modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
         // À la taille du texte : grandit avec la police du téléphone.
-        Icon(painterResource(kind.icon), contentDescription = null, tint = color, modifier = Modifier.size(badgeHeight(MaterialTheme.typography.titleSmall)))
-        Spacer(Modifier.width(8.dp))
-        Text("${kind.label(count)} · $count", style = MaterialTheme.typography.titleSmall, color = color)
+        Icon(painterResource(kind.icon), contentDescription = null, tint = color, modifier = Modifier.size(badgeHeight(t.bodyStrong)))
+        Spacer(Modifier.width(PlanBTheme.spacing.s))
+        Text("${kind.label(count)} · $count".uppercase(Locale.FRENCH), style = t.overline, color = color)
     }
 }
 
