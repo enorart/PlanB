@@ -5,7 +5,7 @@
   Configuration facultative et modifiable (Android 12+) : le widget se pose directement, appui long → Modifier.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:configure="com.example.planb.widget.WidgetConfigActivity"
+    android:configure="fr.enorart.planb.widget.WidgetConfigActivity"
     android:description="@string/widget_description"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="160dp"
