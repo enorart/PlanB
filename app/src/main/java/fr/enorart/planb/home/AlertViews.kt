@@ -1,5 +1,7 @@
 package fr.enorart.planb.home
 
+import fr.enorart.planb.designsystem.component.PlanBTrafficInfoChip
+import fr.enorart.planb.designsystem.theme.PlanBTheme
 import fr.enorart.planb.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -88,20 +89,15 @@ internal const val TRAFFIC_INFO_TITLE = "Info trafic"
  * Masqué sans alerte ; les lignes dont l'info n'a pas pu être lue sont signalées dessous.
  */
 @Composable
-internal fun TrafficInfoButton(count: Int, failedLines: List<String>, onClick: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (count > 0) {
-            AssistChip(
-                onClick = onClick,
-                label = { Text("$TRAFFIC_INFO_TITLE ($count)") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
-            )
-        }
+internal fun TrafficInfoButton(count: Int, failedLines: List<String>, loading: Boolean = false, onClick: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.xxs)) {
+        // Sans perturbation, pas de puce (seul le message « indisponible » peut rester).
+        if (count > 0) PlanBTrafficInfoChip(count = count, onClick = onClick, loading = loading)
         if (failedLines.isNotEmpty()) {
             Text(
                 "Info trafic indisponible : ${failedLines.joinToString(", ")}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = PlanBTheme.typography.detail,
+                color = PlanBTheme.colors.onSurfaceMuted,
             )
         }
     }

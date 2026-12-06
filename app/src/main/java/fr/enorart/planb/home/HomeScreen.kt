@@ -224,13 +224,14 @@ private fun HomeContent(
                 }
             }
         }
-        // Toute l'info trafic du déplacement, juste sous « Partir à » : un seul bouton, masqué s'il n'y a rien. Les
+        // Toute l'info trafic du déplacement, juste sous « Partir à » : une seule puce, masquée sans perturbation. Les
         // bandeaux des options restent (ce qui touche leur parcours).
         if (alerts.all.isNotEmpty() || alerts.failedLines.isNotEmpty()) {
             item {
                 TrafficInfoButton(
                     count = alerts.all.size,
                     failedLines = alerts.failedLines,
+                    loading = state.loading,
                     onClick = { sheet = AlertSheetContent(TRAFFIC_INFO_TITLE, alerts.all, alerts.onRouteIds) },
                 )
             }

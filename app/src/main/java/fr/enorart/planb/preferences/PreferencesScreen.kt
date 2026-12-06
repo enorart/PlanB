@@ -1,5 +1,6 @@
 package fr.enorart.planb.preferences
 
+import fr.enorart.planb.designsystem.R as DesignR
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import fr.enorart.planb.R
 import fr.enorart.planb.designsystem.component.PlanBCard
 import fr.enorart.planb.designsystem.component.PlanBConfirmDialog
 import fr.enorart.planb.designsystem.component.PlanBTextButton
@@ -65,7 +65,7 @@ fun PreferencesScreen(
                     Text("Clé API PRIM", style = t.screenTitle, modifier = Modifier.weight(1f))
                     if (usageSheet != null) {
                         IconButton(onClick = { showUsage = true }) {
-                            Icon(painterResource(R.drawable.ic_info), contentDescription = "Utilisation de ta clé", tint = c.link)
+                            Icon(painterResource(DesignR.drawable.ic_info), contentDescription = "Utilisation de ta clé", tint = c.link)
                         }
                     }
                 }

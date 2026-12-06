@@ -94,6 +94,7 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 | `detail` | chronologie, mise à jour | 13,5 sp, 400 |
 | `overline` | « MEILLEUR TRAJET », « AUTRES OPTIONS » (en capitales) | 13 sp, 700, interlettrage 0,06 em |
 | `badge` | badges, pictos de lignes | 12 sp, 800 |
+| `chip` | puces d'action (« Info trafic (2) ») | 14 sp, 600, chiffres fixes |
 
 ## 5. Formes et espacements
 
@@ -124,6 +125,7 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 | `PlanBConfirmDialog(title, text, confirmLabel, …)` | dialogue de confirmation ; `destructive` met la confirmation en `danger` |
 | `PlanBSectionLabel(text)` | surtitre de section en capitales (`overline`, `onSurfaceMuted`) |
 | `PlanBStepNumber(number)` | pastille ronde d'une étape numérotée (clé PRIM) |
+| `PlanBTrafficInfoChip(count, onClick, loading)` | puce « Info trafic » de l'écran Départs : pilule `surface`, bord `outline` 1,5 dp, 40 dp de haut (zone tactile 48 dp), marge `spacing.l` (14), écart icône-texte `spacing.s` (8), icône (i) 18 dp, texte `chip` en `onSurface`. `count` > 0 : « Info trafic (n) », icône `warning` ; `count` = 0 : « Info trafic », icône `onSurfaceMuted` (état prévu par le composant ; l'écran Départs masque la puce sans perturbation) ; `loading` : indicateur 16 dp à la place de l'icône. TalkBack : « Info trafic, n perturbations », bouton |
 
 Avant de créer un composant dans un écran, vérifier s'il existe ici. Un élément réutilisé dans
 deux écrans ou plus **doit** devenir un composant de `:designsystem`, avec une `@Preview` en clair
