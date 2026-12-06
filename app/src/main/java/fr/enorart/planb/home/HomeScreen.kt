@@ -184,7 +184,7 @@ private fun HomeContent(
             if (state.journeys.size > 1) JourneySelector(state.journeys, journey, onSelectJourney)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Action secondaire (rôle « tonal ») : l'action principale de l'écran est « Suivre ce trajet ».
-                PlanBTonalButton("Rafraîchir", onClick = onRefresh, enabled = !state.loading)
+                PlanBTonalButton("Rafraîchir", onClick = onRefresh, enabled = !state.loading, icon = painterResource(R.drawable.ic_refresh))
                 Spacer(Modifier.width(space.ml))
                 state.fetchedAt?.let { Text(updatedText(it, clock), style = t.detail, color = c.onSurfaceMuted) }
             }
@@ -399,7 +399,7 @@ private fun HeroOptionCard(
                 OptionTitle(plan.option, t.bodyStrong, prefix = "via")
                 Text(
                     "Arrivée ${itinerary.arrival.hhmm()} · ${itinerary.shownDuration.pretty()}" +
-                        if (itinerary.isEstimated) " · en partie estimé" else "",
+                        if (itinerary.isEstimated) " · ~ estimé" else "",   // même mention que les cartes d'options
                     style = t.detail,
                     color = c.onHeroMuted,
                 )
