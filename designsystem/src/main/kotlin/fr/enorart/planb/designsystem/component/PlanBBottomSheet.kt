@@ -3,6 +3,9 @@ package fr.enorart.planb.designsystem.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,7 +29,8 @@ import fr.enorart.planb.designsystem.theme.PlanBTheme
 /**
  * Tiroir du bas Plan B : fond `surface`, angles du haut au rayon `hero`, poignée `outline`, titre `screenTitle`.
  * Le contenu défile, avec la marge d'écran sur les côtés et `spacing.xl` en bas (au-dessus de la barre de gestes).
- * [spacing] : écart entre les éléments du contenu.
+ * [spacing] : écart entre les éléments du contenu. [footer] : actions fixées en bas, hors défilement (ex. « Annuler » /
+ * « Valider »), espacées de `spacing.ml`. Le tiroir remonte au-dessus du clavier.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,6 +40,7 @@ fun PlanBBottomSheet(
     modifier: Modifier = Modifier,
     skipPartiallyExpanded: Boolean = false,
     spacing: Dp = PlanBTheme.spacing.ml,
+    footer: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = PlanBTheme.colors
@@ -49,19 +54,27 @@ fun PlanBBottomSheet(
         shape = PlanBTheme.shapes.hero.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
         dragHandle = { BottomSheetDefaults.DragHandle(color = c.outline) },
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                // remember, pas rememberScrollState : la position n'est pas restaurée après un changement de thème
-                // ou une rotation, chaque ouverture repart du titre.
-                .verticalScroll(remember { ScrollState(0) })
-                .padding(horizontal = space.screen)
-                .padding(bottom = space.xl)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(spacing),
-        ) {
-            title?.let { Text(it, style = PlanBTheme.typography.screenTitle, modifier = Modifier.semantics { heading() }) }
-            content()
+        Column(Modifier.fillMaxWidth().imePadding()) {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    // remember, pas rememberScrollState : la position n'est pas restaurée après un changement de thème
+                    // ou une rotation, chaque ouverture repart du titre.
+                    .verticalScroll(remember { ScrollState(0) })
+                    .padding(horizontal = space.screen)
+                    .then(if (footer == null) Modifier.padding(bottom = space.xl).navigationBarsPadding() else Modifier),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                title?.let { Text(it, style = PlanBTheme.typography.screenTitle, modifier = Modifier.semantics { heading() }) }
+                content()
+            }
+            footer?.let {
+                Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = space.screen, vertical = space.ml),
+                    horizontalArrangement = Arrangement.spacedBy(space.ml),
+                    content = it,
+                )
+            }
         }
     }
 }

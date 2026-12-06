@@ -1,5 +1,6 @@
 package fr.enorart.planb.settings
 
+import fr.enorart.planb.designsystem.component.PlanBBottomSheet
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
@@ -7,19 +8,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -229,65 +225,52 @@ private fun RideCard(
  * Choix d'un train (ajout ou modification) dans un tiroir : ligne, puis gare de montée, puis gare de descente.
  * « Annuler » et « Valider » restent en bas, à la place de « Enregistrer » ; « Valider » vérifie le train (1 appel).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
     val picker = state.picker ?: return
-    val c = PlanBTheme.colors
     val t = PlanBTheme.typography
     val space = PlanBTheme.spacing
-    ModalBottomSheet(
-        onDismissRequest = vm::cancelPicker,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-        contentColor = c.onSurface,
+    PlanBBottomSheet(
+        onDismiss = vm::cancelPicker,
+        title = if (picker.replaceIndex == null) "Ajouter un train" else "Modifier le train",
+        skipPartiallyExpanded = true,
+        spacing = space.s,
+        footer = {
+            PlanBOutlinedButton("Annuler", onClick = vm::cancelPicker, modifier = Modifier.weight(1f))
+            PlanBButton(
+                "Valider",
+                onClick = vm::confirmPicker,
+                enabled = picker.complete,
+                busy = state.busy,
+                modifier = Modifier.weight(1f),
+            )
+        },
     ) {
-        Column(Modifier.fillMaxWidth().imePadding()) {
-            Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = space.screen),
-                verticalArrangement = Arrangement.spacedBy(space.s),
-            ) {
-                Text(if (picker.replaceIndex == null) "Ajouter un train" else "Modifier le train", style = t.screenTitle)
-                val lines = state.lines
-                val line = picker.line
-                when {
-                    lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
-                    line == null -> {
-                        PlanBSectionLabel("1. Ligne")
-                        LineChips(lines, selected = { false }, onClick = vm::pickLine)
+        val lines = state.lines
+        val line = picker.line
+        when {
+            lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
+            line == null -> {
+                PlanBSectionLabel("1. Ligne")
+                LineChips(lines, selected = { false }, onClick = vm::pickLine)
+            }
+            else -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                        Text("Ligne", style = t.body)
+                        LineBadge(line.refs.first(), line.label)
                     }
-                    else -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                                Text("Ligne", style = t.body)
-                                LineBadge(line.refs.first(), line.label)
-                            }
-                            PlanBTextButton("Changer", onClick = vm::cancelLine)
-                        }
-                        val stops = state.stopsOf(line)
-                        if (stops == null) {
-                            Skeleton("Chargement des gares") { ListBones() }
-                        } else {
-                            StopChooser("2. Gare de montée", stops, picker.board, vm::pickBoard)
-                            if (picker.board != null) {
-                                StopChooser("3. Gare de descente", stops.filter { it.stopRef != picker.board.stopRef }, picker.alight, vm::pickAlight)
-                            }
-                        }
+                    PlanBTextButton("Changer", onClick = vm::cancelLine)
+                }
+                val stops = state.stopsOf(line)
+                if (stops == null) {
+                    Skeleton("Chargement des gares") { ListBones() }
+                } else {
+                    StopChooser("2. Gare de montée", stops, picker.board, vm::pickBoard)
+                    if (picker.board != null) {
+                        StopChooser("3. Gare de descente", stops.filter { it.stopRef != picker.board.stopRef }, picker.alight, vm::pickAlight)
                     }
                 }
-            }
-            Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = space.screen, vertical = space.ml),
-                horizontalArrangement = Arrangement.spacedBy(space.ml),
-            ) {
-                PlanBOutlinedButton("Annuler", onClick = vm::cancelPicker, modifier = Modifier.weight(1f))
-                PlanBButton(
-                    "Valider",
-                    onClick = vm::confirmPicker,
-                    enabled = picker.complete,
-                    busy = state.busy,
-                    modifier = Modifier.weight(1f),
-                )
             }
         }
     }

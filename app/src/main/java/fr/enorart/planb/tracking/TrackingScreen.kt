@@ -1,7 +1,9 @@
 package fr.enorart.planb.tracking
 
+import fr.enorart.planb.designsystem.component.PlanBSheetChoice
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import fr.enorart.planb.designsystem.component.PlanBBottomSheet
 import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
 import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.designsystem.component.PlanBTonalButton
@@ -13,16 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -170,23 +169,12 @@ private fun EarlierRow(choice: EarlierChoice, onTakenEarlier: (Int, String) -> U
     }
 }
 
-/** « Quel train as-tu pris ? » : trains d'avant du segment, un appui les choisit. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** « Quel train as-tu pris ? » : trains d'avant du segment, un appui (carte) les choisit. */
 @Composable
 private fun EarlierTrainsSheet(choice: EarlierChoice, onPick: (journeyRef: String) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = PlanBTheme.spacing.screen).padding(bottom = PlanBTheme.spacing.xl).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.xxs),
-        ) {
-            Text("Quel train as-tu pris ?", style = PlanBTheme.typography.screenTitle, color = PlanBTheme.colors.onSurface)
-            Text("Plus tôt que le ${choice.lineLabel} prévu.", style = PlanBTheme.typography.body, color = PlanBTheme.colors.onSurface)
-            choice.trains.forEach { train ->
-                TextButton(onClick = { onPick(train.journeyRef) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(train.line(choice.lineLabel), modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
+    PlanBBottomSheet(onDismiss = onDismiss, title = "Quel train as-tu pris ?", spacing = PlanBTheme.spacing.s) {
+        Text("Plus tôt que le ${choice.lineLabel} prévu.", style = PlanBTheme.typography.body)
+        choice.trains.forEach { train -> PlanBSheetChoice(train.line(choice.lineLabel), onClick = { onPick(train.journeyRef) }) }
     }
 }
 

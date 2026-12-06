@@ -1,5 +1,7 @@
 package fr.enorart.planb.home
 
+import fr.enorart.planb.designsystem.component.PlanBSheetChoice
+import fr.enorart.planb.designsystem.component.PlanBBottomSheet
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import fr.enorart.planb.designsystem.component.PlanBButton
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.FlowRow
@@ -35,8 +36,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -486,23 +485,12 @@ private fun CatchUpRow(recent: List<TrackedTrip>, onCatchUp: (TrackedTrip) -> Un
     }
 }
 
-/** Liste des départs récents d'une option ; un appui démarre le suivi. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Liste des départs récents d'une option ; un appui (carte) démarre le suivi. */
 @Composable
 private fun OtherDeparturesSheet(trips: List<TrackedTrip>, onPick: (TrackedTrip) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = PlanBTheme.spacing.screen).padding(bottom = PlanBTheme.spacing.xl).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.xxs),
-        ) {
-            Text("Déjà en route ? · ${trips.first().option.name}", style = PlanBTheme.typography.screenTitle, color = PlanBTheme.colors.onSurface)
-            Text("Choisis le départ que tu as pris.", style = PlanBTheme.typography.body, color = PlanBTheme.colors.onSurface)
-            trips.forEach { trip ->
-                TextButton(onClick = { onPick(trip) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(trip.catchUpLine(), modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
+    PlanBBottomSheet(onDismiss = onDismiss, title = "Déjà en route ? · ${trips.first().option.name}", spacing = PlanBTheme.spacing.s) {
+        Text("Choisis le départ que tu as pris.", style = PlanBTheme.typography.body)
+        trips.forEach { trip -> PlanBSheetChoice(trip.catchUpLine(), onClick = { onPick(trip) }) }
     }
 }
 
