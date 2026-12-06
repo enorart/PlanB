@@ -27,9 +27,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import kotlinx.coroutines.delay
@@ -37,6 +34,7 @@ import fr.enorart.planb.settings.FollowUpDialog
 import fr.enorart.planb.onboarding.KeyStep
 import fr.enorart.planb.onboarding.WelcomeStep
 import fr.enorart.planb.onboarding.OnboardingScaffold
+import fr.enorart.planb.onboarding.OnboardingTitle
 import fr.enorart.planb.onboarding.OnboardingStep
 import android.Manifest
 import android.content.Context
@@ -221,19 +219,19 @@ private fun FirstJourneyStep(container: AppContainer, onFinished: () -> Unit) {
         contentToBottom = true,
     ) { modifier ->
         Column(modifier) {
-            Column(Modifier.padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (role == JourneyRole.OUTBOUND) "Ton trajet aller" else "Ton trajet retour",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+            Column(
+                Modifier.padding(horizontal = PlanBTheme.spacing.screen).padding(top = PlanBTheme.spacing.xl, bottom = PlanBTheme.spacing.s),
+                verticalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.s),
+            ) {
+                OnboardingTitle(if (role == JourneyRole.OUTBOUND) "Ton trajet aller" else "Ton trajet retour")
                 Text(
                     if (role == JourneyRole.OUTBOUND) {
                         "D'où pars-tu le matin, et où vas-tu ? Plan B te propose des façons d'y aller : coche celles que tu utilises."
                     } else {
                         "Départ et arrivée sont déjà inversés : lance la recherche et coche tes options."
                     },
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = PlanBTheme.typography.body,
+                    color = PlanBTheme.colors.onSurface,
                 )
             }
             NewJourneyScreen(
