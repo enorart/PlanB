@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -132,6 +133,20 @@ class TripTrackingControllerTest {
         runCurrent()
         assertEquals(setOf(B, C), passages.calls.toSet())
         assertEquals(setOf("L1", "L2"), traffic.calls.toSet())
+    }
+
+    @Test
+    fun `rafraichir deux fois de suite - deja a jour, sans appel`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        clock.now = t("08:10")
+        assertTrue(c.refresh())
+        runCurrent()
+        passages.calls.clear()
+        // 10 s plus tard : simple recalcul, l'écran affiche « Déjà à jour ».
+        clock.now = t("08:10").plusSeconds(10)
+        assertFalse(c.refresh())
+        runCurrent()
+        assertTrue(passages.calls.isEmpty())
     }
 
     @Test
@@ -269,6 +284,22 @@ class TripTrackingControllerTest {
         assertEquals(Duration.ofMinutes(3), TripTrackingController.nextRefreshDelay(status, t("07:52")))
         // 07:54 : à 1 min de la fenêtre → 1 min (jamais moins que le rythme rapide).
         assertEquals(TripTrackingController.FAST, TripTrackingController.nextRefreshDelay(status, Instant.parse("2026-11-09T07:54:30Z")))
+        // Dans le dernier train (arrivée 08:41) : réveil à l'heure d'arrivée, où le suivi s'arrête.
+        assertEquals(Duration.ofMinutes(3), TripTrackingController.nextRefreshDelay(status, t("08:38")))
+    }
+
+    @Test
+    fun `fin du suivi - a l'heure d'arrivee`() = runTest(StandardTestDispatcher()) {
+        val c = started()
+        clock.now = Instant.parse("2026-11-09T08:40:59Z")
+        c.refresh()
+        runCurrent()
+        assertNotNull(c.state.value)
+        clock.now = t("08:41")
+        c.refresh()
+        runCurrent()
+        assertNull(c.state.value)
+        assertNull(repository.saved)
     }
 
     @Test

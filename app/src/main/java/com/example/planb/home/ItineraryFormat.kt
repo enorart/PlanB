@@ -50,7 +50,7 @@ internal fun Leg.RideLeg.missedText(): String {
     return "Plan B : Suivant $at ${next.departure.hhmm()} (+$gap)"
 }
 
-// Chronologie : une ligne par étape (marche, correspondance, attente, trajet).
+// Chronologie : une ligne par étape (marche, correspondance attente comprise, attente avant le premier train, trajet).
 
 internal enum class StepKind { WALK, TRANSFER, WAIT, RIDE, ARRIVAL }
 
@@ -60,6 +60,8 @@ internal data class TimelineStep(
     val title: String,
     val duration: Duration?,
     val detail: String?,
+    /** Trajet en train : identifiant PRIM de la ligne, pour afficher son logo à la place de [title]. */
+    val lineRef: String? = null,
 )
 
 /** [planB] : afficher « Plan B : Suivant à … » sous ce train (le suivi le masque pour un train déjà parti). */
@@ -77,16 +79,23 @@ internal fun Itinerary.timeline(planB: (Leg.RideLeg) -> Boolean = { true }): Lis
                             "Ne pas descendre à $station : ce train s'arrête à ${leg.segment.alightLabel}",
                         ),
                     )
-                } else {
-                    if (!leg.transfer.isZero) {
-                        val detail = if (leg.platform != null) "$station, vers voie ${leg.platform}" else station
-                        add(TimelineStep(leg.readyAt - leg.transfer, StepKind.TRANSFER, "Correspondance", leg.shownTransfer, detail))
-                    }
-                    // Moins d'une minute d'horloge (prêt à 08:07:00, départ 08:07:30) : rien à afficher.
-                    if (!leg.shownWait.isZero) {
-                        val title = if (leg.departureEstimated) "Attente (au plus)" else "Attente"
-                        add(TimelineStep(leg.readyAt, StepKind.WAIT, title, leg.shownWait, "$quay, $station"))
-                    }
+                } else if (!leg.transfer.isZero) {
+                    // Correspondance sur une seule ligne : marche et marge, puis attente sur le quai (comprise dans la
+                    // durée, précisée dans le détail). Moins d'une minute d'horloge d'attente : rien à préciser.
+                    val toQuay = leg.platform?.let { "$station → voie $it" } ?: station
+                    val wait = leg.shownWait.takeUnless { it.isZero }?.let {
+                        " · dont ${it.pretty()} d'attente" + if (leg.departureEstimated) " (au plus)" else ""
+                    }.orEmpty()
+                    add(
+                        TimelineStep(
+                            leg.readyAt - leg.transfer, StepKind.TRANSFER, "Correspondance",
+                            leg.shownTransfer + leg.shownWait, toQuay + wait,
+                        ),
+                    )
+                } else if (!leg.shownWait.isZero) {
+                    // Premier train (après une marche) : seulement l'attente sur le quai.
+                    val title = if (leg.departureEstimated) "Attente (au plus)" else "Attente"
+                    add(TimelineStep(leg.readyAt, StepKind.WAIT, title, leg.shownWait, "$quay, $station"))
                 }
                 val detail = buildString {
                     append("${leg.segment.boardLabel} → ${leg.segment.alightLabel}")
@@ -100,7 +109,7 @@ internal fun Itinerary.timeline(planB: (Leg.RideLeg) -> Boolean = { true }): Lis
                     }
                     if (!leg.staysOnBoard && planB(leg)) append("\n${leg.missedText()}")
                 }
-                add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail))
+                add(TimelineStep(leg.departure, StepKind.RIDE, leg.segment.lineLabel, leg.shown, detail, leg.segment.lineRef))
             }
         }
     }

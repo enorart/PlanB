@@ -15,6 +15,7 @@ import com.example.planb.ui.clockDuration
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.pretty
 import com.example.planb.ui.text
+import java.time.Duration
 import java.time.Instant
 
 // ---------------------------------------------------------------------------------------------
@@ -50,6 +51,81 @@ internal fun TripStatus.upcomingRide(): Leg.RideLeg? {
 
 /** Index du segment du prochain train à prendre (pour « J'ai raté ce train »), null s'il n'y en a pas. */
 internal fun TripStatus.upcomingRideIndex(): Int? = upcomingRide()?.let { ride -> itinerary.legs.indexOf(ride) }
+
+/** Un train qui vient de partir peut encore être signalé raté pendant ce délai (on le voit souvent partir). */
+internal val MISSED_GRACE: Duration = Duration.ofMinutes(2)
+
+/**
+ * Boutons « J'ai raté le H de 18:02 », une fois en route : le prochain train à prendre, et tout train parti depuis
+ * moins de [MISSED_GRACE] (l'heure de départ passée fait croire qu'on est à bord). Plusieurs boutons possibles, chacun
+ * nommé par sa ligne et son heure. Jamais pour un train où l'on reste à bord, ni pour un train d'avant déjà indiqué.
+ */
+internal fun TripStatus.missableRides(now: Instant): List<Pair<Int, String>> {
+    if (phase == TripPhase.NOT_LEFT || phase == TripPhase.ARRIVED) return emptyList()
+    val upcoming = upcomingRideIndex()
+    return itinerary.legs.mapIndexedNotNull { index, leg ->
+        val ride = leg as? Leg.RideLeg ?: return@mapIndexedNotNull null
+        // On reste dans le train : rien à rater (c'est celui dans lequel on est déjà).
+        if (ride.staysOnBoard) return@mapIndexedNotNull null
+        val justLeft = !ride.departure.isAfter(now) && now < ride.departure + MISSED_GRACE
+        if (index != upcoming && !justLeft) return@mapIndexedNotNull null
+        if (trip.ride(index)?.takenByUser == true) return@mapIndexedNotNull null
+        index to "J'ai raté le ${ride.segment.lineLabel} de ${ride.departure.hhmm()}"
+    }
+}
+
+/** En-tête du suivi : ce qu'il faut faire maintenant ([title], en gros) et sa précision ([detail]). */
+internal data class Headline(val title: String, val detail: String?)
+
+/**
+ * En-tête selon la phase : « Pars dans 10 min », « Prends le H de 18:02 », « Descends à Gare de Lyon »,
+ * « Tu es arrivé ». L'arrivée et le retard sont affichés à part.
+ */
+internal fun TripStatus.headline(now: Instant): Headline {
+    val current = currentLegIndex?.let { itinerary.legs[it] }
+    return when (phase) {
+        TripPhase.NOT_LEFT -> {
+            val wait = clockDuration(now, itinerary.leaveAt)
+            Headline(if (wait.isZero) "Pars maintenant" else "Pars dans ${wait.pretty()}", "à ${itinerary.leaveAt.hhmm()}")
+        }
+        TripPhase.WALKING, TripPhase.WAITING, TripPhase.TRANSFER -> {
+            val ride = (current as? Leg.RideLeg) ?: upcomingRide()
+            when {
+                ride == null -> Headline("En route", null)
+                ride.staysOnBoard -> Headline("Reste dans le train", "à ${ride.segment.boardLabel} : il continue jusqu'à ${ride.segment.alightLabel}")
+                else -> takeHeadline(ride, now)
+            }
+        }
+        TripPhase.ON_BOARD -> {
+            val ride = current as Leg.RideLeg
+            val next = itinerary.legs.drop(currentLegIndex!! + 1).filterIsInstance<Leg.RideLeg>().firstOrNull()
+            if (next?.staysOnBoard == true) {
+                Headline("Reste à bord", "jusqu'à ${next.segment.alightLabel}, arrivée ${next.arrival.hhmm()}")
+            } else {
+                val then = next?.let { " · puis ${it.departureText()}" }.orEmpty()
+                Headline("Descends à ${ride.segment.alightLabel}", "à ${ride.arrival.hhmm()}$then")
+            }
+        }
+        TripPhase.ARRIVED -> Headline("Tu es arrivé", "à ${itinerary.arrival.hhmm()}")
+    }
+}
+
+/** « Prends le RER D de 18:36 » · « à Gare du Nord · voie 44 · dans 3 min ». */
+private fun takeHeadline(ride: Leg.RideLeg, now: Instant): Headline {
+    val wait = clockDuration(now, ride.departure)
+    val detail = listOfNotNull(
+        "à ${ride.segment.boardLabel}",
+        ride.platform?.let { "voie $it" },
+        if (wait.isZero) "départ imminent" else "dans ${wait.pretty()}" + if (ride.departureEstimated) " (estimé)" else "",
+    ).joinToString(" · ")
+    return Headline("Prends le ${ride.segment.lineLabel} de ${ride.departure.hhmm()}", detail)
+}
+
+/** « Mis à jour à l'instant » / « Mis à jour il y a 3 min » (minutes d'horloge entières écoulées). */
+internal fun updatedText(fetchedAt: Instant, now: Instant): String {
+    val minutes = Duration.between(fetchedAt, now).toMinutes()
+    return if (minutes < 1) "Mis à jour à l'instant" else "Mis à jour il y a $minutes min"
+}
 
 /** Trains d'avant proposés pour le segment [segmentIndex] (« J'ai pris le train d'avant »), du plus proche au plus ancien. */
 internal data class EarlierChoice(val segmentIndex: Int, val lineLabel: String, val trains: List<EarlierTrain>)
@@ -105,6 +181,7 @@ internal fun TripStatus.phaseText(now: Instant): String {
         }
         TripPhase.WAITING -> {
             val ride = current as Leg.RideLeg
+            if (ride.staysOnBoard) return "Reste dans le train à ${ride.segment.boardLabel}"
             val wait = clockDuration(now, ride.departure)
             ride.departureText() + if (wait.isZero) ", départ imminent" else ", dans ${wait.pretty()}"
         }

@@ -112,7 +112,8 @@ class TrackingFixturesTest {
         assertTrue(s.trip.changes.isEmpty())
         assertNull(s.problem)
         assertTrue(tracker.remainingStopRefs(s.trip, utc("17:06:00")).isEmpty())
-        // Fin du suivi 10 min après l'arrivée.
-        assertTrue(!s.finished && tracker.track(s.trip, emptyMap(), utc("17:13:28")).finished)
+        // Fin du suivi à l'heure d'arrivée : terminé à 17:06, pas encore à 17:03 (arrivée 17:03:28).
+        assertTrue(s.finished)
+        assertTrue(!tracker.track(trip, later, utc("17:03:00")).finished)
     }
 }

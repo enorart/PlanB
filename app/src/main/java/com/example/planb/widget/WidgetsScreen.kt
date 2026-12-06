@@ -24,20 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.core.config.WidgetConfig
-import com.example.core.engine.WidgetSchedule
-import com.example.core.model.Journey
 
 /**
  * Section « Widgets » des Paramètres (sous la clé PRIM) : widgets posés, leurs réglages, ajout d'un widget à l'écran
- * d'accueil, coût total du rafraîchissement automatique.
+ * d'accueil. Le coût du rafraîchissement automatique est dans « Utilisation de ta clé ».
  */
 @Composable
-fun WidgetsSection(
-    placed: List<WidgetConfig>?,
-    journeys: List<Journey>,
-    schedule: WidgetSchedule,
-    modifier: Modifier = Modifier,
-) {
+fun WidgetsSection(placed: List<WidgetConfig>?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var pinRefused by rememberSaveable { mutableStateOf(false) }
     Card(modifier.fillMaxWidth()) {
@@ -56,12 +49,6 @@ fun WidgetsSection(
                 )
             }
             widgets.forEachIndexed { index, config -> WidgetCard(context, index + 1, config) }
-            if (widgets.isNotEmpty()) {
-                Text(
-                    "Rafraîchissement automatique, tous widgets : ${schedule.dailyCalls(widgets, journeys).text()}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
             OutlinedButton(onClick = { pinRefused = !WidgetPins.request(context) }) { Text("Ajouter un widget à l'écran d'accueil") }
             if (pinRefused) Text(PIN_INSTRUCTIONS, style = MaterialTheme.typography.bodyMedium)
         }

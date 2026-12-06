@@ -1,5 +1,7 @@
 package com.example.planb.tracking
 
+import com.example.planb.ui.rememberHaptics
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,17 +40,16 @@ import com.example.core.model.Journey
 import com.example.planb.home.AlertBanner
 import com.example.planb.home.AlertSheet
 import com.example.planb.home.AlertSheetContent
-import com.example.planb.home.INFO_EMOJI
+import com.example.planb.home.TRAFFIC_INFO_TITLE
+import com.example.planb.home.TrafficInfoButton
 import com.example.planb.home.TimelineRow
 import com.example.planb.home.stopErrorMessages
-import com.example.planb.ui.PARIS
 import com.example.planb.ui.hhmm
+import com.example.planb.ui.OptionTitle
 import com.example.planb.ui.text
 import kotlinx.coroutines.delay
 import java.time.Instant
-import java.time.format.DateTimeFormatter
 
-private val HHMMSS = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(PARIS)
 
 /**
  * Écran « Trajet en cours » : arrivée à jour, où l'on en est, chronologie (étape en cours surlignée), changements de
@@ -60,8 +62,6 @@ fun TrackingScreen(
     onRefresh: () -> Unit,
     onMissed: (segmentIndex: Int) -> Unit,
     onTakenEarlier: (segmentIndex: Int, journeyRef: String) -> Unit,
-    onStop: () -> Unit,
-    onShowOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // L'heure avance entre deux rafraîchissements : la phase affichée (« dans 4 min ») suit l'horloge.
@@ -73,6 +73,8 @@ fun TrackingScreen(
         }
     }
     var sheet by remember { mutableStateOf<AlertSheetContent?>(null) }
+    val haptics = rememberHaptics()
+    val takenEarlier = { index: Int, ref: String -> haptics.confirm(); onTakenEarlier(index, ref) }
     val status = state.status
     val option = status.trip.option
     sheet?.let { AlertSheet(it, mapOf(option.id to option.name), now, onDismiss = { sheet = null }) }
@@ -80,10 +82,13 @@ fun TrackingScreen(
     earlierSheet?.let { choice ->
         EarlierTrainsSheet(
             choice,
-            onPick = { earlierSheet = null; onTakenEarlier(choice.segmentIndex, it) },
+            onPick = { earlierSheet = null; takenEarlier(choice.segmentIndex, it) },
             onDismiss = { earlierSheet = null },
         )
     }
+
+    val missed = status.missableRides(now)
+    val earlier = status.earlierChoice(now)
 
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = modifier) {
         LazyColumn(
@@ -91,10 +96,11 @@ fun TrackingScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(state, now) { sheet = AlertSheetContent("Info trafic · ${option.name}", state.alerts) } }
-            if (state.lineAlerts.isNotEmpty()) {
+            // Toute l'info trafic des lignes restantes, comme sur l'accueil.
+            if (state.allAlerts.isNotEmpty()) {
                 item {
-                    TextButton(onClick = { sheet = AlertSheetContent("$INFO_EMOJI Infos sur tes lignes", state.lineAlerts) }) {
-                        Text("$INFO_EMOJI Infos sur tes lignes (${state.lineAlerts.size})")
+                    TrafficInfoButton(state.allAlerts.size, failedLines = emptyList()) {
+                        sheet = AlertSheetContent(TRAFFIC_INFO_TITLE, state.allAlerts, state.onRouteAlertIds)
                     }
                 }
             }
@@ -113,39 +119,50 @@ fun TrackingScreen(
                     }
                 }
             }
-            items(status.trackedTimeline(now)) { tracked ->
+            val timeline = status.trackedTimeline(now)
+            itemsIndexed(timeline) { index, tracked ->
                 TimelineRow(
                     tracked.step,
                     past = tracked.state == StepState.PAST,
                     current = tracked.state == StepState.CURRENT,
                     plannedTime = tracked.plannedTime,
+                    isLast = index == timeline.lastIndex,
+                    gapBelow = 12.dp,   // espacement de la liste
                 )
             }
             item {
-                status.upcomingRideIndex()?.let { index ->
-                    OutlinedButton(onClick = { onMissed(index) }) { Text("J'ai raté ce train") }
+                state.fetchedAt?.let {
+                    // Le suivi se rafraîchit seul : on le dit, plutôt qu'une heure à la seconde.
+                    Text("${updatedText(it, now)} · automatique", style = MaterialTheme.typography.bodySmall)
                 }
-                // Correspondance plus rapide que la marge : on a eu un train plus tôt que celui prévu.
-                status.earlierChoice(now)?.let { choice ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalButton(onClick = { onTakenEarlier(choice.segmentIndex, choice.trains.first().journeyRef) }) {
-                            Text(choice.buttonLabel())
-                        }
-                        if (choice.trains.size > 1) {
-                            Spacer(Modifier.width(8.dp))
-                            TextButton(onClick = { earlierSheet = choice }) { Text("Autre") }
+                // Ce qu'on peut avoir à signaler en route, empilé sous la chronologie, seulement quand ça s'applique :
+                // « J'ai pris le RER D de 18:33 » (correspondance plus rapide que la marge), « J'ai raté le H de 18:02 » (prochain
+                // train, ou parti depuis moins de 2 min : plusieurs boutons possibles).
+                if (missed.isNotEmpty() || earlier != null) {
+                    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        earlier?.let { EarlierRow(it, takenEarlier) { earlierSheet = it } }
+                        missed.forEach { (index, label) ->
+                            OutlinedButton(onClick = { haptics.confirm(); onMissed(index) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onStop) { Text("Arrêter le suivi") }
-                    TextButton(onClick = onShowOptions) { Text("Voir les autres options") }
-                }
-                state.fetchedAt?.let {
-                    Text("Données de ${HHMMSS.format(it)}", style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.padding(bottom = 16.dp))
+                Spacer(Modifier.height(16.dp))
             }
+        }
+    }
+}
+
+/** « J'ai pris le RER D de 18:33 » (et « Autre » s'il y a plusieurs trains d'avant). */
+@Composable
+private fun EarlierRow(choice: EarlierChoice, onTakenEarlier: (Int, String) -> Unit, onOther: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalButton(
+            onClick = { onTakenEarlier(choice.segmentIndex, choice.trains.first().journeyRef) },
+            modifier = Modifier.weight(1f),
+        ) { Text(choice.buttonLabel()) }
+        if (choice.trains.size > 1) {
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = onOther) { Text("Autre") }
         }
     }
 }
@@ -178,27 +195,30 @@ private fun Header(state: TrackingState, now: Instant, onAlerts: () -> Unit) {
         delay == "à l'heure" || delay.endsWith("d'avance") -> Color(0xFF2E7D32)
         else -> Color(0xFFEF6C00)
     }
+    val problem = status.problem
+    val arrived = status.phase == TripPhase.ARRIVED
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(status.trip.option.name, style = MaterialTheme.typography.titleMedium)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    if (status.problem == null) "Arrivée ${status.itinerary.arrival.hhmm()}" else "Arrivée inconnue",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (status.problem == null) {
-                    Spacer(Modifier.width(12.dp))
-                    Text(delay, color = delayColor, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            OptionTitle(status.trip.option, MaterialTheme.typography.titleSmall)
+            if (problem == null) {
+                val headline = status.headline(now)
+                Text(headline.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                val detail = listOfNotNull(headline.detail, delay.takeIf { arrived }).joinToString(" · ")
+                if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyLarge)
+                if (!arrived) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("Arrivée ${status.itinerary.arrival.hhmm()}", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.width(8.dp))
+                        Text(delay, color = delayColor, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
                 }
+            } else {
+                Text("Arrivée inconnue", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(problem.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
-            if (status.phase != TripPhase.ARRIVED || status.problem == null) {
-                Text(status.phaseText(now), style = MaterialTheme.typography.bodyLarge)
-            }
-            status.problem?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             AlertBanner(state.alerts, onAlerts)
         }
     }

@@ -37,6 +37,25 @@ class ApiKeyViewModel(
 
     fun setInput(text: String) = _state.update { it.copy(input = text, message = null, saved = false) }
 
+    /**
+     * « Coller ma clé » : le texte du presse-papiers est saisi puis vérifié aussitôt (un seul appui). Presse-papiers
+     * vide : message, aucun appel.
+     */
+    fun paste(clipboardText: String?) {
+        val key = normalizeApiKey(clipboardText.orEmpty())
+        if (key == null) {
+            _state.update { it.copy(isError = true, message = "Rien à coller : copie d'abord ta clé sur le site PRIM, puis reviens ici.") }
+            return
+        }
+        // Texte qui n'est pas une clé (lien, phrase…) : laissé hors du champ, seul le message s'affiche.
+        if (!looksLikeApiKey(key)) {
+            _state.update { it.copy(isError = true, message = NOT_A_KEY) }
+            return
+        }
+        setInput(key)
+        submit()
+    }
+
     fun toggleVisible() = _state.update { it.copy(visible = !it.visible) }
 
     /** Vérifie la clé saisie (1 appel) puis l'enregistre si PRIM l'accepte. */
@@ -44,6 +63,12 @@ class ApiKeyViewModel(
         val s = _state.value
         if (!s.canSubmit) return
         val key = normalizeApiKey(s.input) ?: return
+        if (!looksLikeApiKey(key)) {
+            _state.update {
+                it.copy(isError = true, message = NOT_A_KEY)
+            }
+            return
+        }
         _state.update { it.copy(checking = true, message = null) }
         viewModelScope.launch {
             when (val result = check(key)) {
@@ -53,12 +78,12 @@ class ApiKeyViewModel(
                         // Le champ est vidé : la clé ne reste pas affichée à l'écran.
                         ApiKeyState(
                             saved = true,
-                            message = if (result.quotaReached) "Clé enregistrée. Quota du jour déjà atteint : elle fonctionnera demain." else "Clé vérifiée et enregistrée.",
+                            message = if (result.quotaReached) "Clé enregistrée. Quota du jour déjà atteint : elle fonctionnera demain." else "Clé vérifiée, c'est bon !",
                         )
                     }
                 }
                 KeyCheck.Rejected -> _state.update {
-                    it.copy(checking = false, isError = true, message = "Clé refusée par PRIM : vérifie le copier-coller (le jeton entier, sans rien autour).")
+                    it.copy(checking = false, isError = true, message = "Clé refusée : vérifie que tu as copié le jeton en entier, puis réessaie.")
                 }
                 is KeyCheck.Unreachable -> _state.update {
                     it.copy(checking = false, isError = true, message = "Impossible de vérifier la clé, elle n'est pas enregistrée. ${result.message}")
@@ -79,3 +104,5 @@ class ApiKeyViewModel(
     /** Formulaire refermé (Paramètres) : rien n'est gardé de la saisie. */
     fun reset() = _state.update { ApiKeyState() }
 }
+
+private const val NOT_A_KEY = "Ce texte n'est pas une clé : copie le jeton en entier (une suite de lettres et de chiffres), sans rien autour."

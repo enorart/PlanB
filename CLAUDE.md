@@ -28,11 +28,11 @@ Inclus :
 - Moteur de calcul d'itinéraires (enchaînement des segments, choix de la meilleure option).
 - Écran principal « Prochains départs » : choix du déplacement, bouton « Rafraîchir », options avec heure
   de départ conseillée, arrivée, détail par segment ; « Aucun trajet paramétré » s'il n'y en a pas.
-- Menu burger → « Mes trajets » : **deux déplacements au plus, Aller et Retour** (`JourneyRole`, id `aller` /
+- Onglet « Trajets » (barre de navigation du bas : Départs, Trajets, Paramètres) : **deux déplacements au plus, Aller et Retour** (`JourneyRole`, id `aller` /
   `retour`, créés via `withJourney` ; pas de migration des données de dev), création (départ → arrivée →
   filtres « sans trains / RER / métros / trams » et lignes exclues → propositions Navitia, aucune cochée d'office
   → choix des options), « Ajouter une option » (options déjà présentes masquées, par
-  `RouteOption.signature`), coût en appels par rafraîchissement, réglage des marches / marges / fréquence.
+  `RouteOption.signature`), coût en appels par rafraîchissement (affiché seulement dans Paramètres → « Utilisation de ta clé »), réglage des marches / marges / fréquence.
   Navigation sans bibliothèque (`AppNavigator`).
 - **Suivi du trajet en cours** (demande de l'utilisatrice du 15/11/2026) : « Suivre ce trajet » fige l'itinéraire
   choisi (trains par `journeyRef`) et l'écran « Trajet en cours » le tient à jour jusqu'à l'arrivée (retards,
@@ -216,6 +216,11 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 - **Hypothèse critique — VÉRIFIÉE le 07/11/2026** (H Taverny → Gare du Nord, RER D Gare du Nord → Stade de France) :
   le `DatedVehicleJourneyRef` d'un même train est identique dans les réponses de deux gares différentes.
   Le sens se déduit du rapprochement (arrivée à la descente postérieure au départ de la montée).
+  **Exception constatée le 05/12/2026 : M13** (Saint-Lazare → Porte de Saint-Ouen) : numéros différents d'une gare à
+  l'autre pour le même train (« 170.A » / « 177.A »). Règle du moteur (`LineDepartures.refsComparable`) : si aucun
+  numéro de la ligne n'est commun aux deux gares, le train est accepté via le filtre de direction et son arrivée lue à la
+  descente par l'heure (±2 min autour de départ + durée habituelle), sinon estimée. Filtre de direction comparé sans
+  casse, accents, espaces ni ponctuation (« Saint-Denis - Université » = « Saint-Denis-Université »).
   L'API renvoie parfois des doublons exacts d'un même passage (dédoublonnés au parsing). Si ce n'est pas le cas, rapprocher par
   numéro de train / nom de mission, ou envisager l'API « requête ligne » (estimated-timetable par `LineRef`)
   qui donne tous les arrêts d'une circulation en une réponse.
@@ -228,10 +233,19 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   Attention : `stop_area:IDFM:N` de Navitia est une zone de correspondance (zdcid), pas une zone d'arrêt.
   Implémenté dans `:prim` (`NavitiaClient`, `NavitiaJourneyMapper`) ; fixtures dans `fixtures/navitia/`.
 
+- **Signalétique (logos des lignes)** : `GET https://prim.iledefrance-mobilites.fr/marketplace/ilico/getIcon/sprite`
+  (**vérifié** 05/12/2026 ; les chemins de la documentation `/icons/sprite` et `/getSprite` renvoient 404), même en-tête
+  `apikey`, **quota de getIcon : 50 appels/jour**. `getAll=true&transportMode=metro,tram,train,rer,cable` (sans bus) :
+  46 lignes, 57 Ko. `lastUpdate` au format **`DDMMYYYY`** (la doc dit ISO 8601 : 400) = seulement les logos modifiés.
+  SVG : un `<symbol id="line:IDFM:C0xxxx">` par ligne (indice seul). Implémenté dans `:prim` (`IlicoClient`,
+  `SpriteParser`) ; cache `files/line_visuals.json` (`LineVisualsUpdater` : tout au premier appel, puis 1 appel
+  incrémental par semaine au plus ; couleurs et familles par Navitia `lines`, 1 appel par mois), exclu des sauvegardes.
+  Fixtures dans `fixtures/ilico/`.
+
 ## 8. Clé API
 
 - **Chaque utilisateur saisit sa propre clé** (compte gratuit PRIM → « Mes jetons d'authentification » → « Générer un
-  jeton ») : onboarding au premier lancement (affiché tant qu'aucune clé n'est enregistrée), puis menu → « Paramètres »
+  jeton ») : onboarding au premier lancement (affiché tant qu'aucune clé n'est enregistrée), puis onglet « Paramètres »
   (remplacer, supprimer). La clé est testée avant d'être enregistrée (`PrimClient.checkKey`, 1 appel stop-monitoring).
 - Stockage : `KeystoreApiKeyStore`, chiffrée AES-GCM avec une clé de l'Android Keystore, dans
   `shared_prefs/prim_key.xml`, **exclu des sauvegardes** Google et des transferts (`res/xml/data_extraction_rules.xml`,
@@ -249,7 +263,7 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 **Aucun trajet n'est écrit en dur dans le code.** Les déplacements sont lus depuis le stockage local
 (`files/journeys.json`, format `JourneyConfigCodec`). Au premier lancement :
 - version **debug** : initialisation avec l'asset `app/src/debug/assets/default_journeys.json` (trajets du développeur) ;
-- version **release** : aucun trajet ; l'utilisateur les crée via le menu burger → « Mes trajets ».
+- version **release** : aucun trajet ; l'utilisateur les crée via l'onglet « Trajets ».
 Pour modifier les trajets de debug : éditer `default_journeys.json` (puis effacer les données de l'app pour
 réinitialiser), ou directement `files/journeys.json` sur l'appareil. Trajets du développeur (dans l'asset) :
 

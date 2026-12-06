@@ -50,6 +50,7 @@ class OptionEditorViewModelTest {
     /** Faux calculateur : tout trajet en H est possible (départ 5 min après, 10 min de trajet), le RER D jamais. */
     private class FakeSearch(val stops: Map<String, List<LineStop>>, val lines: List<TransitLine>) : TripSearchSource {
         var lineCalls = 0
+        var offline = false
         val stopCalls = mutableListOf<String>()
         val checks = mutableListOf<Pair<String, Instant>>()
         override var lastQuota: ApiQuota? = null
@@ -58,6 +59,7 @@ class OptionEditorViewModelTest {
         override suspend fun listLines(): List<TransitLine> { lineCalls++; return lines }
         override suspend fun lineStops(lineRef: String): List<LineStop> { stopCalls += lineRef; return stops.getValue(lineRef) }
         override suspend fun checkRide(lineRef: String, board: LineStop, alight: LineStop, at: Instant): RideCheck {
+            if (offline) throw java.io.IOException("Réseau indisponible")
             checks += "${board.name}>${alight.name}" to at
             if (lineRef != "STIF:Line::C01737:") return RideCheck.Impossible("Aucun train de cette ligne ne va de ${board.name} à ${alight.name} sans changement.")
             val departure = at.plusSeconds(300)
@@ -133,7 +135,7 @@ class OptionEditorViewModelTest {
     }
 
     @Test
-    fun `train impossible - signale, enregistrement bloque`() {
+    fun `train impossible - signale, enregistrer verifie de nouveau puis refuse avec un message`() {
         val vm = vm()
         vm.addRide(lineD, gareDuNord, saintDenis)
         val status = vm.state.value.segments.firstNotNullOf { it.status as? RideStatus.Impossible }
@@ -141,7 +143,22 @@ class OptionEditorViewModelTest {
         assertFalse(vm.state.value.canSave)
         vm.save()
         assertFalse(vm.state.value.saved)
+        assertTrue(vm.state.value.error!!.startsWith("Trajet impossible : RER D Gare du Nord → Saint-Denis."))
         assertTrue(repo.stored.single().options.isEmpty())
+    }
+
+    @Test
+    fun `enregistrer - un train non verifie (reseau absent) est verifie puis enregistre`() {
+        val vm = vm()
+        search.offline = true
+        vm.addRide(lineH, taverny, epinay)
+        assertTrue(vm.state.value.segments.any { it.status == RideStatus.Unchecked })
+        search.offline = false
+        val before = search.checks.size
+        vm.save()
+        assertEquals(before + 1, search.checks.size)   // le train en attente est vérifié par « Enregistrer »
+        assertTrue(vm.state.value.saved)
+        assertEquals(1, repo.stored.single().options.size)
     }
 
     @Test
@@ -183,14 +200,4 @@ class OptionEditorViewModelTest {
         assertEquals(1, repo.stored.single().options.size)
     }
 
-    @Test
-    fun `verifier l'enchainement - tous les trains appeles, y compris ceux deja enregistres`() {
-        repo.stored = listOf(aller)
-        val vm = vm("hh")
-        vm.verify(all = true)
-        assertEquals(2, search.checks.size)
-        assertEquals(1, search.stopCalls.size)   // gares de la H chargées pour retrouver les zones Navitia
-        assertTrue(vm.state.value.segments.mapNotNull { it.segment as? Segment.Ride }.isNotEmpty())
-        assertNotNull(exampleText(vm.state.value))
-    }
 }

@@ -1,5 +1,19 @@
 package com.example.planb.settings
 
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.IconButton
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,8 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.core.config.JourneyRole
 import com.example.core.config.byRole
@@ -32,8 +43,10 @@ import com.example.core.source.lineRefs
 import com.example.core.model.Journey
 import com.example.core.model.RouteOption
 import com.example.planb.ui.count
+import com.example.planb.ui.OptionTitle
+import com.example.planb.ui.Skeleton
+import com.example.planb.ui.CardBones
 import com.example.planb.ui.createLabel
-import com.example.planb.ui.plural
 
 /** « Mes trajets » : l'Aller et le Retour, coût en appels par rafraîchissement, options. */
 @Composable
@@ -48,12 +61,16 @@ fun JourneyListScreen(
     modifier: Modifier = Modifier,
 ) {
     var deleting by remember { mutableStateOf<Journey?>(null) }
-    // Le ✕ d'une option est petit et proche de « Modifier » : confirmation avant suppression.
+    // Suppression d'une option : confirmation (choisie dans le menu ⋮ de l'option).
     var deletingOption by remember { mutableStateOf<Pair<Journey, RouteOption>?>(null) }
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (journeys == null) {
-            item { Text("Chargement des trajets…") }
+            item {
+                Skeleton("Chargement des trajets") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { CardBones(); CardBones() }
+                }
+            }
             return@LazyColumn
         }
         JourneyRole.entries.forEach { role ->
@@ -66,6 +83,7 @@ fun JourneyListScreen(
                 } else {
                     JourneyCard(
                         journey,
+                        modifier = Modifier.animateItem(),
                         onAddOptions = { onAddOptions(role, journey) },
                         onCreateOption = { onCreateOption(journey) },
                         onEditOption = { onEditOption(journey, it) },
@@ -100,61 +118,103 @@ fun JourneyListScreen(
     }
 }
 
+/**
+ * Carte d'un trajet. Toucher une option l'ouvre dans l'éditeur ; les suppressions sont rangées dans les menus ⋮
+ * (du trajet et de chaque option), loin des boutons d'ajout, en couleur d'erreur et confirmées.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JourneyCard(
     journey: Journey,
+    modifier: Modifier = Modifier,
     onAddOptions: () -> Unit,
     onCreateOption: () -> Unit,
     onEditOption: (RouteOption) -> Unit,
     onDeleteOption: (RouteOption) -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(journey.name, style = MaterialTheme.typography.titleLarge)
-            val origin = journey.origin
-            val destination = journey.destination
-            if (origin != null && destination != null) {
-                Text("${origin.name} → ${destination.name}", style = MaterialTheme.typography.bodyMedium)
+    Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(journey.name, style = MaterialTheme.typography.titleLarge)
+                    val origin = journey.origin
+                    val destination = journey.destination
+                    if (origin != null && destination != null) {
+                        Text("${origin.name} → ${destination.name}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                OverflowMenu(
+                    contentDescription = "Plus d'actions sur le trajet ${journey.name}",
+                    items = listOf(MenuAction("Supprimer le trajet", R.drawable.ic_delete, destructive = true, onClick = onDelete)),
+                )
             }
-            Text(costText(journey), style = MaterialTheme.typography.bodySmall)
-            HorizontalDivider()
-            if (journey.options.isEmpty()) Text("Aucune option.", style = MaterialTheme.typography.bodyMedium)
+            HorizontalDivider(Modifier.padding(top = 4.dp))
+            if (journey.options.isEmpty()) {
+                Text("Aucune option.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
+            }
             journey.options.forEach { option ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clickable { onEditOption(option) }
-                            .padding(vertical = 4.dp),
-                    ) {
-                        Text(option.name, style = MaterialTheme.typography.titleMedium)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClickLabel = "Modifier") { onEditOption(option) }
+                        .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        OptionTitle(option, MaterialTheme.typography.titleMedium)
                         OptionDetails(option)
                     }
-                    TextButton(onClick = { onEditOption(option) }) { Text("Modifier") }
-                    TextButton(
-                        onClick = { onDeleteOption(option) },
-                        modifier = Modifier.semantics { contentDescription = "Supprimer l'option ${option.name}" },
-                    ) { Text("✕") }
+                    OverflowMenu(
+                        contentDescription = "Plus d'actions sur l'option ${option.name}",
+                        items = listOf(
+                            MenuAction("Modifier", R.drawable.ic_edit) { onEditOption(option) },
+                            MenuAction("Supprimer l'option", R.drawable.ic_delete, destructive = true) { onDeleteOption(option) },
+                        ),
+                    )
                 }
             }
             HorizontalDivider()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onAddOptions) { Text("Ajouter une option") }
-                OutlinedButton(onClick = onCreateOption) { Text("Créer à la main") }
+            FlowRow(
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(onClick = onAddOptions) {
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Ajouter une option")
+                }
+                TextButton(onClick = onCreateOption) { Text("Créer à la main") }
             }
-            OutlinedButton(onClick = onDelete) { Text("Supprimer le trajet") }
         }
     }
 }
 
-/** « 7 gares et 4 lignes (info trafic) interrogées quand ce trajet est rafraîchi (quota 1 000 chacun) ». */
-internal fun costText(journey: Journey): String {
-    val cost = journey.refreshCost
-    if (cost == 0) return "Aucune gare à interroger."
-    val lines = journey.lineRefs.size
-    return "${count(cost, "gare")} et ${count(lines, "ligne")} (info trafic) ${plural(cost + lines, "interrogée")} " +
-        "quand ce trajet est rafraîchi (quota $DEFAULT_DAILY_QUOTA_TEXT chacun)"
+/** Une entrée d'un menu ⋮ ; [destructive] la met en couleur d'erreur. */
+internal data class MenuAction(val label: String, val icon: Int, val destructive: Boolean = false, val onClick: () -> Unit)
+
+/** Bouton ⋮ (48 dp) et son menu. */
+@Composable
+internal fun OverflowMenu(contentDescription: String, items: List<MenuAction>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(painterResource(R.drawable.ic_more_vert), contentDescription = contentDescription) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            items.forEach { item ->
+                val color = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                DropdownMenuItem(
+                    text = { Text(item.label, color = color) },
+                    leadingIcon = { Icon(painterResource(item.icon), contentDescription = null, tint = color) },
+                    onClick = { open = false; item.onClick() },
+                )
+            }
+        }
+    }
 }
 
-private const val DEFAULT_DAILY_QUOTA_TEXT = "1 000"
+/** « 7 appels pour les horaires et 4 pour l'info trafic à chaque rafraîchissement » (Paramètres → Utilisation de ta clé). */
+internal fun costText(journey: Journey): String {
+    val cost = journey.refreshCost
+    if (cost == 0) return "aucun appel"
+    return "${count(cost, "appel")} pour les horaires et ${journey.lineRefs.size} pour l'info trafic à chaque rafraîchissement"
+}

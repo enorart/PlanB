@@ -1,5 +1,11 @@
 package com.example.planb.widget
 
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import com.example.planb.ui.BottomActionBar
+import com.example.planb.ui.FittedLabel
 import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -91,6 +97,8 @@ class WidgetConfigActivity : ComponentActivity() {
                             container.widgets.save(current)
                             finish()
                         },
+                        // Sans enregistrer : le widget garde ses réglages précédents (ou ceux par défaut).
+                        onClose = ::finish,
                     )
                 }
             }
@@ -118,9 +126,26 @@ private fun WidgetConfigScreen(
     schedule: WidgetSchedule,
     onChange: (WidgetConfig) -> Unit,
     onSave: () -> Unit,
+    onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    Scaffold(Modifier.fillMaxSize(), topBar = { TopAppBar(title = { Text("Widget Plan B") }) }) { padding ->
+    Scaffold(
+        Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text("Widget Plan B") },
+                navigationIcon = {
+                    IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Retour sans enregistrer") }
+                },
+            )
+        },
+        // Enregistrer reste visible en bas, même quand les plages horaires allongent l'écran.
+        bottomBar = {
+            BottomActionBar {
+                Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text("Enregistrer") }
+            }
+        },
+    ) { padding ->
         Column(
             Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -128,14 +153,14 @@ private fun WidgetConfigScreen(
             Text("Tous les réglages sont facultatifs et modifiables (appui long sur le widget).", style = MaterialTheme.typography.bodyMedium)
 
             Text("Déplacement affiché", style = MaterialTheme.typography.titleMedium)
-            val choices = listOf(WidgetJourney.OUTBOUND to "Aller", WidgetJourney.RETURN to "Retour", WidgetJourney.AUTO to "Automatique")
+            val choices = listOf(WidgetJourney.OUTBOUND to "Aller", WidgetJourney.RETURN to "Retour", WidgetJourney.AUTO to "Auto")
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 choices.forEachIndexed { i, (value, label) ->
                     SegmentedButton(
                         selected = config.journey == value,
                         onClick = { onChange(config.copy(journey = value)) },
                         shape = SegmentedButtonDefaults.itemShape(i, choices.size),
-                    ) { Text(label) }
+                    ) { FittedLabel(label) }
                 }
             }
             if (config.journey == WidgetJourney.AUTO) {
@@ -149,12 +174,12 @@ private fun WidgetConfigScreen(
             Text("Rafraîchissement", style = MaterialTheme.typography.titleMedium)
             val plan = config.refresh
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(false to "Manuel", true to "Automatique").forEachIndexed { i, (auto, label) ->
+                listOf(false to "Manuel", true to "Auto").forEachIndexed { i, (auto, label) ->
                     SegmentedButton(
                         selected = plan.auto == auto,
                         onClick = { onChange(config.copy(refresh = plan.copy(auto = auto))) },
                         shape = SegmentedButtonDefaults.itemShape(i, 2),
-                    ) { Text(label) }
+                    ) { FittedLabel(label) }
                 }
             }
             if (!plan.auto) {
@@ -191,7 +216,7 @@ private fun WidgetConfigScreen(
                             selected = plan.every == every,
                             onClick = { onChange(config.copy(refresh = plan.copy(every = every))) },
                             shape = SegmentedButtonDefaults.itemShape(i, RefreshPlan.FREQUENCIES.size),
-                        ) { Text("${every.toMinutes()} min") }
+                        ) { FittedLabel("${every.toMinutes()} min") }
                     }
                 }
                 Text("Coût de ce widget : ${schedule.dailyCalls(listOf(config), journeys).text()}", style = MaterialTheme.typography.bodyMedium)
@@ -203,7 +228,6 @@ private fun WidgetConfigScreen(
                 }
             }
 
-            Button(onClick = onSave, modifier = Modifier.padding(vertical = 8.dp)) { Text("Enregistrer") }
         }
     }
 }

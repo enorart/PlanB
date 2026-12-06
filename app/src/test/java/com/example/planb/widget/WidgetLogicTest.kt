@@ -95,6 +95,9 @@ class WidgetLogicTest {
         assertEquals("Plan B : Suivant à 08:40 (+30 min)", best.planB)
         assertFalse(best.alert)
         assertEquals(listOf("L2 + L3"), content.others.map { it.name })
+        // Logos des lignes à la place des noms (options au nom automatique).
+        assertEquals(listOf(WidgetLine("L1", "L1")), best.lines)
+        assertEquals(listOf(WidgetLine("L2", "L2"), WidgetLine("L3", "L3")), content.others.single().lines)
         assertEquals(t("07:00"), content.fetchedAt)
         assertEquals(setOf(aller), rendered.advices.keys)   // conseil gardé pour le rattrapage
     }
@@ -131,6 +134,48 @@ class WidgetLogicTest {
     }
 
     @Test
+    fun `suivi - a bord, arrivee en evidence, a l'heure, descente dans l'action`() {
+        val tracker = TripTracker(planner)
+        val itinerary = planner.plan(aller.options[0], snapshot.visitsByStop, t("06:58"), maxItineraries = 1).itineraries.single()
+        val status = tracker.track(tracker.start("aller", aller.options[0], itinerary, t("06:58")), snapshot.visitsByStop, t("07:15"))
+        val content = trackingContent(status, t("07:15"))
+        assertNull(content.leaveAt)                         // déjà parti : plus de compte à rebours
+        assertEquals(t("07:30"), content.arrival)
+        assertEquals("à l'heure", content.delay)
+        assertFalse(content.late)
+        assertEquals("Descends à C", content.action)
+        assertNull(content.alight)                          // l'action le dit déjà
+        assertNull(content.then)
+        assertNull(content.train)                           // plus de train à prendre, donc pas de Plan B
+        assertNull(content.planB)
+    }
+
+    @Test
+    fun `suivi - avant de partir, quand partir, ou descendre, la suite et le plan B`() {
+        val tracker = TripTracker(planner)
+        val change = aller.options[1]                       // L2 07:05 → B 07:15, L3 07:20 → C 07:35
+        val itinerary = planner.plan(change, snapshot.visitsByStop, t("06:58"), maxItineraries = 1).itineraries.single()
+        val status = tracker.track(tracker.start("aller", change, itinerary, t("06:58")), snapshot.visitsByStop, t("07:00"))
+        val content = trackingContent(status, t("07:00"))
+        assertEquals(t("07:05"), content.leaveAt)
+        assertEquals(t("07:35"), content.arrival)
+        assertEquals(listOf(WidgetLine("L2", "L2"), WidgetLine("L3", "L3")), content.lines)
+        // Le train à prendre avec son heure, et son Plan B juste dessous ; puis où descendre et la suite (sans Plan B).
+        assertEquals(WidgetTrain(WidgetLine("L2", "L2"), t("07:05"), "A"), content.train)
+        assertFalse(content.trainIsNext)
+        assertEquals("Aucun autre départ connu", content.planB)   // un seul L2 dans les données
+        assertEquals("Descends à B · 08:15", content.alight)
+        assertEquals("Ensuite : L3 08:20", content.then)
+
+        // À bord du L2 : la correspondance devient le train affiché (« Ensuite »), avec son Plan B.
+        val onBoard = trackingContent(tracker.track(status.trip, snapshot.visitsByStop, t("07:10")), t("07:10"))
+        assertEquals("Descends à B", onBoard.action)
+        assertEquals(WidgetTrain(WidgetLine("L3", "L3"), t("07:20"), "B"), onBoard.train)
+        assertTrue(onBoard.trainIsNext)
+        assertNull(onBoard.then)
+    }
+
+    @Test
     fun `contenu enregistre - relu a l'identique, donnees anciennes au-dela de 15 min`() {
         val latest = LatestData().apply { update(snapshot, traffic) }
         val content = logic.render(listOf(allerWidget), journeys, true, null, latest, t("06:58")).contents[1] as WidgetContent.Departure
@@ -138,5 +183,11 @@ class WidgetLogicTest {
         assertNull(WidgetContentCodec.decode("{pas du json"))
         assertFalse(content.isStale(t("07:15")))
         assertTrue(content.isStale(t("07:16")))
+    }
+
+    @Test
+    fun `option renommee - nom affiche, pas de logos`() {
+        assertEquals(emptyList<WidgetLine>(), RouteOption("x", "Par Épinay", listOf(ride("L1", "A", "C"))).widgetLines())
+        assertEquals(listOf(WidgetLine("L1", "L1")), RouteOption("x", "L1", listOf(ride("L1", "A", "C"))).widgetLines())
     }
 }

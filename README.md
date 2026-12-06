@@ -36,18 +36,12 @@ Versions principales (voir `gradle/libs.versions.toml`) :
 
 2. **Synchroniser Gradle** : `File > Sync Project with Gradle Files`.
 
-3. **Clé API PRIM** : elle n'est **pas** dans le projet. Au premier lancement, l'application affiche un onboarding qui
-   explique comment l'obtenir et la demande :
-   - créer un compte sur https://prim.iledefrance-mobilites.fr/fr (« Connexion », puis « S'inscrire ») ;
-   - une fois connecté, « Mes jetons d'authentification », puis « Générer un jeton » ;
-   - copier le jeton et le coller dans l'application, qui le vérifie (1 appel) avant de l'enregistrer.
+3. **Clé API PRIM** : Pour obtenir une clé API, créer un compte sur https://prim.iledefrance-mobilites.fr/fr puis « Mes jetons d'authentification », puis « Générer un jeton ».
 
    La clé reste sur le téléphone, chiffrée (Android Keystore), exclue des sauvegardes Google ; elle n'est envoyée
-   qu'au serveur PRIM. Menu → « Paramètres » pour la remplacer ou la supprimer. Tant qu'aucune clé n'est enregistrée,
-   aucune requête n'est envoyée.
+   qu'au serveur PRIM. 
 
-   Pour le développeur seulement : `local.properties` (ignoré par git) peut contenir `prim.apiKey=...`, utilisé par
-   les scripts d'enregistrement de fixtures.
+   `local.properties` (ignoré par git) peut contenir `prim.apiKey=...`, utilisé par les scripts d'enregistrement de fixtures.
 
 ## Lancer l'application
 ### Depuis Android Studio
@@ -114,20 +108,25 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | prim | AllerFixturesPlanTest | Bout en bout : itinéraires attendus                                                                                                                                         |
 | prim | NavitiaJourneyMapperTest | Itinéraire Navitia → option : identifiants, marges, doublons, bout en bout avec le moteur                                                                                   |
 | prim | NavitiaClientTest | Paramètres de `journeys` et `places`, quota, erreurs (401, 429, 404, aucune solution)                                                                                       |
+| prim | SpriteParserTest, IlicoClientTest | Logos des lignes : sprite réel (46 lignes, couleurs en classes CSS, clip-path ignoré), chemin `getIcon/sprite`, sans bus, `lastUpdate` DDMMYYYY, erreurs |
+| core | LineVisualsUpdaterTest, FileLineVisualsRepositoryTest | Cache des logos : premier appel complet, rien avant 7 jours, mise à jour incrémentale, échec retenté, relecture |
 | core | AlertFilterTest | Info trafic : section sur le trajet ou non, ascenseurs, travaux à 7 jours, doublons                                                                                         |
+| core | AlertKindTest | Type d'une info trafic pour le regroupement : travaux, interruption, perturbation |
 | prim | NavitiaDisruptionTest | `line_reports` réels (H, RER C, RER D, M14), parcours `via`, bout en bout                                                                                                   |
 | app | AlertFormatTest | Plages d'une perturbation (« jusqu'à 16:30 », nuits répétées)                                                                                                               |
-| app | ItineraryFormatTest | Durées en minutes d'horloge (somme = durée affichée), chronologie, départ suivant                                                                                           |
+| app | ItineraryFormatTest | Durées en minutes d'horloge (somme = durée affichée), chronologie (correspondance sur une ligne), départ suivant                                                                                           |
 | app | StopErrorsTest | Erreurs réseau par gare : message unique, noms des gares                                                                                                                    |
 | app | ProblemFormatTest | Texte de chaque problème du moteur (aucun départ, correspondance, données indisponibles…) |
 | core | JourneyRolesTest, JourneyEditingTest | Aller / Retour (2 trajets au plus), signature, ajout d'options                                                                                                              |
 | core | CachingTripSearchTest | Lignes et gares appelées une fois, recherches jamais en cache, échec non mémorisé                                                                                           |
-| app | NewJourneyViewModelTest | Création de l'Aller / du Retour, ajout d'options, appels Navitia                                                                                                            |
-| app | OptionEditorViewModelTest | Option créée à la main (H + H), train impossible, modification sans appel, doublon                                                                                          |
+| app | NewJourneyViewModelTest | Création de l'Aller / du Retour, autre trajet proposé (lieux inversés), ajout d'options, appels Navitia                                                                                                            |
+| app | OptionEditorViewModelTest | Option créée à la main (H + H), « Enregistrer » qui vérifie (train impossible refusé, train en attente vérifié), modification sans appel, doublon                                                                                          |
+| app | StopSearchTest | Recherche de gare souple : tirets, accents, abréviations (st, bd…), débuts de mots, petites fautes, meilleurs résultats d'abord |
+| core | TripTrackerMissedTest | « J'ai raté » sur un métro (temps réel de 10 min) : jamais le train raté, après l'heure de départ, départ estimé, plusieurs fois, correspondance, fin de service |
 | core | TripTrackerTest | Suivi : train parti gardé, retard, correspondance ratée, train supprimé, données absentes, rester à bord, gares restantes, train d'avant (mémorisé, pris, correspondances avancées en chaîne) |
 | core | FileTrackedTripRepositoryTest | Suivi enregistré : relecture identique, effacement, fichier illisible                                                                                                       |
 | app | TripTrackingControllerTest | Gares restantes seulement, cadence, info trafic toutes les 10 min, changement signalé, fin, reprise                                                                         |
-| app | TrackingFormatTest | Textes du suivi : retard, phase, « J'ai raté ce train », chronologie, notification, rattrapage                                                                              |
+| app | TrackingFormatTest | Textes du suivi : retard, phase, en-tête selon la phase, « J'ai raté le H de 18:02 », mis à jour il y a…, chronologie, notification, rattrapage                                                                              |
 | core | WidgetScheduleTest, WidgetConfigRepositoryTest | Widgets : bascule Aller / Retour, plages et jours, prochain réveil, coût par jour, réglages relus |
 | core | DepartureAdvisorTest | Calcul partagé accueil / widget, dernières données réutilisées |
 | app | WidgetLogicTest | Widget : gares dédoublonnées, contenu de chaque taille, sans clé / trajet / données, suivi |
@@ -321,7 +320,7 @@ stateDiagram-v2
     APrendreAvant --> Parti
     Prevu --> Parti: heure de départ passée
     Parti --> Arrive: arrivée lue à la gare de descente
-    Arrive --> [*]: fin 10 min après l'arrivée
+    Arrive --> [*]: fin à l'heure d'arrivée
 ```
 
 
@@ -346,25 +345,30 @@ Quotas PRIM :
 |---|---|---|
 | Prochains passages (stop-monitoring) | 1 000 requêtes/jour | 1 appel par arrêt et par rafraîchissement |
 | Navitia (calculateur d'itinéraires) | 1 000 requêtes/jour | 1 appel par recherche lors de la configuration des options, et 1 appel par ligne et par rafraîchissement (info trafic) |
+| Signalétique (logos des lignes) | 50 requêtes/jour | 1 appel au premier lancement (toutes les lignes sauf les bus), puis 1 par semaine au plus (logos modifiés) |
 
 ## Frontend 
 
 ### Écrans et navigation
 
-Tant qu'aucune clé PRIM n'est enregistrée, l'application affiche l'**onboarding** ) à la place des écrans ci-dessous. Un menu burger donne accès à trois écrans : Prochains départs, Mes trajets,
-Paramètres (clé API).
+Tant qu'aucune clé PRIM n'est enregistrée, l'application affiche l'**onboarding** à la place des écrans ci-dessous.  
+Une **barre de navigation en bas** donne accès à trois onglets : Départs, Trajets, Paramètres (clé API, widgets).  
 ```mermaid
 flowchart LR
-    O[Onboarding<br/>bienvenue, clé PRIM] -- clé vérifiée --> H
-    P[Paramètres<br/>clé PRIM] -- Supprimer la clé --> O
-    H -- menu --> P
-    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- menu --> L[Mes trajets<br/>Aller et Retour,<br/>coût en appels par rafraîchissement]
+    O[Onboarding 1-2<br/>bienvenue, clé PRIM] -- clé vérifiée --> O3[Onboarding 3<br/>premier trajet, puis retour proposé]
+    O -- clé vérifiée, trajets déjà présents --> H
+    O3 -- enregistré ou passé --> H
+    P[Paramètres<br/>clé PRIM, widgets,<br/>utilisation de ta clé] -- Supprimer la clé --> O
+    H -- onglet --> P
+    H[Prochains départs<br/>bascule Aller / Retour<br/>ou « Aucun trajet paramétré »] -- onglet --> L[Mes trajets<br/>Aller et Retour,<br/>options, menus ⋮]
     H -- Créer l'aller --> N
     L -- Créer l'aller / le retour --> N[Propositions Navitia<br/>départ, arrivée, heure]
     L -- Ajouter une option --> N
     L -- Créer à la main / Modifier --> E
     E[Éditeur d'option<br/>trains, marches, marges,<br/>vérification Navitia]
+    N -- Enregistrer --> H
     N -- Enregistrer --> L
+    N -- « Créer le retour » proposé --> N
     E -- Enregistrer --> L
     H -- Suivre ce trajet --> T[Trajet en cours<br/>arrivée, étape en cours,<br/>changements, info trafic]
     T -- Voir les autres options --> H
@@ -384,8 +388,8 @@ L'application gère **deux déplacements au plus : l'Aller et le Retour**.
 est déjà présent sont masquées.
 
 **Éditeur d'option**: un train = une ligne, une gare de montée, une gare de
-descente. Chaque train ajouté ou modifié est vérifié par 1 appel Navitia, qui fournit aussi la durée, les libellés et le filtre de direction.
-Un train impossible bloque l'enregistrement.
+descente. Un train se choisit dans un tiroir (ligne, montée, descente) ; « Valider » le vérifie par 1 appel Navitia, qui fournit aussi la durée, les libellés et le filtre de direction.
+« Enregistrer » revérifie les trains en attente ; un train impossible bloque l'enregistrement, avec un message.
 
 ### Widget
 
@@ -411,9 +415,9 @@ Plusieurs widgets possibles, par exemple un Aller et un Retour.
 
 | Groupe | Contenu | Affichage                                                              |
 |---|---|------------------------------------------------------------------------|
-| Sur le trajet | En cours (ou qui commence dans 2 h), sur une section traversée par un train de l'option, ou à sa gare de montée / descente | Bandeau d'une ligne dans la carte de l'option (et de la recommandation) |
-| Sur tes lignes | En cours, sur une ligne empruntée, sans preuve que le trajet est touché | Bouton « Info » sous la carte « Partir à »                             |
-| Travaux à venir | Travaux des 7 prochains jours sur le trajet | Bouton « Travaux » sous la carte « Partir à »                          |
+| Sur le trajet | En cours (ou qui commence dans 2 h), sur une section traversée par un train de l'option, ou à sa gare de montée / descente | Bandeau dans la carte de l'option, et tiroir « Info trafic » (« Sur ton trajet ») |
+| Sur tes lignes | En cours, sur une ligne empruntée, sans preuve que le trajet est touché | Tiroir « Info trafic » (« Sur tes lignes ») |
+| Travaux à venir | Travaux des 7 prochains jours sur le trajet | Tiroir « Info trafic » (« Sur ton trajet ») |
 | Masqué | Ascenseurs et escaliers, sections hors du trajet, perturbations passées | —                                                                      |
 
 

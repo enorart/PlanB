@@ -46,7 +46,9 @@ data class TrackingState(
     /** Info trafic sur le trajet (lignes restantes). */
     val alerts: List<Alert> = emptyList(),
     /** Info trafic sur les lignes restantes, sans preuve que le trajet est touché. */
-    val lineAlerts: List<Alert> = emptyList(),
+    /** Toute l'info trafic des lignes restantes (bouton « Info trafic ») et ce qui touche le trajet. */
+    val allAlerts: List<Alert> = emptyList(),
+    val onRouteAlertIds: Set<String> = emptySet(),
 )
 
 /**
@@ -144,15 +146,17 @@ class TripTrackingController(
     /**
      * Rafraîchissement demandé (geste « tirer vers le bas ») : relance la boucle immédiatement, sauf si les données ont
      * moins de [MANUAL_MIN_INTERVAL] (anti-rebond) ; le trajet est alors seulement recalculé, sans appel.
+     * @return false si les données étaient déjà à jour (aucun appel) : l'écran le dit (« Déjà à jour »).
      */
-    fun refresh() {
-        val current = _state.value ?: return
+    fun refresh(): Boolean {
+        val current = _state.value ?: return true
         val fetchedAt = current.fetchedAt
         if (fetchedAt != null && Duration.between(fetchedAt, clock.instant()) < MANUAL_MIN_INTERVAL) {
             scope.launch { recomputeLocally() }
-        } else {
-            runLoop()
+            return false
         }
+        runLoop()
+        return true
     }
 
     /** Recalcul sans appel (les dernières valeurs connues sont gardées) : l'heure a avancé, la phase peut changer. */
@@ -237,7 +241,8 @@ class TripTrackingController(
             fetchedAt = fetchedAt,
             stopErrors = stopErrors,
             alerts = alerts?.byOption?.get(status.trip.option.id).orEmpty(),
-            lineAlerts = alerts?.onLines.orEmpty(),
+            allAlerts = alerts?.all.orEmpty(),
+            onRouteAlertIds = alerts?.onRouteIds.orEmpty(),
         )
         repository.save(status.trip)
     }
@@ -265,13 +270,20 @@ class TripTrackingController(
             val rides = status.itinerary.rideLegs
             val keyMoments = rides.filter { it.departure > now }.map { it.departure } +
                 rides.dropLast(1).filter { it.arrival > now }.map { it.arrival }
-            val soonest = keyMoments.minOrNull() ?: return if (status.phase == TripPhase.ARRIVED) FAST else SLOW
-            val untilApproach = Duration.between(now, soonest) - APPROACH
-            return when {
-                untilApproach <= Duration.ZERO -> FAST
-                untilApproach < SLOW -> maxOf(untilApproach, FAST)
-                else -> SLOW
+            val soonest = keyMoments.minOrNull()
+            val delay = if (soonest == null) {
+                if (status.phase == TripPhase.ARRIVED) FAST else SLOW
+            } else {
+                val untilApproach = Duration.between(now, soonest) - APPROACH
+                when {
+                    untilApproach <= Duration.ZERO -> FAST
+                    untilApproach < SLOW -> maxOf(untilApproach, FAST)
+                    else -> SLOW
+                }
             }
+            // Le suivi s'arrête à l'heure d'arrivée : se réveiller à ce moment-là, pas jusqu'à 5 min plus tard.
+            val untilArrival = Duration.between(now, status.itinerary.arrival)
+            return if (untilArrival > Duration.ZERO && untilArrival < delay) untilArrival else delay
         }
 
         private fun PassagesSnapshot.isFresh(now: Instant) = Duration.between(fetchedAt, now) <= SEED_MAX_AGE

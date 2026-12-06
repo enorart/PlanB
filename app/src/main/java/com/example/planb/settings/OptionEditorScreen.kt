@@ -1,5 +1,28 @@
 package com.example.planb.settings
 
+import androidx.compose.runtime.LaunchedEffect
+import com.example.planb.ui.rememberHaptics
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import com.example.planb.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import com.example.planb.ui.ProgressButton
+import com.example.planb.ui.BottomActionBar
+import com.example.planb.ui.LineBadge
+import com.example.planb.ui.badgeHeight
+import com.example.planb.ui.Skeleton
+import com.example.planb.ui.Bone
+import com.example.planb.ui.CardBones
+import com.example.planb.ui.ChipBones
+import com.example.planb.ui.ListBones
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,12 +31,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -32,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.example.core.config.isTransfer
 import com.example.core.model.LineStop
 import com.example.core.model.Segment
-import com.example.planb.ui.count
 import com.example.planb.ui.hhmm
 import com.example.planb.ui.minutesCeil
 import com.example.planb.ui.pretty
@@ -48,17 +70,28 @@ private val OK_GREEN = Color(0xFF2E7D32)
 fun OptionEditorScreen(
     state: OptionEditorState,
     vm: OptionEditorViewModel,
-    onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = rememberHaptics()
+    LaunchedEffect(state.error) { if (state.error != null) haptics.reject() }
+    Column(modifier) {
     Column(
-        modifier
+        Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!state.loaded) {
-            Text(state.error ?: "Chargement…")
+            if (state.error != null) Text(state.error)
+            else Skeleton("Chargement de l'option") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Bone(height = 56.dp, shape = RoundedCornerShape(4.dp))
+                    CardBones()
+                    CardBones()
+                }
+            }
             return@Column
         }
         OutlinedTextField(
@@ -71,7 +104,8 @@ fun OptionEditorScreen(
 
         state.segments.forEachIndexed { index, item ->
             when (val segment = item.segment) {
-                is Segment.Walk -> WalkCard(segment) { vm.setWalk(index, it) }
+                // Sans transport, les marches (départ → ?, ? → arrivée) n'ont pas encore de sens : masquées.
+                is Segment.Walk -> if (state.rides.isNotEmpty()) WalkCard(segment) { vm.setWalk(index, it) }
                 is Segment.Ride -> RideCard(
                     segment, item.status,
                     isTransfer = state.option.isTransfer(index),
@@ -82,39 +116,31 @@ fun OptionEditorScreen(
                     onRemove = { vm.removeSegment(index) },
                 )
             }
-            if (state.picker?.replaceIndex == index) PickerCard(state, vm)
         }
 
-        if (state.picker != null && state.picker.replaceIndex == null) {
-            PickerCard(state, vm)
-        } else if (state.picker == null) {
-            OutlinedButton(onClick = vm::startAddRide, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                Text("Ajouter un train")
-            }
-        }
+        OutlinedButton(
+            onClick = vm::startAddRide,
+            enabled = !state.busy && state.picker == null,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Ajouter un train") }
 
-        if (state.rides.isNotEmpty() && state.picker == null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = { vm.verify(all = true) }, enabled = !state.busy) {
-                    Text("Vérifier l'enchaînement (${count(state.rides.size, "appel")})")
-                }
-                if (state.busy) CircularProgressIndicator(Modifier.size(24.dp))
-            }
-            exampleText(state)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        }
-
+        if (state.picker == null) exampleText(state)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }
-        if (!state.canSave && state.rides.isNotEmpty() && state.picker == null && !state.busy) {
-            Text(
-                "Chaque train ajouté ou modifié doit être vérifié avant l'enregistrement.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 16.dp)) {
-            OutlinedButton(onClick = onCancel) { Text("Annuler") }
-            Button(onClick = vm::save, enabled = state.canSave) { Text("Enregistrer") }
-        }
     }
+    // Barre fixe : « Enregistrer » vérifie d'abord les trains ajoutés ou modifiés (refus avec un message si l'un est
+    // impossible), toujours à portée du pouce.
+    BottomActionBar {
+        ProgressButton(
+            "Enregistrer",
+            onClick = vm::save,
+            enabled = state.loaded && state.rides.isNotEmpty() && state.picker == null,
+            busy = state.busy && state.picker == null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    }
+    // Choix d'un train : tiroir qui monte du bas, ses boutons à la place de « Enregistrer ».
+    if (state.picker != null) PickerSheet(state, vm)
 }
 
 @Composable
@@ -139,80 +165,122 @@ private fun RideCard(
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${ride.lineLabel} · ${ride.boardLabel} → ${ride.alightLabel}", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Logo de la ligne, puis « montée → descente ».
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LineBadge(ride.lineRef, ride.lineLabel, height = badgeHeight(MaterialTheme.typography.titleMedium))
+                    Text("${ride.boardLabel} → ${ride.alightLabel}", style = MaterialTheme.typography.titleMedium)
+                }
+                IconButton(onClick = onEdit, enabled = !busy) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = "Modifier le train ${ride.lineLabel}")
+                }
+                IconButton(onClick = onRemove, enabled = !busy) {
+                    Icon(
+                        painterResource(R.drawable.ic_delete),
+                        contentDescription = "Retirer le train ${ride.lineLabel}",
+                        tint = if (busy) LocalContentColor.current else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             when (status) {
                 RideStatus.Trusted -> Unit
                 RideStatus.Unchecked -> Text("À vérifier", style = MaterialTheme.typography.bodySmall)
-                is RideStatus.Ok -> Text(
-                    "✓ Vérifié · exemple ${status.departure.hhmm()} → ${status.arrival.hhmm()}",
+                is RideStatus.Ok -> CheckedLabel(
+                    "Vérifié · exemple ${status.departure.hhmm()} → ${status.arrival.hhmm()}",
                     color = OK_GREEN, style = MaterialTheme.typography.bodySmall,
                 )
                 is RideStatus.Impossible -> Text(status.reason, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             if (isTransfer) {
                 MinutesStepper(
-                    label = "Correspondance à ${ride.boardLabel} (marge avant ce train, marche comprise)",
+                    label = "Marge de correspondance à ${ride.boardLabel}",
+                    help = "Marche comprise",
                     value = ride.transferMargin,
                     onChange = onMargin,
                 )
             }
-            ride.fallbackHeadway?.let { headway ->
-                MinutesStepper(
-                    label = "Fréquence de secours : utilisée seulement si le temps réel donne moins de 2 passages " +
-                        "(sinon, le plus grand écart entre les passages connus est mesuré)",
-                    value = headway,
-                    min = 1,
-                    onChange = onHeadway,
-                )
-            }
-            if (!ride.typicalRide.isZero) {
-                Text(
-                    "Durée habituelle : ${ride.typicalRide.minutesCeil()} min (utilisée seulement si le temps réel manque)",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onEdit, enabled = !busy) { Text("Modifier") }
-                TextButton(onClick = onRemove, enabled = !busy) { Text("Retirer") }
+            // Réglages rarement utiles : repliés.
+            val hasAdvanced = ride.fallbackHeadway != null || !ride.typicalRide.isZero
+            if (hasAdvanced) {
+                var advanced by rememberSaveable(ride.lineRef, ride.boardStopRef, ride.alightStopRef) { mutableStateOf(false) }
+                TextButton(onClick = { advanced = !advanced }) {
+                    Text(if (advanced) "Masquer les réglages avancés" else "Réglages avancés")
+                }
+                if (advanced) {
+                    ride.fallbackHeadway?.let { headway ->
+                        MinutesStepper(
+                            label = "Fréquence de secours",
+                            help = "Utilisée si le temps réel donne moins de 2 passages.",
+                            value = headway,
+                            min = 1,
+                            onChange = onHeadway,
+                        )
+                    }
+                    if (!ride.typicalRide.isZero) {
+                        Text("Durée habituelle : ${ride.typicalRide.minutesCeil()} min", style = MaterialTheme.typography.bodyMedium)
+                        Text("Utilisée si le temps réel manque.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
     }
 }
 
-/** Choix d'un train : ligne, puis gare de montée, puis gare de descente. */
+/**
+ * Choix d'un train (ajout ou modification) dans un tiroir : ligne, puis gare de montée, puis gare de descente.
+ * « Annuler » et « Valider » restent en bas, à la place de « Enregistrer » ; « Valider » vérifie le train (1 appel).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickerCard(state: OptionEditorState, vm: OptionEditorViewModel) {
+private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
     val picker = state.picker ?: return
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (picker.replaceIndex == null) "Ajouter un train" else "Modifier le train", style = MaterialTheme.typography.titleMedium)
-            val lines = state.lines
-            val line = picker.line
-            when {
-                lines == null -> Text("Chargement des lignes…", style = MaterialTheme.typography.bodySmall)
-                line == null -> {
-                    Text("1. Ligne", style = MaterialTheme.typography.bodyMedium)
-                    LineChips(lines, selected = { false }, onClick = vm::pickLine)
-                }
-                else -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Ligne ${line.label}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = vm::cancelLine) { Text("Changer") }
+    ModalBottomSheet(onDismissRequest = vm::cancelPicker, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(if (picker.replaceIndex == null) "Ajouter un train" else "Modifier le train", style = MaterialTheme.typography.titleLarge)
+                val lines = state.lines
+                val line = picker.line
+                when {
+                    lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
+                    line == null -> {
+                        Text("1. Ligne", style = MaterialTheme.typography.bodyMedium)
+                        LineChips(lines, selected = { false }, onClick = vm::pickLine)
                     }
-                    val stops = state.stopsOf(line)
-                    if (stops == null) {
-                        Text("Chargement des gares…", style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        StopChooser("2. Gare de montée", stops, picker.board, vm::pickBoard)
-                        if (picker.board != null) {
-                            StopChooser("3. Gare de descente", stops.filter { it.stopRef != picker.board.stopRef }, picker.alight, vm::pickAlight)
+                    else -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Ligne", style = MaterialTheme.typography.bodyMedium)
+                                LineBadge(line.refs.first(), line.label)
+                            }
+                            TextButton(onClick = vm::cancelLine) { Text("Changer") }
+                        }
+                        val stops = state.stopsOf(line)
+                        if (stops == null) {
+                            Skeleton("Chargement des gares") { ListBones() }
+                        } else {
+                            StopChooser("2. Gare de montée", stops, picker.board, vm::pickBoard)
+                            if (picker.board != null) {
+                                StopChooser("3. Gare de descente", stops.filter { it.stopRef != picker.board.stopRef }, picker.alight, vm::pickAlight)
+                            }
                         }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = vm::cancelPicker) { Text("Annuler") }
-                Button(onClick = vm::confirmPicker, enabled = picker.complete && !state.busy) { Text("Valider et vérifier (1 appel)") }
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(onClick = vm::cancelPicker, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Annuler") }
+                ProgressButton(
+                    "Valider",
+                    onClick = vm::confirmPicker,
+                    enabled = picker.complete,
+                    busy = state.busy,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -231,7 +299,8 @@ private fun StopChooser(label: String, stops: List<LineStop>, selected: LineStop
     var query by remember(label) { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         OutlinedTextField(query, { query = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        val matches = stops.filter { it.name.normalizedForSearch().contains(query.normalizedForSearch()) }
+        // Recherche souple (tirets, accents, abréviations, petites fautes), meilleurs résultats d'abord.
+        val matches = searchByName(stops, query) { it.name }
         matches.take(8).forEach { stop ->
             Text(
                 stop.name,
@@ -258,18 +327,22 @@ internal fun exampleText(state: OptionEditorState): String? {
 
 /** Compteur en minutes : « − 4 min + ». */
 @Composable
-private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) -> Unit, min: Long = 0) {
+private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) -> Unit, min: Long = 0, help: String? = null) {
     val minutes = value.minutesCeil()
     Column {
         Text(label, style = MaterialTheme.typography.bodyMedium)
+        help?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { onChange(Duration.ofMinutes(minutes - 1)) }, enabled = minutes > min) { Text("−") }
-            Text("$minutes min", textAlign = TextAlign.Center, modifier = Modifier.width(80.dp), style = MaterialTheme.typography.titleMedium)
+            // 80 dp, élargi en grande police plutôt que de couper « 10 min ».
+            Text(
+                "$minutes min",
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = 80.dp).padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
             OutlinedButton(onClick = { onChange(Duration.ofMinutes(minutes + 1)) }) { Text("+") }
         }
     }
 }
-
-/** Recherche insensible à la casse et aux accents (« epinay » trouve « Épinay - Villetaneuse »). */
-private fun String.normalizedForSearch(): String =
-    java.text.Normalizer.normalize(lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")

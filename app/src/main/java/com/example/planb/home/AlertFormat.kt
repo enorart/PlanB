@@ -31,3 +31,18 @@ internal fun periodsText(periods: List<Disruption.Period>, now: Instant): String
 /** Lignes et options concernées : « H · H + RER D, H + H ». */
 internal fun concernedText(lineLabels: List<String>, optionNames: List<String>): String =
     listOf(lineLabels.joinToString(", "), optionNames.joinToString(", ")).filter { it.isNotBlank() }.joinToString(" · ")
+
+/**
+ * Titre sans le nom de ligne qui le précède quand un logo l'affiche déjà : « RER D : Stade de France <> Creil
+ * interrompu » → « Stade de France <> Creil interrompu » ; « Ligne H : Trafic ralenti » → « Trafic ralenti ».
+ * Titre inchangé s'il ne commence pas par l'une des [lineLabels].
+ */
+internal fun titleWithoutLine(title: String, lineLabels: List<String>): String {
+    for (label in lineLabels.sortedByDescending { it.length }) {
+        val prefix = Regex("^\\s*(ligne\\s+)?" + Regex.escape(label) + "\\s*:\\s*", RegexOption.IGNORE_CASE)
+        val stripped = title.replaceFirst(prefix, "")
+        if (stripped != title && stripped.isNotBlank()) return stripped.replaceFirstChar(Char::uppercase)
+    }
+    return title
+}
+

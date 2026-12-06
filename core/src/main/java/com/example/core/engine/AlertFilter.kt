@@ -16,7 +16,26 @@ data class Alert(
     val lineLabels: List<String>,
     /** Options touchées, dans l'ordre du déplacement. */
     val optionIds: List<String>,
+    /** Identifiants PRIM des lignes concernées, dans le même ordre que [lineLabels] (pour leurs logos). */
+    val lineRefs: List<String> = emptyList(),
 )
+
+/**
+ * Type d'une info trafic, pour la regrouper à l'écran (croix, point d'exclamation, plot). Classement officiel d'IDFM,
+ * dans cet ordre (choix de l'utilisatrice du 05/12/2026) : des travaux restent des travaux même s'ils interrompent la
+ * ligne (les vrais « RER D … interrompu » ont la cause « travaux » et la gravité « perturbée ») ; « bloquante »
+ * (`NO_SERVICE`, ex. arrêts fermés du métro 14) = interruption ; le reste = perturbation.
+ */
+enum class AlertKind { INTERRUPTION, DISRUPTION, WORKS }
+
+val Disruption.kind: AlertKind
+    get() = when {
+        isWorks -> AlertKind.WORKS
+        effect == DisruptionEffect.NO_SERVICE -> AlertKind.INTERRUPTION
+        else -> AlertKind.DISRUPTION
+    }
+
+val Alert.kind: AlertKind get() = disruption.kind
 
 /** Info trafic du déplacement, regroupée pour ne pas surcharger l'écran. */
 data class JourneyAlerts(
@@ -30,6 +49,15 @@ data class JourneyAlerts(
     val failedLines: List<String> = emptyList(),
 ) {
     val isEmpty: Boolean get() = byOption.isEmpty() && onLines.isEmpty() && upcomingWorks.isEmpty() && failedLines.isEmpty()
+
+    /**
+     * Toute l'info trafic du déplacement, une seule fois chacune (bouton « Info trafic ») : d'abord ce qui touche le
+     * trajet (en cours, puis travaux à venir), puis le reste des lignes.
+     */
+    val all: List<Alert> get() = (byOption.values.flatten() + upcomingWorks + onLines).distinctBy { it.disruption.id }
+
+    /** Perturbations (ids) qui touchent le parcours d'une option : marquées « Sur ton trajet ». */
+    val onRouteIds: Set<String> get() = (byOption.values.flatten() + upcomingWorks).map { it.disruption.id }.toSet()
 }
 
 /** Portée d'une perturbation pour un trajet. */
@@ -50,7 +78,7 @@ class AlertFilter(
 ) {
 
     fun filter(journey: Journey, snapshot: DisruptionsSnapshot, now: Instant): JourneyAlerts {
-        class Hit(val optionId: String, val lineLabel: String, val scope: AlertScope)
+        class Hit(val optionId: String, val lineLabel: String, val scope: AlertScope, val lineRef: String)
 
         val disruptions = linkedMapOf<String, Disruption>()
         val hits = linkedMapOf<String, MutableList<Hit>>()
@@ -61,7 +89,7 @@ class AlertFilter(
                     val scope = scopeOf(ride, d)
                     if (scope == AlertScope.NONE) continue
                     disruptions.putIfAbsent(d.id, d)
-                    hits.getOrPut(d.id) { mutableListOf() } += Hit(option.id, ride.lineLabel, scope)
+                    hits.getOrPut(d.id) { mutableListOf() } += Hit(option.id, ride.lineLabel, scope, ride.lineRef)
                 }
             }
         }
@@ -76,6 +104,7 @@ class AlertFilter(
                 disruption = d,
                 lineLabels = selected.map { it.lineLabel }.distinct(),
                 optionIds = selected.map { it.optionId }.distinct(),
+                lineRefs = selected.distinctBy { it.lineLabel }.map { it.lineRef },
             )
             when {
                 d.isCurrent(now) && onRoute.isNotEmpty() -> {

@@ -75,9 +75,9 @@ class RecentDeparturesTest {
     @Test
     fun `candidats - trajet termine ou depart trop ancien exclus`() {
         val history = recent.record(emptyList(), "aller", listOf(plan(option, t("07:45"))), t("07:45"))
-        // Départ 07:50, arrivée 08:30 : proposé jusqu'à 08:40 (fin du suivi).
-        assertEquals(1, recent.candidates(history, "aller", "o", t("08:39")).size)
-        assertTrue(recent.candidates(history, "aller", "o", t("08:40")).isEmpty())
+        // Départ 07:50, arrivée 08:30 : proposé jusqu'à l'arrivée (fin du suivi).
+        assertEquals(1, recent.candidates(history, "aller", "o", t("08:29")).size)
+        assertTrue(recent.candidates(history, "aller", "o", t("08:30")).isEmpty())
         val long = RecentDepartures(TripTracker(planner, finishedAfter = Duration.ofHours(3)))
         assertEquals(1, long.candidates(history, "aller", "o", t("09:20")).size)
         assertTrue(long.candidates(history, "aller", "o", t("09:21")).isEmpty())

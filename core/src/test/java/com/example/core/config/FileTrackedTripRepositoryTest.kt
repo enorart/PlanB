@@ -78,11 +78,12 @@ class FileTrackedTripRepositoryTest {
             RideChoice.Estimated,
             RideChoice.Advance("ref"),
             RideChoice.ToChoose(null),
+            RideChoice.ToChoose(ChangeReason.MISSED_BY_USER, notBefore = t("16:30")),
         )
         for (choice in choices) {
             val saved = trip.copy(rides = trip.rides.map {
                 it.copy(choice = choice, earlier = listOf(EarlierTrain("e", t("16:29"), t("17:01"), platform = "1")),
-                    nextDeparture = t("16:45"))
+                    nextDeparture = t("16:45"), missedDeparture = t("16:33"))
             })
             FileTrackedTripRepository(file).save(saved)
             assertEquals(saved, FileTrackedTripRepository(file).load())

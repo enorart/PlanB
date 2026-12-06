@@ -68,9 +68,16 @@ data class NewJourneyState(
     val lines: List<TransitLine>? = null,
     /** Un appel est en cours : les boutons d'appel sont désactivés (pas d'appel en double). */
     val busy: Boolean = false,
+    /** Recherche de lieu en cours pour ce champ (chargement affiché dans son bouton « Chercher »). */
+    val searching: End? = null,
     val error: String? = null,
     val quota: ApiQuota? = null,
     val saved: Boolean = false,
+    /**
+     * Après l'enregistrement d'un nouveau trajet : création proposée de l'autre trajet (Retour après l'Aller, et
+     * inversement), lieux inversés. Null si l'autre trajet existe déjà, ou en mode ajout d'options.
+     */
+    val followUp: JourneyRequest? = null,
     /** Paramètres de la dernière recherche réussie (null avant la première). */
     val lastSearch: SearchKey? = null,
 ) {
@@ -121,7 +128,7 @@ class NewJourneyViewModel(
     fun searchPlaces(end: End) {
         val query = _state.value.field(end).query.trim()
         if (query.isEmpty()) return
-        call {
+        call(searching = end) {
             val places = tripSearch.searchPlaces(query)
             // Le lieu déjà choisi reste valable tant qu'un autre n'est pas sélectionné.
             updateField(end) { it.copy(results = places) }
@@ -205,6 +212,7 @@ class NewJourneyViewModel(
         val destination = s.destination.selected?.toJourneyPlace()
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
+            var followUp: JourneyRequest? = null
             store.update { journeys ->
                 val existing = journeys.byRole(role)
                 val journey = if (s.request.addToExisting && existing != null) {
@@ -216,21 +224,25 @@ class NewJourneyViewModel(
                 } else {
                     Journey(id = role.id, name = role.label, options = options, origin = origin, destination = destination)
                 }
-                journeys.withJourney(journey)
+                val updated = journeys.withJourney(journey)
+                if (!s.request.addToExisting && updated.byRole(role.opposite) == null) {
+                    followUp = createRequest(role.opposite, updated)
+                }
+                updated
             }
-            _state.update { it.copy(busy = false, saved = true) }
+            _state.update { it.copy(busy = false, saved = true, followUp = followUp) }
         }
     }
 
     fun dismissError() = _state.update { it.copy(error = null) }
 
     /** Exécute un appel réseau : un seul à la fois, erreurs affichées, quota mis à jour. */
-    private fun call(block: suspend () -> Unit) {
+    private fun call(searching: End? = null, block: suspend () -> Unit) {
         if (_state.value.busy) return
-        _state.update { it.copy(busy = true, error = null) }
+        _state.update { it.copy(busy = true, searching = searching, error = null) }
         viewModelScope.launch {
             val error = apiErrorOf(block)
-            _state.update { it.copy(busy = false, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
+            _state.update { it.copy(busy = false, searching = null, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
         }
     }
 

@@ -44,8 +44,16 @@ internal fun RefreshPlan.text(): String =
     if (!auto) "manuel"
     else "${windows.joinToString(", ") { "${it.start.hhmm()}–${it.end.hhmm()}" }} · ${days.daysText()} · toutes les ${every.toMinutes()} min"
 
-/** Résumé d'un widget dans la section « Widgets » des Paramètres. */
-internal fun WidgetConfig.summary(): String = "${journeyText()} · rafraîchissement ${refresh.text()}"
+/**
+ * Résumé court d'un widget (section « Widgets » des Paramètres) : « Retour · auto · 2 plages · lun.–ven. · 10 min »,
+ * « Aller · manuel ». Le détail est dans les réglages du widget.
+ */
+internal fun WidgetConfig.summary(): String {
+    if (!refresh.auto) return "${journeyText()} · manuel"
+    val windows = refresh.windows.singleOrNull()?.let { "${it.start.hhmm()}–${it.end.hhmm()}" } ?: "${refresh.windows.size} plages"
+    val days = with(refresh.days) { if (size in 1..6 && this != RefreshPlan.WEEKDAYS) "$size jours" else daysText() }
+    return "${journeyText()} · auto · $windows · $days · ${refresh.every.toMinutes()} min"
+}
 
 /** « ≈ 108 appels/jour (prochains passages) · 48 appels/jour (info trafic) » ; « aucun appel automatique ». */
 internal fun DailyCalls.text(): String =

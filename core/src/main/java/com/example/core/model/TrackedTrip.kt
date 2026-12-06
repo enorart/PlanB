@@ -65,6 +65,11 @@ data class TrackedRide(
      */
     @SerialName("next_departure") @Serializable(with = InstantIsoSerializer::class) val nextDeparture: Instant? = null,
     @SerialName("next_estimated") val nextEstimated: Boolean = false,
+    /**
+     * Départ du dernier train signalé raté (« J'ai raté ce train ») : plus aucun train partant à cette heure ou avant
+     * n'est choisi pour ce segment, quel que soit le calcul (train à choisir, départ estimé rechoisi, remplacement).
+     */
+    @SerialName("missed_departure") @Serializable(with = InstantIsoSerializer::class) val missedDeparture: Instant? = null,
 ) {
     /** Train suivi, s'il est identifié. */
     val journeyRef: String?
@@ -112,8 +117,9 @@ sealed interface RideChoice {
     data class Advance(@SerialName("journey_ref") val journeyRef: String) : RideChoice
 
     /**
-     * Train à choisir à nouveau (« J'ai raté ce train »), pas avant [notBefore]. [reason] : changement à noter quand le
-     * choix est fait ; null s'il a déjà été noté (aucun train trouvé, nouvel essai au calcul suivant).
+     * Train à choisir à nouveau (« J'ai raté ce train »), pas avant [notBefore] (et jamais le train raté :
+     * [TrackedRide.missedDeparture]). [reason] : changement à noter quand le choix est fait ; null s'il a déjà été noté
+     * (aucun train trouvé, nouvel essai au calcul suivant).
      */
     @Serializable
     @SerialName("to_choose")
