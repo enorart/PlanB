@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /*
- * Squelettes de chargement (lot 6, L1 de UX_AUDIT.md) : blocs gris de la forme du contenu attendu, qui « respirent »
+ * Squelettes de chargement : blocs gris de la forme du contenu attendu, qui « respirent »
  * doucement. Sans dépendance. Si l'utilisateur a désactivé les animations du téléphone, ils restent fixes.
  * Chaque squelette est annoncé « Chargement » par TalkBack (une seule fois, pas bloc par bloc).
  */

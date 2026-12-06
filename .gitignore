@@ -14,3 +14,7 @@ local.properties
 # Documentations files
 PROGRESS.md
 /.idea/
+
+
+# Asset de debug
+app/src/debug/assets/default_journeys.json
