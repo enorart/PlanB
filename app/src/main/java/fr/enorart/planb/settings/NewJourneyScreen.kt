@@ -1,5 +1,6 @@
 package fr.enorart.planb.settings
 
+import fr.enorart.planb.designsystem.component.PlanBTimePickerDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
@@ -16,13 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,7 +43,6 @@ import fr.enorart.planb.designsystem.component.PlanBCard
 import fr.enorart.planb.designsystem.component.PlanBCardTone
 import fr.enorart.planb.designsystem.component.PlanBChip
 import fr.enorart.planb.designsystem.component.PlanBConfirmDialog
-import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
 import fr.enorart.planb.designsystem.component.PlanBSectionLabel
 import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.designsystem.component.PlanBTextField
@@ -189,7 +185,14 @@ fun NewJourneyScreen(
         }
     }
 
-    if (pickingTime) TimeDialog(state.time, onDismiss = { pickingTime = false }) { vm.setTime(it); pickingTime = false }
+    if (pickingTime) {
+        PlanBTimePickerDialog(
+            initial = state.time,
+            onConfirm = { vm.setTime(it); pickingTime = false },
+            onDismiss = { pickingTime = false },
+            title = "Départ habituel",
+        )
+    }
 }
 
 /**
@@ -353,20 +356,6 @@ internal fun filtersSummary(filters: SearchFilters, lines: List<TransitLine>?): 
         else "lignes exclues : ${labels.joinToString(", ")}"
     }
     return parts.joinToString(" · ") + "."
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {
-    val picker = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = PlanBTheme.colors.surface,
-        shape = PlanBTheme.shapes.hero,
-        text = { TimePicker(picker) },
-        confirmButton = { PlanBTextButton("OK", onClick = { onConfirm(LocalTime.of(picker.hour, picker.minute)) }) },
-        dismissButton = { PlanBOutlinedButton("Annuler", onClick = onDismiss) },
-    )
 }
 
 private fun Place.Kind.label() = when (this) {

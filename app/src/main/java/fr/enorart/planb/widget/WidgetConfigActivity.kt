@@ -1,8 +1,8 @@
 package fr.enorart.planb.widget
 
+import fr.enorart.planb.designsystem.component.PlanBTimeField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -34,7 +34,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import fr.enorart.planb.PlanBApplication
 import fr.enorart.planb.R
@@ -48,7 +47,6 @@ import fr.enorart.planb.core.model.Journey
 import fr.enorart.planb.designsystem.component.PlanBBottomBar
 import fr.enorart.planb.designsystem.component.PlanBButton
 import fr.enorart.planb.designsystem.component.PlanBChip
-import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
 import fr.enorart.planb.designsystem.component.PlanBSectionLabel
 import fr.enorart.planb.designsystem.component.PlanBSegmentedControl
 import fr.enorart.planb.designsystem.component.PlanBTextButton
@@ -125,7 +123,6 @@ private fun WidgetConfigScreen(
     onSave: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val context = LocalContext.current
     Scaffold(
         Modifier.fillMaxSize(),
         topBar = {
@@ -167,7 +164,7 @@ private fun WidgetConfigScreen(
             if (config.journey == WidgetJourney.AUTO) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Retour à partir de", Modifier.padding(end = space.s), style = t.body)
-                    TimeButton(context, config.switchAt) { onChange(config.copy(switchAt = it)) }
+                    PlanBTimeField(config.switchAt, onTimeChange = { onChange(config.copy(switchAt = it)) }, dialogTitle = "Retour à partir de")
                 }
             }
 
@@ -185,9 +182,19 @@ private fun WidgetConfigScreen(
                 Text("Plages horaires", style = t.bodyStrong)
                 plan.windows.forEachIndexed { index, window ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TimeButton(context, window.start) { time -> plan.withWindowTime(index, start = time)?.let { onChange(config.copy(refresh = it)) } }
+                        PlanBTimeField(
+                            window.start,
+                            onTimeChange = { time -> plan.withWindowTime(index, start = time)?.let { onChange(config.copy(refresh = it)) } },
+                            dialogTitle = "Début de la plage",
+                            contentDescription = "Début de la plage ${index + 1} : ${window.start.hhmm()}",
+                        )
                         Text("→", Modifier.padding(horizontal = space.s), style = t.body)
-                        TimeButton(context, window.end) { time -> plan.withWindowTime(index, end = time)?.let { onChange(config.copy(refresh = it)) } }
+                        PlanBTimeField(
+                            window.end,
+                            onTimeChange = { time -> plan.withWindowTime(index, end = time)?.let { onChange(config.copy(refresh = it)) } },
+                            dialogTitle = "Fin de la plage",
+                            contentDescription = "Fin de la plage ${index + 1} : ${window.end.hhmm()}",
+                        )
                         if (plan.windows.size > 1) {
                             PlanBTextButton("Retirer", onClick = { onChange(config.copy(refresh = plan.withoutWindow(index))) }, destructive = true)
                         }
@@ -218,10 +225,3 @@ private fun WidgetConfigScreen(
     }
 }
 
-/** Heure affichée sur un bouton ; un appui ouvre le sélecteur d'heure du système (24 h). */
-@Composable
-private fun TimeButton(context: Context, time: LocalTime, onPick: (LocalTime) -> Unit) {
-    PlanBOutlinedButton(time.hhmm(), onClick = {
-        TimePickerDialog(context, { _, h, m -> onPick(LocalTime.of(h, m)) }, time.hour, time.minute, true).show()
-    })
-}
