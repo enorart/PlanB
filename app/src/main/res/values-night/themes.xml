@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mode sombre (Quai) : fenêtre sombre dès le lancement. -->
+    <style name="Theme.PlanB" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/planb_background</item>
+    </style>
+</resources>

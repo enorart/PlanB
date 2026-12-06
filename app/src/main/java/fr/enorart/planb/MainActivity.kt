@@ -87,7 +87,7 @@ import fr.enorart.planb.tracking.TrackingScreen
 import fr.enorart.planb.tracking.TripTrackingService
 import fr.enorart.planb.settings.createRequest
 import fr.enorart.planb.ui.createLabel
-import fr.enorart.planb.ui.theme.PlanBTheme
+import fr.enorart.planb.designsystem.theme.PlanBTheme
 import fr.enorart.planb.widget.WidgetHintCard
 import fr.enorart.planb.widget.WidgetsSection
 

@@ -17,6 +17,15 @@ object PlanBPalette {
     val Orange = Color(0xFFFF6B35)      // plan B, action principale
     val OrangeDeep = Color(0xFFE4521C)  // orange lisible en petit sur fond clair
     val Yellow = Color(0xFFFFC23D)      // station d'arrivée
+    val Periwinkle = Color(0xFF9FAAFF)  // bleu lisible sur fond sombre (correspondance, accent du mode Quai)
+
+    // Erreur, suppression, « impossible » (rouges de base Material 3, contrastes vérifiés)
+    val Red = Color(0xFFBA1A1A)
+    val RedContainer = Color(0xFFFFDAD6)
+    val RedDeep = Color(0xFF410002)
+    val RedLight = Color(0xFFFFB4AB)
+    val RedNight = Color(0xFF690005)
+    val RedNightContainer = Color(0xFF93000A)
 
     // Neutres clairs
     val Mist = Color(0xFFF3F4F9)
@@ -71,6 +80,10 @@ data class PlanBColors(
     val onTime: Color,            // « à l'heure »
     val onTimeContainer: Color,
     val warning: Color,           // icône info trafic
+    val danger: Color,            // erreur, suppression, « impossible »
+    val onDanger: Color,
+    val dangerContainer: Color,   // bandeau d'erreur
+    val onDangerContainer: Color,
 
     val walk: Color,              // pointillés de marche dans la chronologie
     val transfer: Color,          // correspondance
@@ -101,6 +114,10 @@ val SignalColors = PlanBColors(
     onTime = Color(0xFF14703C),
     onTimeContainer = Color(0xFFE3F6EA),
     warning = PlanBPalette.OrangeDeep,
+    danger = PlanBPalette.Red,
+    onDanger = Color.White,
+    dangerContainer = PlanBPalette.RedContainer,
+    onDangerContainer = PlanBPalette.RedDeep,
     walk = Color(0xFF9AA0BD),
     transfer = PlanBPalette.BlueStrong,
     arrival = PlanBPalette.Orange,
@@ -130,8 +147,12 @@ val QuaiColors = PlanBColors(
     onTime = Color(0xFF5BD48C),
     onTimeContainer = PlanBPalette.NavyDeep,
     warning = Color(0xFFFF9A6E),
+    danger = PlanBPalette.RedLight,
+    onDanger = PlanBPalette.RedNight,
+    dangerContainer = PlanBPalette.RedNightContainer,
+    onDangerContainer = PlanBPalette.RedContainer,
     walk = Color(0xFF5C648F),
-    transfer = Color(0xFF9FAAFF),
+    transfer = PlanBPalette.Periwinkle,
     arrival = PlanBPalette.Orange,
     isDark = true,
 )

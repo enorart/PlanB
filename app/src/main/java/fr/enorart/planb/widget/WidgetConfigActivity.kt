@@ -55,7 +55,7 @@ import fr.enorart.planb.core.config.JourneyRole
 import fr.enorart.planb.core.engine.WidgetSchedule
 import fr.enorart.planb.core.model.Journey
 import fr.enorart.planb.PlanBApplication
-import fr.enorart.planb.ui.theme.PlanBTheme
+import fr.enorart.planb.designsystem.theme.PlanBTheme
 import java.time.DayOfWeek
 import java.time.LocalTime
 

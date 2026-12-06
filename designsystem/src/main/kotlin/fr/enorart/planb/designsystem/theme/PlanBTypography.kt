@@ -1,5 +1,6 @@
 package fr.enorart.planb.designsystem.theme
 
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -54,5 +55,31 @@ val DefaultPlanBTypography = PlanBTypography(
     overline = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp, letterSpacing = 0.06.em),
     badge = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, lineHeight = 14.sp),
 )
+
+/**
+ * Typographie Material 3 en Figtree : les composants Material (boutons, champs, dialogues…) et les styles
+ * `MaterialTheme.typography.*` encore utilisés par les écrans prennent la police du design system.
+ * Tailles et graisses Material inchangées (aucun changement de mise en page). Les écrans migrés utilisent
+ * [PlanBTypography].
+ */
+internal val MaterialTypography: Typography = Typography().let { t ->
+    Typography(
+        displayLarge = t.displayLarge.copy(fontFamily = Figtree),
+        displayMedium = t.displayMedium.copy(fontFamily = Figtree),
+        displaySmall = t.displaySmall.copy(fontFamily = Figtree),
+        headlineLarge = t.headlineLarge.copy(fontFamily = Figtree),
+        headlineMedium = t.headlineMedium.copy(fontFamily = Figtree),
+        headlineSmall = t.headlineSmall.copy(fontFamily = Figtree),
+        titleLarge = t.titleLarge.copy(fontFamily = Figtree),
+        titleMedium = t.titleMedium.copy(fontFamily = Figtree),
+        titleSmall = t.titleSmall.copy(fontFamily = Figtree),
+        bodyLarge = t.bodyLarge.copy(fontFamily = Figtree),
+        bodyMedium = t.bodyMedium.copy(fontFamily = Figtree),
+        bodySmall = t.bodySmall.copy(fontFamily = Figtree),
+        labelLarge = t.labelLarge.copy(fontFamily = Figtree),
+        labelMedium = t.labelMedium.copy(fontFamily = Figtree),
+        labelSmall = t.labelSmall.copy(fontFamily = Figtree),
+    )
+}
 
 val LocalPlanBTypography = staticCompositionLocalOf { DefaultPlanBTypography }

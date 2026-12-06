@@ -1,12 +1,14 @@
 package fr.enorart.planb.designsystem.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.Color
 
 /**
  * Thème de l'application. À placer une seule fois, à la racine (MainActivity).
@@ -23,36 +25,56 @@ fun PlanBTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) QuaiColors else SignalColors
-    val scheme = if (darkTheme) {
-        darkColorScheme(
-            primary = colors.hero, onPrimary = colors.onHero,
-            primaryContainer = colors.tonal, onPrimaryContainer = colors.onTonal,
-            secondary = colors.link, tertiary = colors.arrival,
-            background = colors.background, onBackground = colors.onSurface,
-            surface = colors.surface, onSurface = colors.onSurface,
-            surfaceVariant = colors.surfaceMuted, onSurfaceVariant = colors.onSurfaceMuted,
-            outline = colors.outline, outlineVariant = colors.outlineSoft,
-        )
-    } else {
-        lightColorScheme(
-            primary = colors.hero, onPrimary = colors.onHero,
-            primaryContainer = colors.tonal, onPrimaryContainer = colors.onTonal,
-            secondary = colors.link, tertiary = colors.arrival,
-            background = colors.background, onBackground = colors.onSurface,
-            surface = colors.surface, onSurface = colors.onSurface,
-            surfaceVariant = colors.surfaceMuted, onSurfaceVariant = colors.onSurfaceMuted,
-            outline = colors.outline, outlineVariant = colors.outlineSoft,
-        )
-    }
     CompositionLocalProvider(
         LocalPlanBColors provides colors,
         LocalPlanBTypography provides DefaultPlanBTypography,
         LocalPlanBShapes provides PlanBShapes(),
         LocalPlanBSpacing provides PlanBSpacing(),
     ) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(
+            colorScheme = if (darkTheme) QuaiScheme else SignalScheme,
+            typography = MaterialTypography,
+            content = content,
+        )
     }
 }
+
+/**
+ * ColorScheme Material 3 dérivé des rôles Plan B : tous les rôles sont remplis, aucun violet Material par défaut.
+ * Correspondance documentée dans docs/design-system.md (§ 3, « Composants Material 3 »).
+ * - primary : bleu héros en clair, pervenche en sombre (l'orange reste réservé au plan B et à l'action principale) ;
+ * - secondary / tertiary : couleur de correspondance ; containers : `tonal` et badge Plan B ;
+ * - toutes les surfaces de conteneurs (cartes, barre de navigation, feuilles, dialogues) = `surface`.
+ */
+private fun materialScheme(c: PlanBColors): ColorScheme {
+    val accent = if (c.isDark) PlanBPalette.Periwinkle else c.hero
+    val onAccent = if (c.isDark) PlanBPalette.NavyDeep else c.onHero
+    val onTransfer = if (c.isDark) PlanBPalette.NavyDeep else Color.White
+    val scheme = if (c.isDark) darkColorScheme() else lightColorScheme()
+    return scheme.copy(
+        primary = accent, onPrimary = onAccent,
+        primaryContainer = c.tonal, onPrimaryContainer = c.onTonal,
+        inversePrimary = if (c.isDark) PlanBPalette.BlueStrong else PlanBPalette.Periwinkle,
+        secondary = c.transfer, onSecondary = onTransfer,
+        secondaryContainer = c.tonal, onSecondaryContainer = c.onTonal,
+        tertiary = c.transfer, onTertiary = onTransfer,
+        tertiaryContainer = c.planBBadge, onTertiaryContainer = c.onPlanBBadge,
+        error = c.danger, onError = c.onDanger,
+        errorContainer = c.dangerContainer, onErrorContainer = c.onDangerContainer,
+        background = c.background, onBackground = c.onSurface,
+        surface = c.surface, onSurface = c.onSurface,
+        surfaceVariant = c.surfaceMuted, onSurfaceVariant = c.onSurfaceMuted,
+        surfaceTint = accent,
+        surfaceBright = c.surface, surfaceDim = c.surfaceMuted,
+        surfaceContainerLowest = c.surface, surfaceContainerLow = c.surface, surfaceContainer = c.surface,
+        surfaceContainerHigh = c.surface, surfaceContainerHighest = c.surface,
+        inverseSurface = c.onSurface, inverseOnSurface = c.background,
+        outline = c.outline, outlineVariant = c.outlineSoft,
+    )
+}
+
+private val SignalScheme = materialScheme(SignalColors)
+private val QuaiScheme = materialScheme(QuaiColors)
 
 /** Point d'accès unique aux jetons : PlanBTheme.colors, .typography, .shapes, .spacing */
 object PlanBTheme {

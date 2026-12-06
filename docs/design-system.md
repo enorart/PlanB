@@ -48,7 +48,30 @@ ce document), puis l'utiliser.
 | `planBBadge` / `onPlanBBadge` | badge « Plan B » | `#ECEEFB` / `#1D2770` | `#262E66` / blanc |
 | `onTime` / `onTimeContainer` | « à l'heure » | `#14703C` / `#E3F6EA` | `#5BD48C` / `#141833` |
 | `warning` | icône info trafic | `#E4521C` | `#FF9A6E` |
+| `danger` / `onDanger` | erreur, suppression, « impossible » | `#BA1A1A` / blanc | `#FFB4AB` / `#690005` |
+| `dangerContainer` / `onDangerContainer` | bandeau d'erreur | `#FFDAD6` / `#410002` | `#93000A` / `#FFDAD6` |
 | `walk` / `transfer` / `arrival` | chronologie : marche, correspondance, arrivée | `#9AA0BD` / `#2A3AB8` / `#FF6B35` | `#5C648F` / `#9FAAFF` / `#FF6B35` |
+
+### Composants Material 3
+
+`PlanBTheme` fournit aussi un `ColorScheme` Material 3 **entièrement** dérivé de ces rôles (aucune valeur
+Material par défaut, aucune couleur dynamique du téléphone), pour les composants standards (boutons, champs,
+dialogues, interrupteurs, barre de navigation…) :
+
+| Rôle Material | Rôle Plan B | Remarque |
+|---|---|---|
+| `primary` / `onPrimary` | `hero` / `onHero` en clair ; pervenche `#9FAAFF` / `#141833` en sombre | jamais orange : l'orange reste réservé au plan B et à l'action principale |
+| `primaryContainer`, `secondaryContainer` | `tonal` / `onTonal` | bouton tonal, onglet actif, segment choisi |
+| `secondary`, `tertiary` | `transfer` | |
+| `tertiaryContainer` | `planBBadge` / `onPlanBBadge` | |
+| `error*` | `danger*` | |
+| `background`, `surface`, `surfaceContainer*` | `background`, `surface` | cartes, barre de navigation, feuilles et dialogues sur `surface` |
+| `surfaceVariant`, `onSurfaceVariant` | `surfaceMuted`, `onSurfaceMuted` | |
+| `outline`, `outlineVariant` | `outline`, `outlineSoft` | |
+| `inverseSurface` / `inverseOnSurface` | `onSurface` / `background` | Snackbar |
+
+Un écran ne lit pas `MaterialTheme.colorScheme` quand un rôle Plan B existe : cette correspondance ne sert qu'aux
+composants Material et aux écrans pas encore migrés.
 
 Les mêmes valeurs existent en ressources XML (`res/values/planb_colors.xml` et `values-night`) pour
 les logos et les widgets RemoteViews.
@@ -56,6 +79,8 @@ les logos et les widgets RemoteViews.
 ## 4. Typographie — Figtree (`PlanBTheme.typography`)
 
 Une seule famille : **Figtree** (police variable embarquée, `res/font/figtree.ttf`, licence SIL OFL 1.1).
+`PlanBTheme` passe aussi une `Typography` Material 3 en Figtree (tailles et graisses Material inchangées), pour les
+composants Material et les écrans pas encore migrés vers les styles ci-dessous.
 
 | Style | Usage | Taille / graisse |
 |---|---|---|
