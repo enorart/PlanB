@@ -26,3 +26,4 @@ rootProject.name = "PlanB"
 include(":app")
 include(":core")
 include(":prim")
+include(":designsystem")

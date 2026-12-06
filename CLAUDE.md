@@ -318,3 +318,14 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 - v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.
 - v4 : configuration par l'utilisateur (Room, assistant basé sur le calculateur PRIM), serveur intermédiaire
   avec cache, publication Play Store.
+
+## Design system
+
+- Toute l'interface suit `docs/design-system.md`. Le code du thème et des composants est dans
+  le module `:designsystem` (`PlanBTheme`, `PlanBTheme.colors/typography/shapes/spacing`).
+- Pour toute tâche d'interface, utilise le skill `planb-ui` (`.claude/skills/planb-ui/`).
+- Interdit dans `:app` : couleurs, tailles de police, rayons ou espacements écrits en dur.
+  Un besoin non couvert = un nouveau jeton dans `:designsystem` + mise à jour de la doc.
+- Les logos sont des VectorDrawable générés : `designsystem/src/main/res/drawable/planb_*.xml`
+  et `app/src/main/res/drawable/ic_launcher_*.xml`. Ne pas les retoucher à la main ;
+  les sources sont dans `docs/brand/`.

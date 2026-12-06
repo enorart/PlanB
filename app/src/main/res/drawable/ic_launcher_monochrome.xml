@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône thématique (monochrome) — généré depuis la grille de Fibonacci du logo Plan B -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M43.02,57.38a1.69,1.69 0 1,0 3.38,0a1.69,1.69 0 1,0 -3.38,0 M43.02,62.45a1.69,1.69 0 1,0 3.38,0a1.69,1.69 0 1,0 -3.38,0 M43.02,67.52a1.69,1.69 0 1,0 3.38,0a1.69,1.69 0 1,0 -3.38,0"
+        android:fillColor="#FF000000"
+        android:fillAlpha="0.4" />
+    <path
+        android:pathData="M36.25,32.03H40.48"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8.45"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round"
+        android:strokeAlpha="0.4" />
+    <path
+        android:pathData="M48.93,32.03H58.22A8.45,8.45 0 0,1 58.22,48.93H48.93"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8.45"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round"
+        android:strokeAlpha="0.4" />
+    <path
+        android:pathData="M48.93,48.93H58.22A13.52,13.52 0 0,1 58.22,75.97H44.7"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8.45"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M39.21,32.03a5.49,5.49 0 1,0 10.98,0a5.49,5.49 0 1,0 -10.98,0"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.54"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M39.21,48.93a5.49,5.49 0 1,0 10.98,0a5.49,5.49 0 1,0 -10.98,0"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.54"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M37.95,75.97a6.76,6.76 0 1,0 13.52,0a6.76,6.76 0 1,0 -13.52,0"
+        android:fillColor="#FF000000" />
+</vector>

@@ -76,6 +76,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":prim"))
+    implementation(project(":designsystem"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 

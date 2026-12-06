@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><title>Plan B</title>
+  <path d="M211.09 149.84 V362.16" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="16.33" stroke-linecap="round" stroke-dasharray="0 24.50"/>
+  <path d="M170.26 149.84 H276.42 A40.83 40.83 0 0 1 276.42 231.50 H211.09" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="40.83" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M211.09 231.50 H276.42 A65.33 65.33 0 0 1 276.42 362.16 H211.09" fill="none" stroke="#FF6B35" stroke-width="40.83" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="211.09" cy="149.84" r="26.54" fill="#FFFFFF" stroke="#FF6B35" stroke-width="12.25"/>
+  <circle cx="211.09" cy="231.50" r="26.54" fill="#FFFFFF" stroke="#FF6B35" stroke-width="12.25"/>
+  <circle cx="211.09" cy="362.16" r="26.54" fill="#FFC23D" stroke="#FFFFFF" stroke-width="12.25"/>
+</svg>

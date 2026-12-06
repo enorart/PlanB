@@ -1,0 +1,117 @@
+# Design system Plan B
+
+Référence unique pour toute l'interface de Plan B. Le code est dans le module `:designsystem` ;
+ce document explique les règles. **Si le code et ce document divergent, corriger les deux.**
+
+## 1. Principes
+
+1. **Une décision par écran.** L'écran répond à « quel trajet, et quand partir ? ». L'heure de départ
+   est l'élément le plus grand ; tout le reste lui est subordonné.
+2. **Le nom de l'app est la fonction.** « Plan B » désigne l'horaire de secours de chaque segment.
+   L'orange est réservé au plan B et à l'action principale : ne pas l'utiliser pour décorer.
+3. **Les couleurs de lignes sont sacrées.** Les pictos de lignes gardent les couleurs officielles IDFM,
+   dans tous les thèmes. Le thème ne les modifie jamais.
+4. **Clair = Signal, sombre = Quai.** Mêmes rôles, valeurs différentes. Un écran s'écrit une fois.
+5. **Lisible en mouvement.** Contraste ≥ 4,5:1 pour le texte, zones tactiles ≥ 44 dp, chiffres à chasse fixe.
+
+## 2. Utilisation
+
+```kotlin
+// Une seule fois, à la racine (MainActivity)
+setContent { PlanBTheme { AppNavHost() } }
+
+// Dans un écran
+Text("Partir à 22:20", style = PlanBTheme.typography.heroTime, color = PlanBTheme.colors.onHero)
+Column(Modifier.padding(horizontal = PlanBTheme.spacing.screen)) { … }
+```
+
+**Interdit dans le code d'écran :** `Color(0x…)`, `Color.Red`…, des tailles de police en `sp` écrites
+à la main, des rayons d'angle ou des espacements inventés, `MaterialTheme.colorScheme.xxx` quand un
+rôle Plan B existe. Si un besoin n'est pas couvert, **ajouter un jeton** dans `:designsystem` (et dans
+ce document), puis l'utiliser.
+
+## 3. Couleurs — rôles (`PlanBTheme.colors`)
+
+| Rôle | Usage | Clair (Signal) | Sombre (Quai) |
+|---|---|---|---|
+| `background` | fond d'écran | `#F3F4F9` | `#0E1230` |
+| `surface` | cartes d'options, barre de navigation | `#FFFFFF` | `#171C42` |
+| `surfaceMuted` | piste du sélecteur Aller / Retour | `#E4E7F3` | `#1A2048` |
+| `onSurface` | texte principal | `#151935` | `#EEF0FA` |
+| `onSurfaceMuted` | texte secondaire | `#555B7A` | `#A3A9CC` |
+| `outline` / `outlineSoft` | bord des chips / bord des cartes | `#DADDEA` / `#E3E5EF` | `#343C78` / `#262D60` |
+| `hero` / `onHero` / `onHeroMuted` | carte « meilleur trajet » | `#3B4FD8` / blanc / `#D9DEFF` | `#FF6B35` / `#141833` / `#3A1E10` |
+| `action` / `onAction` | bouton principal (« Suivre ce trajet ») | `#FF6B35` / `#151935` | `#141833` / blanc |
+| `tonal` / `onTonal` | bouton secondaire (« Rafraîchir »), onglet actif | `#E2E6FB` / `#2A3AB8` | `#252D63` / `#EEF0FA` |
+| `link` | liens texte | `#2A3AB8` | `#FF9A6E` |
+| `segmentSelected` / `onSegmentSelected` | segment choisi (Aller) | blanc / `#2A3AB8` | `#FF6B35` / `#141833` |
+| `planBBadge` / `onPlanBBadge` | badge « Plan B » | `#ECEEFB` / `#1D2770` | `#262E66` / blanc |
+| `onTime` / `onTimeContainer` | « à l'heure » | `#14703C` / `#E3F6EA` | `#5BD48C` / `#141833` |
+| `warning` | icône info trafic | `#E4521C` | `#FF9A6E` |
+| `walk` / `transfer` / `arrival` | chronologie : marche, correspondance, arrivée | `#9AA0BD` / `#2A3AB8` / `#FF6B35` | `#5C648F` / `#9FAAFF` / `#FF6B35` |
+
+Les mêmes valeurs existent en ressources XML (`res/values/planb_colors.xml` et `values-night`) pour
+les logos et les widgets RemoteViews.
+
+## 4. Typographie — Figtree (`PlanBTheme.typography`)
+
+Une seule famille : **Figtree** (police variable embarquée, `res/font/figtree.ttf`, licence SIL OFL 1.1).
+
+| Style | Usage | Taille / graisse |
+|---|---|---|
+| `heroTime` | « Partir à 22:20 », « Pars dans 8 min » | 36 sp, 800, chiffres fixes |
+| `screenTitle` | titres d'écran | 22 sp, 800 |
+| `optionTime` | heure d'une option | 24 sp, 800, chiffres fixes |
+| `body` / `bodyStrong` | texte courant, boutons | 15 sp, 500 / 700 |
+| `detail` | chronologie, mise à jour | 13,5 sp, 400 |
+| `overline` | « MEILLEUR TRAJET », « AUTRES OPTIONS » (en capitales) | 13 sp, 700, interlettrage 0,06 em |
+| `badge` | badges, pictos de lignes | 12 sp, 800 |
+
+## 5. Formes et espacements
+
+- Rayons (`PlanBTheme.shapes`) : `hero` 22, `card` 18, `segmentTrack` 14, `segment` 10, `pill` 50 %,
+  `linePictoSquare` 6, `widget` 26.
+- Espacements (`PlanBTheme.spacing`) : 4 · 6 · 8 · 10 · 14 · 16 (marge d'écran) · 18 (intérieur héros) · 24.
+- Zone tactile minimale : `spacing.touchTarget` (44 dp).
+
+## 6. Composants (`fr.enorart.planb.designsystem.component`)
+
+| Composant | Rôle |
+|---|---|
+| `PlanBLogotype()` | logotype « Plan B » — **en-tête de l'écran d'accueil uniquement** |
+| `PlanBMark()` | le B seul, sans fond (« À propos », états vides) |
+| `PlanBBadge()` / `PlanBFallback(text)` | badge texte « Plan B » + horaire de secours d'un segment |
+| `LinePill(code, style)` | picto de ligne (rond métro, carré RER/Transilien, barres tram) |
+| `HeroCard { … }` / `HeroAction(text, onClick)` | carte du meilleur trajet, avec le B en filigrane |
+
+Avant de créer un composant dans un écran, vérifier s'il existe ici. Un élément réutilisé dans
+deux écrans ou plus **doit** devenir un composant de `:designsystem`, avec une `@Preview` en clair
+et en sombre.
+
+## 7. Logo
+
+- **Construction** : grille de Fibonacci. Boucles de rayon 5 et 8, B de 16 × 26 (≈ 1 : φ), trait 5,
+  stations Ø 8 (intérieur Ø 5), pointillés Ø 2 tous les 3. Dans l'icône, le B mesure 512/φ.
+- **« P dans le B »** : la voie d'arrivée, la boucle haute et les pointillés (le plan A) sont discrets,
+  à 40–45 % ; seule la boucle basse (le plan B) est en orange. L'arrivée est jaune.
+- **Où l'utiliser** : icône d'app (`ic_launcher`), logotype dans l'en-tête d'accueil. Les badges
+  et les widgets utilisent le **texte** « Plan B », jamais le logotype (trop chargé en petit).
+- **Ne pas** : recolorer, étirer, ajouter une ombre, placer l'orange sur un fond orange,
+  utiliser le logotype sous 24 dp de haut.
+- Les fichiers source (SVG) sont dans `docs/brand/`. Les VectorDrawable ne gèrent ni pointillés
+  ni masques : les pointillés y sont des cercles, et le monochrome a des stations réellement évidées.
+
+## 8. Widgets
+
+Les widgets (RemoteViews ou Glance) **ne peuvent pas** utiliser `PlanBTheme`. Utiliser :
+- les couleurs XML `@color/planb_*` (elles basculent seules en mode sombre via `values-night`) ;
+- la police système (Figtree n'est pas disponible dans un widget RemoteViews) avec les mêmes
+  graisses : gras pour l'heure, normal pour le reste ;
+- le rayon `widget` (26 dp) et le badge texte « Plan B ».
+
+## 9. Faire évoluer le design system
+
+1. Modifier le jeton dans `:designsystem` (jamais dans un écran).
+2. Mettre à jour ce document (tableaux ci-dessus).
+3. Vérifier les `@Preview` clair et sombre des composants touchés.
+4. Un commit dédié : `design: …`.
