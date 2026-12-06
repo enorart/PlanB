@@ -1,7 +1,16 @@
 package fr.enorart.planb.home
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import fr.enorart.planb.designsystem.component.PlanBButton
+import fr.enorart.planb.designsystem.component.PlanBCard
+import fr.enorart.planb.designsystem.component.PlanBCardTone
+import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
+import fr.enorart.planb.designsystem.component.PlanBSectionLabel
+import fr.enorart.planb.designsystem.component.PlanBSegmentedControl
+import fr.enorart.planb.designsystem.component.PlanBTextButton
+import fr.enorart.planb.designsystem.component.PlanBTonalButton
 import fr.enorart.planb.ui.rememberHaptics
-import fr.enorart.planb.ui.ClickableCard
 import fr.enorart.planb.tracking.updatedText
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
@@ -9,8 +18,6 @@ import fr.enorart.planb.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,31 +32,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import fr.enorart.planb.core.engine.Alert
@@ -67,27 +63,22 @@ import fr.enorart.planb.ui.createLabel
 import fr.enorart.planb.ui.Skeleton
 import fr.enorart.planb.ui.CardBones
 import fr.enorart.planb.ui.isLargeFont
-import fr.enorart.planb.ui.FittedLabel
 import fr.enorart.planb.ui.OptionTitle
 import fr.enorart.planb.ui.LineBadge
 import fr.enorart.planb.ui.LocalLineVisuals
 import fr.enorart.planb.ui.badgeHeight
 import fr.enorart.planb.ui.toColorOrNull
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.alpha
 import fr.enorart.planb.ui.hhmm
 import fr.enorart.planb.ui.pretty
 import java.time.Instant
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -179,7 +170,7 @@ private fun HomeContent(
                         color = c.onSurface,
                         modifier = Modifier.padding(vertical = space.s),
                     )
-                    Button(onClick = onConfigure) { Text(JourneyRole.OUTBOUND.createLabel) }
+                    PlanBButton(JourneyRole.OUTBOUND.createLabel, onClick = onConfigure)
                 } else {
                     // Lecture des trajets : la forme de l'accueil à venir, plutôt qu'un texte.
                     Skeleton("Chargement des trajets") {
@@ -194,7 +185,7 @@ private fun HomeContent(
             if (state.journeys.size > 1) JourneySelector(state.journeys, journey, onSelectJourney)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Action secondaire (rôle « tonal ») : l'action principale de l'écran est « Suivre ce trajet ».
-                FilledTonalButton(onClick = onRefresh, enabled = !state.loading) { Text("Rafraîchir") }
+                PlanBTonalButton("Rafraîchir", onClick = onRefresh, enabled = !state.loading)
                 Spacer(Modifier.width(space.ml))
                 state.fetchedAt?.let { Text(updatedText(it, clock), style = t.detail, color = c.onSurfaceMuted) }
             }
@@ -223,7 +214,7 @@ private fun HomeContent(
                     }
                 }
             } else {
-                Card(Modifier.fillMaxWidth(), shape = PlanBTheme.shapes.card, colors = optionCardColors(), border = optionCardBorder()) {
+                PlanBCard {
                     Text(
                         "Aucune option possible pour le moment.",
                         style = t.body,
@@ -247,12 +238,7 @@ private fun HomeContent(
         val others = state.plans.filter { it.option.id != rec?.plan?.option?.id }
         if (others.isNotEmpty() && rec != null) {
             item {
-                Text(
-                    "Autres options".uppercase(),
-                    style = t.overline,
-                    color = c.onSurfaceMuted,
-                    modifier = Modifier.padding(top = space.xxs),
-                )
+                PlanBSectionLabel("Autres options", Modifier.padding(top = space.xxs))
             }
         }
         items(others, key = { it.option.id }) { plan ->
@@ -287,36 +273,25 @@ private fun StopErrorBanner(messages: List<String>, onRetry: () -> Unit, retryEn
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) { messages.forEach { Text(it, style = PlanBTheme.typography.body) } }
-            TextButton(onClick = onRetry, enabled = retryEnabled) { Text("Réessayer") }
+            PlanBTextButton("Réessayer", onClick = onRetry, enabled = retryEnabled, destructive = true)
         }
     }
 }
 
 /** Bascule Aller / Retour (affichée quand les deux trajets existent). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JourneySelector(journeys: List<Journey>, selected: Journey, onSelect: (Journey) -> Unit) {
     val haptics = rememberHaptics()
-    val c = PlanBTheme.colors
-    // Piste `surfaceMuted`, segment choisi `segmentSelected` (docs/design-system.md).
-    val colors = SegmentedButtonDefaults.colors(
-        activeContainerColor = c.segmentSelected,
-        activeContentColor = c.onSegmentSelected,
-        activeBorderColor = c.outline,
-        inactiveContainerColor = c.surfaceMuted,
-        inactiveContentColor = c.onSurfaceMuted,
-        inactiveBorderColor = c.outline,
+    PlanBSegmentedControl(
+        labels = journeys.map { it.name },
+        selectedIndex = journeys.indexOfFirst { it.id == selected.id },
+        onSelect = { index ->
+            val journey = journeys[index]
+            if (journey.id != selected.id) haptics.tick()
+            onSelect(journey)
+        },
+        modifier = Modifier.padding(vertical = PlanBTheme.spacing.xxs),
     )
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = PlanBTheme.spacing.xxs)) {
-        journeys.forEachIndexed { index, journey ->
-            SegmentedButton(
-                selected = journey.id == selected.id,
-                onClick = { if (journey.id != selected.id) haptics.tick(); onSelect(journey) },
-                shape = SegmentedButtonDefaults.itemShape(index, journeys.size),
-                colors = colors,
-            ) { FittedLabel(journey.name) }
-        }
-    }
 }
 
 /**
@@ -349,13 +324,7 @@ private fun OptionCard(
     val c = PlanBTheme.colors
     val t = PlanBTheme.typography
     val space = PlanBTheme.spacing
-    ClickableCard(
-        onClick = toggle,
-        modifier = modifier.fillMaxWidth(),
-        colors = optionCardColors(),
-        shape = PlanBTheme.shapes.card,
-        border = optionCardBorder(),
-    ) {
+    PlanBCard(modifier, onClick = toggle) {
         Column(Modifier.padding(space.ml), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OptionTitle(plan.option, t.bodyStrong, Modifier.weight(1f))
@@ -387,9 +356,7 @@ private fun OptionCard(
                     Column {
                         ItineraryDetail(itinerary)
                         if (!tracked) {
-                            OutlinedButton(onClick = { onTrack(itinerary) }, modifier = Modifier.padding(top = space.s)) {
-                                Text(TRACK_LABEL)
-                            }
+                            PlanBOutlinedButton(TRACK_LABEL, onClick = { onTrack(itinerary) }, modifier = Modifier.padding(top = space.s))
                             CatchUpRow(recent, onCatchUp, onOtherDepartures)
                         }
                     }
@@ -470,13 +437,6 @@ private fun HeroOptionCard(
     }
 }
 
-/** Carte d'option : fond `surface`, bord `outlineSoft` (docs/design-system.md). */
-@Composable
-private fun optionCardColors() = CardDefaults.cardColors(containerColor = PlanBTheme.colors.surface, contentColor = PlanBTheme.colors.onSurface)
-
-@Composable
-private fun optionCardBorder() = BorderStroke(1.dp, PlanBTheme.colors.outlineSoft)
-
 /** Chevron « voir le détail » / « replier le détail ». */
 @Composable
 private fun ExpandIcon(expanded: Boolean, tint: Color) {
@@ -518,9 +478,9 @@ private fun CatchUpRow(recent: List<TrackedTrip>, onCatchUp: (TrackedTrip) -> Un
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Déjà en route ?", style = PlanBTheme.typography.body)
-        FilledTonalButton(onClick = { onCatchUp(latest) }) { Text(latest.catchUpLabel()) }
+        PlanBTonalButton(latest.catchUpLabel(), onClick = { onCatchUp(latest) })
         if (recent.size > 1) {
-            TextButton(onClick = { onOther(recent) }) { Text("Autre départ") }
+            PlanBTextButton("Autre départ", onClick = { onOther(recent) })
         }
     }
 }
@@ -550,12 +510,7 @@ private fun OtherDeparturesSheet(trips: List<TrackedTrip>, onPick: (TrackedTrip)
 private fun TrackingBanner(tracking: TrackingState, onOpen: () -> Unit) {
     val status = tracking.status
     val c = PlanBTheme.colors
-    Card(
-        onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
-        shape = PlanBTheme.shapes.card,
-        colors = CardDefaults.cardColors(containerColor = c.tonal, contentColor = c.onTonal),
-    ) {
+    PlanBCard(onClick = onOpen, tone = PlanBCardTone.Tonal) {
         Row(Modifier.padding(PlanBTheme.spacing.ml), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 OptionTitle(status.trip.option, PlanBTheme.typography.bodyStrong, prefix = "Trajet en cours ·")

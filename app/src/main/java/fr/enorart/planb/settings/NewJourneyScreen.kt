@@ -1,71 +1,65 @@
 package fr.enorart.planb.settings
 
-import fr.enorart.planb.ui.ProgressButton
-import fr.enorart.planb.ui.OptionTitle
-import fr.enorart.planb.ui.Skeleton
-import fr.enorart.planb.ui.ChipBones
-import fr.enorart.planb.ui.BottomActionBar
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.rememberLazyListState
-import fr.enorart.planb.ui.createLabel
-import fr.enorart.planb.ui.isLargeFont
-import androidx.compose.material3.FilterChipDefaults
-import fr.enorart.planb.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
+import fr.enorart.planb.R
 import fr.enorart.planb.core.model.Place
 import fr.enorart.planb.core.model.SearchFilters
 import fr.enorart.planb.core.model.TransitLine
 import fr.enorart.planb.core.model.TransitMode
 import fr.enorart.planb.core.model.TripProposal
-import fr.enorart.planb.ui.count
-import fr.enorart.planb.ui.hhmm
-import fr.enorart.planb.ui.pretty
+import fr.enorart.planb.designsystem.component.PlanBBottomBar
+import fr.enorart.planb.designsystem.component.PlanBButton
+import fr.enorart.planb.designsystem.component.PlanBCard
+import fr.enorart.planb.designsystem.component.PlanBCardTone
+import fr.enorart.planb.designsystem.component.PlanBChip
+import fr.enorart.planb.designsystem.component.PlanBConfirmDialog
+import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
+import fr.enorart.planb.designsystem.component.PlanBSectionLabel
+import fr.enorart.planb.designsystem.component.PlanBTextButton
+import fr.enorart.planb.designsystem.component.PlanBTextField
+import fr.enorart.planb.designsystem.theme.PlanBTheme
+import fr.enorart.planb.ui.ChipBones
+import fr.enorart.planb.ui.OptionTitle
+import fr.enorart.planb.ui.Skeleton
 import fr.enorart.planb.ui.clockDuration
+import fr.enorart.planb.ui.count
+import fr.enorart.planb.ui.createLabel
+import fr.enorart.planb.ui.hhmm
+import fr.enorart.planb.ui.isLargeFont
+import fr.enorart.planb.ui.pretty
 import java.time.LocalTime
 
 /** En dessous de ce nombre de recherches restantes aujourd'hui, l'écran le signale. */
@@ -101,30 +95,29 @@ fun NewJourneyScreen(
         shownProposals = state.proposals.size
     }
 
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
     Column(modifier) {
         LazyColumn(
-            Modifier.weight(1f).padding(horizontal = 16.dp),
+            Modifier.weight(1f).padding(horizontal = space.screen),
             state = listState,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(space.ml),
+            contentPadding = PaddingValues(bottom = space.screen),
         ) {
             if (remaining != null) item {
-                Text(
-                    "Il te reste ${count(remaining, "recherche")} aujourd'hui.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Text("Il te reste ${count(remaining, "recherche")} aujourd'hui.", style = t.detail, color = c.danger)
             }
             item { PlaceInput("Départ", state.origin, state.busy, state.searching == End.ORIGIN, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }
             item { PlaceInput("Arrivée", state.destination, state.busy, state.searching == End.DESTINATION, { vm.setQuery(End.DESTINATION, it) }, { vm.searchPlaces(End.DESTINATION) }) { select(End.DESTINATION, it) } }
             item {
                 val timeText = @Composable { modifier: Modifier ->
                     Column(modifier) {
-                        Text("Départ habituel : ${state.time}")
-                        Text("Pour le prochain jour de semaine", style = MaterialTheme.typography.bodySmall)
+                        Text("Départ habituel : ${state.time}", style = t.bodyStrong)
+                        Text("Pour le prochain jour de semaine", style = t.detail, color = c.onSurfaceMuted)
                     }
                 }
-                val changeTime = @Composable { TextButton(onClick = { pickingTime = true }) { Text("Changer l'heure") } }
+                val changeTime = @Composable { PlanBTextButton("Changer l'heure", onClick = { pickingTime = true }) }
                 // Grande police : le bouton passe sous le texte au lieu de l'écraser.
                 if (isLargeFont()) {
                     Column { timeText(Modifier); changeTime() }
@@ -134,24 +127,23 @@ fun NewJourneyScreen(
             }
             item {
                 if (showFilters) FiltersSection(state, vm)
-                else TextButton(onClick = { showFilters = true }) { Text("Plus de critères (lignes à éviter…)") }
+                else PlanBTextButton("Plus de critères (lignes à éviter…)", onClick = { showFilters = true })
             }
             item {
                 // Propositions déjà affichées : on peut en chercher d'autres (la barre du bas sert à enregistrer).
                 if (state.proposals.isNotEmpty() && !state.sameAsLastSearch) {
-                    TextButton(onClick = { focus.clearFocus(); vm.generate() }, enabled = state.canGenerate) {
-                        Text("Chercher d'autres propositions")
-                    }
+                    PlanBTextButton("Chercher d'autres propositions", onClick = { focus.clearFocus(); vm.generate() }, enabled = state.canGenerate)
                 }
                 if (state.sameAsLastSearch && !state.busy) {
                     Text(
                         "Change un lieu, l'heure ou un filtre pour chercher d'autres propositions.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = t.detail,
+                        color = c.onSurfaceMuted,
                     )
                 }
             }
             state.error?.let { error ->
-                item { Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }
+                item { Text(error, style = t.body, color = c.danger, modifier = Modifier.clickable(onClick = vm::dismissError)) }
             }
             items(state.proposals, key = { it.option.id }) { proposal ->
                 ProposalCard(
@@ -164,15 +156,16 @@ fun NewJourneyScreen(
                 item {
                     Text(
                         "Les temps de marche et de correspondance se règlent ensuite dans l'onglet Trajets.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = t.detail,
+                        color = c.onSurfaceMuted,
                     )
                 }
             }
         }
-        BottomActionBar {
+        PlanBBottomBar {
             secondaryAction?.invoke()
             if (state.proposals.isEmpty()) {
-                ProgressButton(
+                PlanBButton(
                     "Générer les propositions",
                     onClick = { focus.clearFocus(); vm.generate() },
                     enabled = state.canGenerate,
@@ -181,7 +174,7 @@ fun NewJourneyScreen(
                 )
             } else {
                 val options = count(state.selectedIds.size, "option")
-                ProgressButton(
+                PlanBButton(
                     when {
                         state.selectedIds.isEmpty() -> "Coche tes options"
                         state.request.addToExisting -> "Ajouter $options"
@@ -206,17 +199,14 @@ fun NewJourneyScreen(
 @Composable
 fun FollowUpDialog(followUp: JourneyRequest, onAccept: () -> Unit, onLater: () -> Unit) {
     val places = listOfNotNull(followUp.origin?.name, followUp.destination?.name)
-    AlertDialog(
-        onDismissRequest = onLater,
-        title = { Text("${followUp.role.opposite.label} enregistré") },
-        text = {
-            Text(
-                if (places.size == 2) "${followUp.role.createLabel} maintenant ? ${places.joinToString(" → ")}."
-                else "${followUp.role.createLabel} maintenant ?",
-            )
-        },
-        confirmButton = { TextButton(onClick = onAccept) { Text(followUp.role.createLabel) } },
-        dismissButton = { TextButton(onClick = onLater) { Text("Plus tard") } },
+    PlanBConfirmDialog(
+        title = "${followUp.role.opposite.label} enregistré",
+        text = if (places.size == 2) "${followUp.role.createLabel} maintenant ? ${places.joinToString(" → ")}."
+        else "${followUp.role.createLabel} maintenant ?",
+        confirmLabel = followUp.role.createLabel,
+        onConfirm = onAccept,
+        onDismiss = onLater,
+        dismissLabel = "Plus tard",
     )
 }
 
@@ -231,12 +221,12 @@ private fun PlaceInput(
     onSearch: () -> Unit,
     onSelect: (Place) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val space = PlanBTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(space.xxs)) {
         val input = @Composable { modifier: Modifier ->
-            OutlinedTextField(
+            PlanBTextField(
                 field.query, onQuery,
-                label = { Text(label) },
-                singleLine = true,
+                label = label,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { if (!busy) onSearch() }),
                 supportingText = { field.selected?.let { CheckedLabel(it.name) } },
@@ -244,13 +234,7 @@ private fun PlaceInput(
             )
         }
         val search = @Composable {
-            TextButton(onClick = onSearch, enabled = !busy && field.query.isNotBlank()) {
-                if (searching) {
-                    CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), color = LocalContentColor.current, strokeWidth = 2.dp)
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                }
-                Text("Chercher")
-            }
+            PlanBTextButton("Chercher", onClick = onSearch, enabled = !busy && field.query.isNotBlank(), busy = searching)
         }
         // Grande police : le champ garde toute la largeur, « Chercher » passe dessous.
         if (isLargeFont()) {
@@ -262,10 +246,11 @@ private fun PlaceInput(
         field.results.take(8).forEach { place ->
             Text(
                 "${place.name}  ·  ${place.kind.label()}",
+                style = PlanBTheme.typography.body,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onSelect(place) }
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                    .padding(vertical = space.s, horizontal = space.xxs),
             )
         }
     }
@@ -277,21 +262,24 @@ private fun ProposalCard(
     selected: Boolean,
     onToggle: () -> Unit,
 ) {
-    Card(
-        onClick = onToggle,
-        modifier = Modifier.fillMaxWidth(),
-        colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
+    // Option cochée : carte tonale (le contenu prend `onTonal`).
+    PlanBCard(onClick = onToggle, tone = if (selected) PlanBCardTone.Tonal else PlanBCardTone.Default) {
+        Column(Modifier.padding(space.ml), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(selected, { onToggle() })
-                OptionTitle(proposal.option, MaterialTheme.typography.titleLarge, Modifier.weight(1f))
+                Checkbox(
+                    selected, { onToggle() },
+                    colors = CheckboxDefaults.colors(checkedColor = c.onTonal, checkmarkColor = c.tonal, uncheckedColor = c.onSurfaceMuted),
+                )
+                OptionTitle(proposal.option, t.screenTitle, Modifier.weight(1f))
             }
             val duration = clockDuration(proposal.departure, proposal.arrival)
             OptionDetails(proposal.option)
             Text(
                 "Exemple : ${proposal.departure.hhmm()} → ${proposal.arrival.hhmm()} · ${duration.pretty()}",
-                style = MaterialTheme.typography.bodySmall,
+                style = t.detail,
             )
         }
     }
@@ -306,30 +294,30 @@ private fun ProposalCard(
 private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
     var showLines by remember { mutableStateOf(false) }
     val filters = state.filters
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val space = PlanBTheme.spacing
+    val close = painterResource(R.drawable.ic_close)
+    Column(verticalArrangement = Arrangement.spacedBy(space.xxs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Filtres", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (!filters.isEmpty) TextButton(onClick = vm::clearFilters) { Text("Tout rétablir") }
+            PlanBSectionLabel("Filtres", Modifier.weight(1f))
+            if (!filters.isEmpty) PlanBTextButton("Tout rétablir", onClick = vm::clearFilters)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
             TransitMode.entries.forEach { mode ->
-                val excluded = mode in filters.excludedModes
-                FilterChip(
-                    selected = excluded,
+                PlanBChip(
+                    mode.withoutLabel(),
+                    selected = mode in filters.excludedModes,
                     onClick = { vm.toggleMode(mode) },
-                    label = { Text(mode.withoutLabel()) },
-                    leadingIcon = if (excluded) {
-                        { Icon(painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else null,
+                    leadingIcon = close,
                 )
             }
         }
         val lines = state.lines
         when {
-            !showLines -> TextButton(
+            !showLines -> PlanBTextButton(
+                "Exclure des lignes précises",
                 onClick = { showLines = true; vm.loadLines() },
                 enabled = !state.busy || lines != null,
-            ) { Text("Exclure des lignes précises") }
+            )
             lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
             else -> {
                 LineChips(
@@ -339,10 +327,10 @@ private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
                     selectedIcon = R.drawable.ic_close,
                     onClick = vm::toggleLine,
                 )
-                TextButton(onClick = { showLines = false }) { Text("Masquer les lignes") }
+                PlanBTextButton("Masquer les lignes", onClick = { showLines = false })
             }
         }
-        Text(filtersSummary(filters, state.lines), style = MaterialTheme.typography.bodySmall)
+        Text(filtersSummary(filters, state.lines), style = PlanBTheme.typography.detail, color = PlanBTheme.colors.onSurfaceMuted)
     }
 }
 
@@ -373,9 +361,11 @@ private fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onConfirm: (Lo
     val picker = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = PlanBTheme.colors.surface,
+        shape = PlanBTheme.shapes.hero,
         text = { TimePicker(picker) },
-        confirmButton = { TextButton(onClick = { onConfirm(LocalTime.of(picker.hour, picker.minute)) }) { Text("OK") } },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Annuler") } },
+        confirmButton = { PlanBTextButton("OK", onClick = { onConfirm(LocalTime.of(picker.hour, picker.minute)) }) },
+        dismissButton = { PlanBOutlinedButton("Annuler", onClick = onDismiss) },
     )
 }
 

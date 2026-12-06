@@ -1,57 +1,42 @@
 package fr.enorart.planb.preferences
 
-import androidx.compose.runtime.LaunchedEffect
-import fr.enorart.planb.ui.rememberHaptics
-import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import fr.enorart.planb.R
+import fr.enorart.planb.designsystem.component.PlanBButton
+import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
+import fr.enorart.planb.designsystem.component.PlanBStepNumber
+import fr.enorart.planb.designsystem.component.PlanBTextButton
+import fr.enorart.planb.designsystem.component.PlanBTextField
+import fr.enorart.planb.designsystem.theme.PlanBTheme
+import fr.enorart.planb.ui.rememberHaptics
 import kotlinx.coroutines.launch
 
 /** Site où l'on crée son compte et son jeton. */
 const val PRIM_URL = "https://prim.iledefrance-mobilites.fr/fr"
-
-private val OK_GREEN = Color(0xFF2E7D32)
 
 /**
  * Obtenir sa clé PRIM puis la coller, en trois étapes numérotées, pour quelqu'un qui n'y connaît rien : ouvrir le
@@ -72,56 +57,40 @@ fun ApiKeyForm(state: ApiKeyState, vm: ApiKeyViewModel, modifier: Modifier = Mod
         }
     }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.xl)) {
         Text(
             "Les horaires en temps réel viennent d'Île-de-France Mobilités. Pour les lire, il te faut une clé " +
                 "personnelle, gratuite.",
-            style = MaterialTheme.typography.bodyLarge,
+            style = t.body,
         )
 
         KeyStep(1, "Crée ton compte sur le site PRIM", "En haut du site : « Connexion », puis « S'inscrire ». Confirme ton adresse e-mail si on te le demande.") {
-            OutlinedButton(onClick = { uriHandler.openUri(PRIM_URL) }) {
-                Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text("Ouvrir le site PRIM")
-            }
+            PlanBOutlinedButton("Ouvrir le site PRIM", onClick = { uriHandler.openUri(PRIM_URL) }, icon = painterResource(R.drawable.ic_open_in_new))
         }
         KeyStep(2, "Génère ta clé", "Une fois connecté : « Mes jetons d'authentification », puis « Générer un jeton ». Copie le jeton qui s'affiche (une longue suite de lettres et de chiffres).")
         KeyStep(3, "Reviens ici et colle-la", null) {
-            Button(
+            PlanBButton(
+                if (state.checking) "Vérification…" else "Coller ma clé",
                 onClick = { scope.launch { vm.paste(clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()) } },
-                enabled = !state.checking,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) {
-                if (state.checking) {
-                    CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), color = LocalContentColor.current, strokeWidth = 2.dp)
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Vérification…")
-                } else {
-                    Icon(painterResource(R.drawable.ic_content_paste), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Coller ma clé")
-                }
-            }
-        }
-
-        state.message?.let {
-            Text(
-                it,
-                color = if (state.isError) MaterialTheme.colorScheme.error else OK_GREEN,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                busy = state.checking,
+                icon = painterResource(R.drawable.ic_content_paste),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
+        state.message?.let {
+            Text(it, color = if (state.isError) c.danger else c.onTime, style = t.bodyStrong)
+        }
+
         if (!typing) {
-            TextButton(onClick = { typing = true }) { Text("Je préfère la taper") }
+            PlanBTextButton("Je préfère la taper", onClick = { typing = true })
         } else {
-            OutlinedTextField(
+            PlanBTextField(
                 value = state.input,
                 onValueChange = vm::setInput,
-                label = { Text("Ta clé") },
-                singleLine = true,
+                label = "Ta clé",
                 enabled = !state.checking,
                 visualTransformation = if (state.visible) VisualTransformation.None else PasswordVisualTransformation(),
                 // Type mot de passe, sans correction : le clavier ne mémorise pas la clé.
@@ -141,13 +110,13 @@ fun ApiKeyForm(state: ApiKeyState, vm: ApiKeyViewModel, modifier: Modifier = Mod
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedButton(onClick = vm::submit, enabled = state.canSubmit) { Text("Valider ma clé") }
+            PlanBOutlinedButton("Valider ma clé", onClick = vm::submit, enabled = state.canSubmit)
         }
 
         Text(
             "Ta clé reste sur ce téléphone, chiffrée. Elle n'est envoyée qu'à Île-de-France Mobilités.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = t.detail,
+            color = c.onSurfaceMuted,
         )
     }
 }
@@ -155,16 +124,12 @@ fun ApiKeyForm(state: ApiKeyState, vm: ApiKeyViewModel, modifier: Modifier = Mod
 /** Une étape numérotée : pastille, titre, explication courte, puis son bouton éventuel. */
 @Composable
 private fun KeyStep(number: Int, title: String, text: String?, action: (@Composable () -> Unit)? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier.size(32.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("$number", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium)
-        }
-        Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            text?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    val space = PlanBTheme.spacing
+    Row(horizontalArrangement = Arrangement.spacedBy(space.ml)) {
+        PlanBStepNumber(number)
+        Column(Modifier.weight(1f).padding(top = space.xxs), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+            Text(title, style = PlanBTheme.typography.bodyStrong)
+            text?.let { Text(it, style = PlanBTheme.typography.body, color = PlanBTheme.colors.onSurfaceMuted) }
             action?.invoke()
         }
     }

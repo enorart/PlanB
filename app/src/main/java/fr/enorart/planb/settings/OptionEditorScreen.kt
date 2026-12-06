@@ -1,66 +1,58 @@
 package fr.enorart.planb.settings
 
-import androidx.compose.runtime.LaunchedEffect
-import fr.enorart.planb.ui.rememberHaptics
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ExperimentalMaterial3Api
-import fr.enorart.planb.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
-import fr.enorart.planb.ui.ProgressButton
-import fr.enorart.planb.ui.BottomActionBar
-import fr.enorart.planb.ui.LineBadge
-import fr.enorart.planb.ui.badgeHeight
-import fr.enorart.planb.ui.Skeleton
-import fr.enorart.planb.ui.Bone
-import fr.enorart.planb.ui.CardBones
-import fr.enorart.planb.ui.ChipBones
-import fr.enorart.planb.ui.ListBones
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import fr.enorart.planb.R
 import fr.enorart.planb.core.config.isTransfer
 import fr.enorart.planb.core.model.LineStop
 import fr.enorart.planb.core.model.Segment
+import fr.enorart.planb.designsystem.component.PlanBBottomBar
+import fr.enorart.planb.designsystem.component.PlanBButton
+import fr.enorart.planb.designsystem.component.PlanBCard
+import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
+import fr.enorart.planb.designsystem.component.PlanBSectionLabel
+import fr.enorart.planb.designsystem.component.PlanBTextButton
+import fr.enorart.planb.designsystem.component.PlanBTextField
+import fr.enorart.planb.designsystem.theme.PlanBTheme
+import fr.enorart.planb.ui.Bone
+import fr.enorart.planb.ui.CardBones
+import fr.enorart.planb.ui.ChipBones
+import fr.enorart.planb.ui.LineBadge
+import fr.enorart.planb.ui.ListBones
+import fr.enorart.planb.ui.Skeleton
+import fr.enorart.planb.ui.badgeHeight
 import fr.enorart.planb.ui.hhmm
 import fr.enorart.planb.ui.minutesCeil
 import fr.enorart.planb.ui.pretty
+import fr.enorart.planb.ui.rememberHaptics
 import java.time.Duration
-
-private val OK_GREEN = Color(0xFF2E7D32)
 
 /**
  * Éditeur d'une option : segments (marches et trains), réglages, vérification de chaque train par le calculateur.
@@ -74,31 +66,35 @@ fun OptionEditorScreen(
 ) {
     val haptics = rememberHaptics()
     LaunchedEffect(state.error) { if (state.error != null) haptics.reject() }
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
     Column(modifier) {
     Column(
         Modifier
             .weight(1f)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = space.screen)
+            .padding(bottom = space.screen),
+        verticalArrangement = Arrangement.spacedBy(space.ml),
     ) {
         if (!state.loaded) {
-            if (state.error != null) Text(state.error)
+            if (state.error != null) Text(state.error, style = t.body, color = c.danger)
             else Skeleton("Chargement de l'option") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Bone(height = 56.dp, shape = RoundedCornerShape(4.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(space.ml)) {
+                    // Champ « Nom de l'option ».
+                    Bone(height = space.touchTarget, shape = PlanBTheme.shapes.segment)
                     CardBones()
                     CardBones()
                 }
             }
             return@Column
         }
-        OutlinedTextField(
+        PlanBTextField(
             state.name, vm::setName,
-            label = { Text("Nom de l'option") },
-            placeholder = { Text("Nom automatique : les lignes") },
-            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = "Nom de l'option",
+            placeholder = "Nom automatique : les lignes",
+            modifier = Modifier.fillMaxWidth(),
         )
         if (state.rides.isNotEmpty()) OptionDetails(state.option)
 
@@ -118,19 +114,21 @@ fun OptionEditorScreen(
             }
         }
 
-        OutlinedButton(
+        PlanBOutlinedButton(
+            "Ajouter un train",
             onClick = vm::startAddRide,
             enabled = !state.busy && state.picker == null,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Ajouter un train") }
+            icon = painterResource(R.drawable.ic_add),
+        )
 
-        if (state.picker == null) exampleText(state)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = vm::dismissError)) }
+        if (state.picker == null) exampleText(state)?.let { Text(it, style = t.detail, color = c.onSurfaceMuted) }
+        state.error?.let { Text(it, style = t.body, color = c.danger, modifier = Modifier.clickable(onClick = vm::dismissError)) }
     }
     // Barre fixe : « Enregistrer » vérifie d'abord les trains ajoutés ou modifiés (refus avec un message si l'un est
     // impossible), toujours à portée du pouce.
-    BottomActionBar {
-        ProgressButton(
+    PlanBBottomBar {
+        PlanBButton(
             "Enregistrer",
             onClick = vm::save,
             enabled = state.loaded && state.rides.isNotEmpty() && state.picker == null,
@@ -145,8 +143,8 @@ fun OptionEditorScreen(
 
 @Composable
 private fun WalkCard(walk: Segment.Walk, onChange: (Duration) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
+    PlanBCard {
+        Column(Modifier.padding(PlanBTheme.spacing.ml)) {
             MinutesStepper(label = "Marche · ${walk.label}", value = walk.duration, onChange = onChange)
         }
     }
@@ -163,13 +161,16 @@ private fun RideCard(
     onEdit: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
+    PlanBCard {
+        Column(Modifier.padding(space.ml), verticalArrangement = Arrangement.spacedBy(space.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Logo de la ligne, puis « montée → descente ».
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LineBadge(ride.lineRef, ride.lineLabel, height = badgeHeight(MaterialTheme.typography.titleMedium))
-                    Text("${ride.boardLabel} → ${ride.alightLabel}", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                    LineBadge(ride.lineRef, ride.lineLabel, height = badgeHeight(t.bodyStrong))
+                    Text("${ride.boardLabel} → ${ride.alightLabel}", style = t.bodyStrong)
                 }
                 IconButton(onClick = onEdit, enabled = !busy) {
                     Icon(painterResource(R.drawable.ic_edit), contentDescription = "Modifier le train ${ride.lineLabel}")
@@ -178,18 +179,18 @@ private fun RideCard(
                     Icon(
                         painterResource(R.drawable.ic_delete),
                         contentDescription = "Retirer le train ${ride.lineLabel}",
-                        tint = if (busy) LocalContentColor.current else MaterialTheme.colorScheme.error,
+                        tint = if (busy) LocalContentColor.current else c.danger,
                     )
                 }
             }
             when (status) {
                 RideStatus.Trusted -> Unit
-                RideStatus.Unchecked -> Text("À vérifier", style = MaterialTheme.typography.bodySmall)
+                RideStatus.Unchecked -> Text("À vérifier", style = t.detail, color = c.onSurfaceMuted)
                 is RideStatus.Ok -> CheckedLabel(
                     "Vérifié · exemple ${status.departure.hhmm()} → ${status.arrival.hhmm()}",
-                    color = OK_GREEN, style = MaterialTheme.typography.bodySmall,
+                    color = c.onTime, style = t.detail,
                 )
-                is RideStatus.Impossible -> Text(status.reason, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                is RideStatus.Impossible -> Text(status.reason, color = c.danger, style = t.detail)
             }
             if (isTransfer) {
                 MinutesStepper(
@@ -203,9 +204,7 @@ private fun RideCard(
             val hasAdvanced = ride.fallbackHeadway != null || !ride.typicalRide.isZero
             if (hasAdvanced) {
                 var advanced by rememberSaveable(ride.lineRef, ride.boardStopRef, ride.alightStopRef) { mutableStateOf(false) }
-                TextButton(onClick = { advanced = !advanced }) {
-                    Text(if (advanced) "Masquer les réglages avancés" else "Réglages avancés")
-                }
+                PlanBTextButton(if (advanced) "Masquer les réglages avancés" else "Réglages avancés", onClick = { advanced = !advanced })
                 if (advanced) {
                     ride.fallbackHeadway?.let { headway ->
                         MinutesStepper(
@@ -217,8 +216,8 @@ private fun RideCard(
                         )
                     }
                     if (!ride.typicalRide.isZero) {
-                        Text("Durée habituelle : ${ride.typicalRide.minutesCeil()} min", style = MaterialTheme.typography.bodyMedium)
-                        Text("Utilisée si le temps réel manque.", style = MaterialTheme.typography.bodySmall)
+                        Text("Durée habituelle : ${ride.typicalRide.minutesCeil()} min", style = t.body)
+                        Text("Utilisée si le temps réel manque.", style = t.detail, color = c.onSurfaceMuted)
                     }
                 }
             }
@@ -234,28 +233,36 @@ private fun RideCard(
 @Composable
 private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
     val picker = state.picker ?: return
-    ModalBottomSheet(onDismissRequest = vm::cancelPicker, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val c = PlanBTheme.colors
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
+    ModalBottomSheet(
+        onDismissRequest = vm::cancelPicker,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surface,
+        contentColor = c.onSurface,
+    ) {
         Column(Modifier.fillMaxWidth().imePadding()) {
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = space.screen),
+                verticalArrangement = Arrangement.spacedBy(space.s),
             ) {
-                Text(if (picker.replaceIndex == null) "Ajouter un train" else "Modifier le train", style = MaterialTheme.typography.titleLarge)
+                Text(if (picker.replaceIndex == null) "Ajouter un train" else "Modifier le train", style = t.screenTitle)
                 val lines = state.lines
                 val line = picker.line
                 when {
                     lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
                     line == null -> {
-                        Text("1. Ligne", style = MaterialTheme.typography.bodyMedium)
+                        PlanBSectionLabel("1. Ligne")
                         LineChips(lines, selected = { false }, onClick = vm::pickLine)
                     }
                     else -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Ligne", style = MaterialTheme.typography.bodyMedium)
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                                Text("Ligne", style = t.body)
                                 LineBadge(line.refs.first(), line.label)
                             }
-                            TextButton(onClick = vm::cancelLine) { Text("Changer") }
+                            PlanBTextButton("Changer", onClick = vm::cancelLine)
                         }
                         val stops = state.stopsOf(line)
                         if (stops == null) {
@@ -270,11 +277,11 @@ private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
                 }
             }
             Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = space.screen, vertical = space.ml),
+                horizontalArrangement = Arrangement.spacedBy(space.ml),
             ) {
-                OutlinedButton(onClick = vm::cancelPicker, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Annuler") }
-                ProgressButton(
+                PlanBOutlinedButton("Annuler", onClick = vm::cancelPicker, modifier = Modifier.weight(1f))
+                PlanBButton(
                     "Valider",
                     onClick = vm::confirmPicker,
                     enabled = picker.complete,
@@ -289,28 +296,33 @@ private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
 /** Choix d'une gare dans la liste d'une ligne : saisie pour filtrer, puis toucher la gare. */
 @Composable
 private fun StopChooser(label: String, stops: List<LineStop>, selected: LineStop?, onSelect: (LineStop?) -> Unit) {
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
     if (selected != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$label : ${selected.name}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onSelect(null) }) { Text("Changer") }
+            Text("$label : ${selected.name}", style = t.body, modifier = Modifier.weight(1f))
+            PlanBTextButton("Changer", onClick = { onSelect(null) })
         }
         return
     }
     var query by remember(label) { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        OutlinedTextField(query, { query = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    Column(verticalArrangement = Arrangement.spacedBy(space.xxxs)) {
+        PlanBTextField(query, { query = it }, label = label, modifier = Modifier.fillMaxWidth())
         // Recherche souple (tirets, accents, abréviations, petites fautes), meilleurs résultats d'abord.
         val matches = searchByName(stops, query) { it.name }
         matches.take(8).forEach { stop ->
             Text(
                 stop.name,
+                style = t.body,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onSelect(stop) }
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                    .padding(vertical = space.s, horizontal = space.xxs),
             )
         }
-        if (matches.size > 8) Text("… ${matches.size - 8} autres : affiner la saisie", style = MaterialTheme.typography.bodySmall)
+        if (matches.size > 8) {
+            Text("… ${matches.size - 8} autres : affiner la saisie", style = t.detail, color = PlanBTheme.colors.onSurfaceMuted)
+        }
     }
 }
 
@@ -329,20 +341,22 @@ internal fun exampleText(state: OptionEditorState): String? {
 @Composable
 private fun MinutesStepper(label: String, value: Duration, onChange: (Duration) -> Unit, min: Long = 0, help: String? = null) {
     val minutes = value.minutesCeil()
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
     Column {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        help?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(label, style = t.body)
+        help?.let { Text(it, style = t.detail, color = PlanBTheme.colors.onSurfaceMuted) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { onChange(Duration.ofMinutes(minutes - 1)) }, enabled = minutes > min) { Text("−") }
-            // 80 dp, élargi en grande police plutôt que de couper « 10 min ».
+            PlanBOutlinedButton("−", onClick = { onChange(Duration.ofMinutes(minutes - 1)) }, enabled = minutes > min)
+            // Largeur minimale (2 zones tactiles), élargie en grande police plutôt que de couper « 10 min ».
             Text(
                 "$minutes min",
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.widthIn(min = 80.dp).padding(horizontal = 4.dp),
-                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.widthIn(min = space.touchTarget * 2).padding(horizontal = space.xxs),
+                style = t.bodyStrong,
             )
-            OutlinedButton(onClick = { onChange(Duration.ofMinutes(minutes + 1)) }) { Text("+") }
+            PlanBOutlinedButton("+", onClick = { onChange(Duration.ofMinutes(minutes + 1)) })
         }
     }
 }

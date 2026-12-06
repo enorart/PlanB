@@ -1,5 +1,9 @@
 package fr.enorart.planb
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import fr.enorart.planb.designsystem.component.PlanBConfirmDialog
+import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.ui.count
 import fr.enorart.planb.ui.LocalLineVisuals
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,7 +22,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedContent
 import fr.enorart.planb.preferences.UsageSheet
 import androidx.compose.runtime.remember
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
@@ -53,7 +56,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -61,10 +63,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -238,7 +238,7 @@ private fun FirstJourneyStep(container: AppContainer, onFinished: () -> Unit) {
             }
             NewJourneyScreen(
                 state, vm, Modifier.weight(1f),
-                secondaryAction = { TextButton(onClick = onFinished) { Text("Passer") } },
+                secondaryAction = { PlanBTextButton("Passer", onClick = onFinished) },
             )
         }
     }
@@ -294,7 +294,8 @@ private fun PlanBApp(container: AppContainer) {
                 ),
                 title = {
                     // Accueil : logotype du design system (seul écran où il apparaît) ; ailleurs, titre en texte.
-                    if (screen == Screen.Home && !showingTrip) PlanBLogotype() else Text(if (showingTrip) "Trajet en cours" else screen.title())
+                    if (screen == Screen.Home && !showingTrip) PlanBLogotype()
+                    else Text(if (showingTrip) "Trajet en cours" else screen.title(), style = PlanBTheme.typography.screenTitle)
                 },
                 navigationIcon = {
                     // Les onglets n'ont pas de flèche : on y revient par la barre du bas.
@@ -306,7 +307,7 @@ private fun PlanBApp(container: AppContainer) {
                 },
                 actions = {
                     if (showingTrip) {
-                        TextButton(onClick = { showOptions = true }) { Text("Autres options") }
+                        PlanBTextButton("Autres options", onClick = { showOptions = true })
                         TripMenu(onStop = { stoppedByUser = true; haptics.confirm(); container.tracking.stop() })
                     }
                 },
@@ -362,22 +363,24 @@ private fun TripMenu(onStop: () -> Unit) {
         IconButton(onClick = { open = true }) {
             Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "Plus d'actions sur le trajet en cours")
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val red = MaterialTheme.colorScheme.error
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = PlanBTheme.colors.surface) {
+            val red = PlanBTheme.colors.danger
             DropdownMenuItem(
-                text = { Text("Arrêter le suivi", color = red) },
+                text = { Text("Arrêter le suivi", color = red, style = PlanBTheme.typography.body) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = red) },
                 onClick = { open = false; confirm = true },
             )
         }
     }
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Arrêter le suivi ?") },
-            text = { Text("Plan B ne suivra plus ce trajet : plus de mises à jour ni de notification.") },
-            confirmButton = { TextButton(onClick = { confirm = false; onStop() }) { Text("Arrêter") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Continuer le suivi") } },
+        PlanBConfirmDialog(
+            title = "Arrêter le suivi ?",
+            text = "Plan B ne suivra plus ce trajet : plus de mises à jour ni de notification.",
+            confirmLabel = "Arrêter",
+            onConfirm = { confirm = false; onStop() },
+            onDismiss = { confirm = false },
+            dismissLabel = "Continuer le suivi",
+            destructive = true,
         )
     }
 }

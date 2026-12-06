@@ -113,6 +113,17 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 | `LinePill(code, style)` | picto de ligne (rond métro, carré RER/Transilien, barres tram ; le texte du tram prend la couleur du contenu autour) |
 | `TimelineRail(link, …)` / `TimelineDefaults` | rail vertical de la chronologie (rond, barre de ligne ou pointillés), colonne d'heure |
 | `HeroCard { … }` / `HeroAction(text, onClick)` | carte du meilleur trajet, avec le B en filigrane |
+| `PlanBCard(onClick?, tone) { … }` | carte (rayon `card`) : `Default` (surface + bord `outlineSoft`), `Tonal` (option cochée, trajet en cours, suggestion), `Danger` |
+| `PlanBButton(text, onClick, busy, icon)` | action principale hors carte héros (« Enregistrer ») : bleu en clair, pervenche en sombre, chargement intégré |
+| `PlanBTonalButton` / `PlanBOutlinedButton` | action secondaire (« Rafraîchir », « Ajouter une option ») / neutre (« Annuler », « − » « + », heures) |
+| `PlanBTextButton(text, onClick, destructive)` | lien d'action en `link` ; `destructive` = `danger` (« Supprimer », « Retirer ») |
+| `PlanBSegmentedControl(labels, selectedIndex, onSelect)` | choix unique (Aller / Retour, Manuel / Auto, fréquence), libellé réduit en grande police |
+| `PlanBChip(selected, onClick, leadingIcon) { … }` | puce à cocher (filtres, jours, lignes), choisie sur `tonal` |
+| `PlanBTextField(value, onValueChange, label, …)` | champ de saisie d'une ligne (rayon `segment`) |
+| `PlanBBottomBar { … }` | barre d'action fixe en bas d'écran (fond `surface`, filet `outlineSoft`) |
+| `PlanBConfirmDialog(title, text, confirmLabel, …)` | dialogue de confirmation ; `destructive` met la confirmation en `danger` |
+| `PlanBSectionLabel(text)` | surtitre de section en capitales (`overline`, `onSurfaceMuted`) |
+| `PlanBStepNumber(number)` | pastille ronde d'une étape numérotée (clé PRIM) |
 
 Avant de créer un composant dans un écran, vérifier s'il existe ici. Un élément réutilisé dans
 deux écrans ou plus **doit** devenir un composant de `:designsystem`, avec une `@Preview` en clair

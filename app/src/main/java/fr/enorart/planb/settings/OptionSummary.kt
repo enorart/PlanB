@@ -1,6 +1,6 @@
 package fr.enorart.planb.settings
 
-import androidx.compose.material3.MaterialTheme
+import fr.enorart.planb.designsystem.theme.PlanBTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import fr.enorart.planb.core.model.RouteOption
@@ -50,6 +50,6 @@ internal fun RouteOption.stopCountText(): String {
 @Composable
 internal fun OptionDetails(option: RouteOption) {
     val chain = option.stationChain()
-    if (chain.isNotEmpty()) Text(chain, style = MaterialTheme.typography.bodyMedium)
-    Text(option.summary(), style = MaterialTheme.typography.bodySmall)
+    if (chain.isNotEmpty()) Text(chain, style = PlanBTheme.typography.body)
+    Text(option.summary(), style = PlanBTheme.typography.detail, color = PlanBTheme.colors.onSurfaceMuted)
 }

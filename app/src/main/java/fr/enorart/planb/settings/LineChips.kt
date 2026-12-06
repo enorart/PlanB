@@ -1,20 +1,16 @@
 package fr.enorart.planb.settings
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
 import fr.enorart.planb.core.model.TransitLine
+import fr.enorart.planb.designsystem.component.PlanBChip
+import fr.enorart.planb.designsystem.component.PlanBSectionLabel
+import fr.enorart.planb.designsystem.theme.PlanBTheme
 import fr.enorart.planb.ui.LineBadge
 
 /**
@@ -31,21 +27,21 @@ internal fun LineChips(
     /** Icône des puces sélectionnées (ex. ✕ pour une ligne exclue) ; sans, l'état sélectionné suffit. */
     selectedIcon: Int? = null,
 ) {
+    val space = PlanBTheme.spacing
+    val icon = selectedIcon?.let { painterResource(it) }
     lines.groupBy { it.mode }.forEach { (mode, modeLines) ->
-        Text(mode.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PlanBSectionLabel(mode.label, Modifier.padding(top = space.xxs))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
             modeLines.forEach { line ->
-                val isSelected = selected(line)
-                FilterChip(
-                    selected = isSelected,
+                PlanBChip(
+                    selected = selected(line),
                     enabled = enabled(line),
                     onClick = { onClick(line) },
-                    // Logo officiel, ou pastille à la couleur de la ligne (V, TER), comme partout ailleurs.
-                    label = { LineBadge(line.refs.first(), line.label, height = 22.dp) },
-                    leadingIcon = if (isSelected && selectedIcon != null) {
-                        { Icon(painterResource(selectedIcon), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else null,
-                )
+                    leadingIcon = icon,
+                ) {
+                    // Pastille à la couleur de la ligne, comme partout ailleurs.
+                    LineBadge(line.refs.first(), line.label)
+                }
             }
         }
     }

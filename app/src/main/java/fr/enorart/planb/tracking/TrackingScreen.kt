@@ -1,5 +1,10 @@
 package fr.enorart.planb.tracking
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
+import fr.enorart.planb.designsystem.component.PlanBTextButton
+import fr.enorart.planb.designsystem.component.PlanBTonalButton
 import fr.enorart.planb.ui.rememberHaptics
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
@@ -12,22 +17,17 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
@@ -144,7 +144,7 @@ fun TrackingScreen(
                     Column(Modifier.padding(top = space.ml), verticalArrangement = Arrangement.spacedBy(space.s)) {
                         earlier?.let { EarlierRow(it, takenEarlier) { earlierSheet = it } }
                         missed.forEach { (index, label) ->
-                            OutlinedButton(onClick = { haptics.confirm(); onMissed(index) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                            PlanBOutlinedButton(label, onClick = { haptics.confirm(); onMissed(index) }, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -158,13 +158,14 @@ fun TrackingScreen(
 @Composable
 private fun EarlierRow(choice: EarlierChoice, onTakenEarlier: (Int, String) -> Unit, onOther: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton(
+        PlanBTonalButton(
+            choice.buttonLabel(),
             onClick = { onTakenEarlier(choice.segmentIndex, choice.trains.first().journeyRef) },
             modifier = Modifier.weight(1f),
-        ) { Text(choice.buttonLabel()) }
+        )
         if (choice.trains.size > 1) {
             Spacer(Modifier.width(PlanBTheme.spacing.s))
-            TextButton(onClick = onOther) { Text("Autre") }
+            PlanBTextButton("Autre", onClick = onOther)
         }
     }
 }

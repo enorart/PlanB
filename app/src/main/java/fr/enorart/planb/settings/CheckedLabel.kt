@@ -13,18 +13,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import fr.enorart.planb.R
+import fr.enorart.planb.designsystem.theme.PlanBTheme
 
 /** Texte précédé d'une coche (lieu choisi, train vérifié). */
 @Composable
 internal fun CheckedLabel(text: String, color: Color = Color.Unspecified, style: TextStyle = LocalTextStyle.current) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlanBTheme.spacing.xxs)) {
         Icon(
             painterResource(R.drawable.ic_check),
             contentDescription = null,
             tint = if (color == Color.Unspecified) LocalContentColor.current else color,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(PlanBTheme.spacing.screen),
         )
         Text(text, color = color, style = style)
     }
