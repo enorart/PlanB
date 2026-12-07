@@ -67,6 +67,14 @@ class TripTracker(
     private val planner: RoutePlanner,
     /** Le suivi se termine ce délai après l'arrivée (à l'heure d'arrivée par défaut, choix de l'utilisatrice). */
     val finishedAfter: Duration = Duration.ZERO,
+    /**
+     * Une fois parti du point A (ou en rattrapage), le premier train choisi reste suivi s'il part jusqu'à ce délai plus
+     * tôt que l'heure où l'on devait être sur le quai. Sans localisation, cette heure n'est qu'une estimation figée au
+     * départ (heure de départ conseillée + marche) : un train qui rattrape quelques secondes ou une minute de retard ne
+     * doit pas passer pour raté (constaté le 07/12/2026 : H de 08:05 remplacé par celui de 08:20). Au-delà, il est
+     * remplacé comme avant.
+     */
+    val firstTrainAdvanceTolerance: Duration = Duration.ofMinutes(2),
 ) {
 
     /** Commence le suivi de [itinerary] (calculé par [RoutePlanner.plan] pour [option]). */
@@ -172,7 +180,9 @@ class TripTracker(
                 is Segment.Ride -> {
                     val tracked = rides[i] ?: return broken(trip, legs, leaveAt, now)
                     val readyAt = readyAt(seg, tracked, t, previousRide)
-                    val resolved = RideStep(seg, tracked, previousRide, readyAt, Duration.between(t, readyAt), visitsByStop, now)
+                    // Premier train, déjà parti du point A : tolérance si le train avance son départ (voir le constructeur).
+                    val tolerance = if (i == firstRideIndex && !notLeft) firstTrainAdvanceTolerance else Duration.ZERO
+                    val resolved = RideStep(seg, tracked, previousRide, readyAt, Duration.between(t, readyAt), visitsByStop, now, tolerance)
                         .resolve()
                     if (resolved.change != null) changes += resolved.change
                     rides[i] = resolved.tracked
@@ -258,6 +268,8 @@ class TripTracker(
         private val transfer: Duration,
         visitsByStop: Map<String, List<Visit>>,
         private val now: Instant,
+        /** Avance tolérée du train choisi ([firstTrainAdvanceTolerance] pour le premier train une fois parti, sinon 0). */
+        private val advanceTolerance: Duration = Duration.ZERO,
     ) {
         private val departures = planner.departures(seg, visitsByStop)
         private val boardKnown = seg.boardStopRef in visitsByStop
@@ -275,7 +287,8 @@ class TripTracker(
             val ref = choice.journeyRef
             // Rester à bord du même train : pas de correspondance, on est « prêt » dès l'arrivée en gare.
             val staying = tracked.staysOnBoard && previousRide?.journeyRef == ref
-            val readyAt = if (staying) previousRide!!.arrival else readyAt
+            // Heure à partir de laquelle le train choisi reste attrapable (avance tolérée : voir [advanceTolerance]).
+            val readyAt = if (staying) previousRide!!.arrival else readyAt - advanceTolerance
             val transfer = if (staying) Duration.ZERO else transfer
             val board = departures.boardVisit(ref)
             val alight = departures.alightVisit(ref)

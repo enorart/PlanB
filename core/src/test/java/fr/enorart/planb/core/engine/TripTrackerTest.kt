@@ -240,6 +240,53 @@ class TripTrackerTest {
     }
 
     @Test
+    fun `deja parti - premier train qui avance son depart de moins de 2 min garde`() {
+        // Parti à 07:50 pour t1 de 08:00 ; t1 rattrape du temps et part à 07:59:20 : il reste le train suivi.
+        val earlier = listOf(dep(A, L1, "t1", "07:59:20"), dep(A, L1, "t2", "08:30"))
+        val s = tracker.track(started(), data(a = earlier), t("07:55"))
+        assertEquals("t1", s.itinerary.legs[1].ref())
+        assertTrue(s.trip.changes.isEmpty())
+        assertNull(s.problem)
+        assertEquals(t("07:50"), s.itinerary.leaveAt)
+        assertEquals(t("07:59:20"), (s.itinerary.legs[1] as Leg.RideLeg).departure)
+        assertEquals(Duration.ZERO, (s.itinerary.legs[1] as Leg.RideLeg).wait)   // jamais d'attente négative
+    }
+
+    @Test
+    fun `rattrapage - premier train annonce en retard au conseil puis de nouveau a l'heure, garde`() {
+        // Cas réel (07/12/2026) : au dernier conseil, t1 était annoncé à 08:00:40 (partir à 07:50:40) ; au lancement de
+        // « Déjà en route ? », il est de nouveau annoncé à 08:00. Avant le correctif : déclaré raté, remplacé par t2.
+        val late = data(a = listOf(dep(A, L1, "t1", "08:00:40"), dep(A, L1, "t2", "08:30")))
+        val itinerary = planner.plan(option, late, now = t("07:45"), maxItineraries = 1).itineraries.single()
+        val recorded = tracker.start("aller", option, itinerary, t("07:45"))
+        assertEquals(t("07:50:40"), recorded.leaveAt)
+        val s = tracker.track(recorded.copy(startedAt = t("07:55")), data(), t("07:55"))
+        assertEquals("t1", s.itinerary.legs[1].ref())
+        assertTrue(s.trip.changes.isEmpty())
+        // Sans tolérance (comportement d'avant) : le bug est reproduit, t1 est remplacé par t2.
+        val strict = TripTracker(planner, firstTrainAdvanceTolerance = Duration.ZERO)
+        assertEquals("t2", strict.track(recorded.copy(startedAt = t("07:55")), data(), t("07:55")).itinerary.legs[1].ref())
+    }
+
+    @Test
+    fun `deja parti - premier train qui avance son depart de plus de 2 min remplace`() {
+        // t1 part à 07:57, 3 min avant l'heure prévue sur le quai (08:00) : au-delà de la tolérance, train suivant.
+        val muchEarlier = listOf(dep(A, L1, "t1", "07:57"), dep(A, L1, "t2", "08:30"))
+        val s = tracker.track(started(), data(a = muchEarlier), t("07:55"))
+        assertEquals("t2", s.itinerary.legs[1].ref())
+        assertEquals(ChangeReason.MISSED_CONNECTION, s.trip.changes.first().reason)
+    }
+
+    @Test
+    fun `pas encore parti - aucune tolerance, le depart conseille suit le train`() {
+        // Pas encore parti à 07:47 ; t1 avance à 07:59 : il faut partir à 07:49 (pas de tolérance avant le départ).
+        val earlier = listOf(dep(A, L1, "t1", "07:59"), dep(A, L1, "t2", "08:30"))
+        val s = tracker.track(started(), data(a = earlier), t("07:47"))
+        assertEquals("t1", s.itinerary.legs[1].ref())
+        assertEquals(t("07:49"), s.itinerary.leaveAt)
+    }
+
+    @Test
     fun `pas encore parti et trop tard pour le premier train - train suivant`() {
         val s = tracker.track(started(), data(), t("07:55"))
         // 07:55 + 10 min de marche : t1 (08:00) est raté... mais 07:55 >= leaveAt : déjà parti, t1 gardé.
