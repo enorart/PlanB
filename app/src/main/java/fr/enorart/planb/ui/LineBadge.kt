@@ -39,8 +39,16 @@ val LocalLineVisuals = staticCompositionLocalOf { LineVisuals() }
 @Composable
 fun LineBadge(lineRef: String, label: String, modifier: Modifier = Modifier, height: Dp = badgeHeight()) {
     val visuals = LocalLineVisuals.current
-    val style = lineStyle(visuals.color(lineRef), visuals.mode(lineRef), label)
-    LinePill(lineCode(label), style, modifier.semantics { contentDescription = "Ligne $label" }, size = height)
+    LinePictogram(label, visuals.color(lineRef), visuals.mode(lineRef), modifier, height)
+}
+
+/**
+ * Picto d'une ligne dont la couleur et le mode sont déjà connus (résultat de recherche de lieu), sans passer par le
+ * cache des lignes : même forme, mêmes couleurs et même texte que [LineBadge]. [color] : "RRGGBB".
+ */
+@Composable
+fun LinePictogram(label: String, color: String?, mode: TransitMode?, modifier: Modifier = Modifier, height: Dp = badgeHeight()) {
+    LinePill(lineCode(label), lineStyle(color, mode, label), modifier.semantics { contentDescription = "Ligne $label" }, size = height)
 }
 
 /** Hauteur d'un picto : 1,3 fois la taille du texte courant (en dp, donc proportionnelle à la police choisie). */

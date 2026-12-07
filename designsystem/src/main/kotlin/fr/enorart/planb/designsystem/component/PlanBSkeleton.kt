@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -133,6 +135,38 @@ fun PlanBChipBones(count: Int = 12) {
     }
 }
 
+/**
+ * Squelette d'une liste de lieux (recherche de départ ou d'arrivée) : pour chaque ligne, une icône, le nom et le
+ * sous-titre, avec le cadre et les marges de [PlanBChoiceList] et [PlanBPlaceRow].
+ */
+@Composable
+fun PlanBPlaceBones(count: Int = 3) {
+    val space = PlanBTheme.spacing
+    val c = PlanBTheme.colors
+    val shape = PlanBTheme.shapes.segment
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, c.outlineSoft, shape)
+            .padding(vertical = space.xs),
+    ) {
+        val widths = listOf(200, 150, 180)
+        repeat(count) { i ->
+            Row(
+                Modifier.padding(horizontal = space.ml, vertical = space.xs),
+                horizontalArrangement = Arrangement.spacedBy(space.m),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlanBBone(width = 20.dp, height = 20.dp, shape = PlanBTheme.shapes.pill)   // icône
+                Column(verticalArrangement = Arrangement.spacedBy(space.xxs)) {
+                    PlanBBone(width = widths[i % widths.size].dp, height = 16.dp)        // nom
+                    PlanBBone(width = 130.dp, height = 11.dp)                            // sous-titre
+                }
+            }
+        }
+    }
+}
+
 /** Squelette d'une liste de lignes de texte (gares d'une ligne, résultats). */
 @Composable
 fun PlanBListBones(count: Int = 5) {
@@ -159,6 +193,7 @@ private fun SkeletonPreview(dark: Boolean) = PlanBPreviewSurface(dark) {
             PlanBCardBones()
             PlanBChipBones(count = 6)
             PlanBListBones(count = 3)
+            PlanBPlaceBones()
         }
     }
 }

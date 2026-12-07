@@ -63,9 +63,10 @@ class NewJourneyViewModelTest {
         )
         var gate: CompletableDeferred<Unit>? = null
         override var lastQuota: ApiQuota? = null
+        var placeCount = 1
         override suspend fun searchPlaces(query: String): List<Place> {
             places += query
-            return listOf(Place("p:$query", query, Place.Kind.STOP_AREA, 2.0, 49.0))
+            return (1..placeCount).map { Place("p:$query:$it", query, Place.Kind.STOP_AREA, 2.0, 49.0) }
         }
         override suspend fun findOptions(from: Place, to: Place, at: Instant, filters: SearchFilters): List<TripProposal> {
             searches += at to filters
@@ -89,7 +90,8 @@ class NewJourneyViewModelTest {
     private fun vm(request: JourneyRequest = JourneyRequest(JourneyRole.OUTBOUND)) =
         NewJourneyViewModel(search, JourneyStore(repo), clock, request)
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    private val main = UnconfinedTestDispatcher()
+    @Before fun setUp() = Dispatchers.setMain(main)
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun NewJourneyViewModel.withPlaces() = apply {
@@ -111,6 +113,54 @@ class NewJourneyViewModelTest {
         vm.searchPlaces(End.ORIGIN)
         assertEquals("Taverny", vm.state.value.origin.selected?.name)
         assertTrue(vm.state.value.canGenerate)
+    }
+
+    @Test
+    fun `recherche pendant la frappe - un seul appel apres la pause, a partir de 3 caracteres`() {
+        val vm = vm()
+        vm.setQuery(End.ORIGIN, "Ta")
+        main.scheduler.advanceTimeBy(TYPING_PAUSE + 1)
+        assertTrue(search.places.isEmpty())                       // trop court : aucun appel
+        vm.setQuery(End.ORIGIN, "Tav")
+        main.scheduler.advanceTimeBy(TYPING_PAUSE - 100)
+        vm.setQuery(End.ORIGIN, "Tave")                            // frappe avant la fin de la pause : 1re recherche annulée
+        main.scheduler.advanceTimeBy(TYPING_PAUSE - 1)
+        assertTrue(search.places.isEmpty())
+        main.scheduler.advanceTimeBy(2)
+        main.scheduler.runCurrent()
+        assertEquals(listOf("Tave"), search.places)
+        assertFalse(vm.state.value.origin.loading)
+        assertEquals(1, vm.state.value.origin.results.size)
+    }
+
+    @Test
+    fun `recherche de lieu - 5 resultats au plus, aucun resultat signale sans erreur`() {
+        val vm = vm()
+        search.placeCount = 9
+        vm.setQuery(End.ORIGIN, "gare")
+        vm.searchPlaces(End.ORIGIN)                                // touche « Rechercher » : tout de suite
+        assertEquals(MAX_PLACES, vm.state.value.origin.results.size)
+        search.placeCount = 0
+        vm.setQuery(End.ORIGIN, "zzzz")
+        vm.searchPlaces(End.ORIGIN)
+        assertTrue(vm.state.value.origin.noResult)
+        assertNull(vm.state.value.error)
+        main.scheduler.advanceUntilIdle()
+        assertEquals(listOf("gare", "zzzz"), search.places)        // les recherches en attente ont été remplacées
+    }
+
+    @Test
+    fun `choisir un lieu annule la recherche en attente et vide les resultats`() {
+        val vm = vm()
+        vm.setQuery(End.ORIGIN, "Domi")
+        vm.selectPlace(End.ORIGIN, home)
+        main.scheduler.advanceUntilIdle()
+        assertTrue(search.places.isEmpty())
+        assertEquals(home, vm.state.value.origin.selected)
+        // Le texte du lieu choisi ne relance pas de recherche.
+        vm.setQuery(End.ORIGIN, home.name)
+        main.scheduler.advanceUntilIdle()
+        assertTrue(search.places.isEmpty())
     }
 
     @Test

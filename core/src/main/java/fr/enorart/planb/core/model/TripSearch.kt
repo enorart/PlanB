@@ -9,9 +9,30 @@ data class Place(
     val kind: Kind,
     val lon: Double,
     val lat: Double,
+    // Détails pour l'affichage d'un résultat de recherche (facultatifs, aucun appel en plus).
+    /** Nom sans la commune : « Palais Royal - Musée du Louvre », « 10 Rue de Rivoli ». */
+    val shortName: String? = null,
+    /** Arrondissement (région administrative de niveau 9) : « Paris 1er Arrondissement ». */
+    val district: String? = null,
+    /** Commune (niveau 8) : « Paris ». */
+    val city: String? = null,
+    /** Code postal le plus précis connu : « 75001 ». */
+    val postalCode: String? = null,
+    /** Catégorie d'un point d'intérêt : « Musée ». */
+    val category: String? = null,
+    /** Lignes qui desservent un arrêt, hors bus, triées par mode puis par nom. */
+    val lines: List<PlaceLine> = emptyList(),
 ) {
     enum class Kind { STOP_AREA, ADDRESS, POI, OTHER }
 }
+
+/** Ligne qui dessert un arrêt trouvé par la recherche : libellé comme dans les options (« M1 », « RER A », « H »). */
+data class PlaceLine(
+    val label: String,
+    val mode: TransitMode,
+    /** Couleur de la ligne, "RRGGBB" (null si inconnue). */
+    val color: String?,
+)
 
 /**
  * Option proposée par le calculateur d'itinéraires, prête à être enregistrée dans un [Journey].

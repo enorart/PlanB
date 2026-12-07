@@ -28,11 +28,8 @@ private val ChoiceListMaxHeight = 264.dp
 private val ChoiceListBorder = 1.dp
 
 /**
- * Liste de choix défilante (gares d'une ligne…) : un cadre de hauteur bornée, une ligne touchable par élément
- * (au moins `touchTarget` de haut, rôle bouton), et un [PlanBScrollbar] à droite dès que la liste dépasse.
- * Utilisable dans un tiroir qui défile déjà ([PlanBBottomSheet]) : la liste défile d'abord, puis le tiroir.
- * Quand [items] change (nouvelle saisie), la liste revient en haut. Vide : [emptyText], s'il est donné.
- * [key] : identifiant stable et **unique** de chaque élément (facultatif).
+ * Liste de choix défilante dont chaque élément est un simple texte (gares d'une ligne) : voir la version à contenu
+ * libre ci-dessous.
  */
 @Composable
 fun <T> PlanBChoiceList(
@@ -42,6 +39,26 @@ fun <T> PlanBChoiceList(
     modifier: Modifier = Modifier,
     key: ((T) -> Any)? = null,
     emptyText: String? = null,
+) = PlanBChoiceList(items, onSelect, modifier, key, emptyText) { item ->
+    Text(label(item), style = PlanBTheme.typography.body, color = PlanBTheme.colors.onSurface)
+}
+
+/**
+ * Liste de choix défilante : un cadre de hauteur bornée, une ligne touchable par élément (au moins `touchTarget` de
+ * haut, rôle bouton, contenu dessiné par [itemContent], par exemple un [PlanBPlaceRow]), et un [PlanBScrollbar] à
+ * droite dès que la liste dépasse.
+ * Utilisable dans un tiroir qui défile déjà ([PlanBBottomSheet]) : la liste défile d'abord, puis le tiroir.
+ * Quand [items] change (nouvelle saisie), la liste revient en haut. Vide : [emptyText], s'il est donné.
+ * [key] : identifiant stable et **unique** de chaque élément (facultatif).
+ */
+@Composable
+fun <T> PlanBChoiceList(
+    items: List<T>,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    key: ((T) -> Any)? = null,
+    emptyText: String? = null,
+    itemContent: @Composable (T) -> Unit,
 ) {
     val c = PlanBTheme.colors
     val space = PlanBTheme.spacing
@@ -69,10 +86,11 @@ fun <T> PlanBChoiceList(
                         .fillMaxWidth()
                         .heightIn(min = space.touchTarget)
                         .clickable(role = Role.Button) { onSelect(item) }
-                        .padding(horizontal = space.ml, vertical = space.s),
+                        // Lignes compactes : la hauteur minimale `touchTarget` reste garantie.
+                        .padding(horizontal = space.ml, vertical = space.xs),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(label(item), style = PlanBTheme.typography.body, color = c.onSurface)
+                    itemContent(item)
                 }
             }
         }

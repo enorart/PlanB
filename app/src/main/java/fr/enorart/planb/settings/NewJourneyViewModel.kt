@@ -18,6 +18,8 @@ import fr.enorart.planb.core.model.TransitLine
 import fr.enorart.planb.core.model.TransitMode
 import fr.enorart.planb.core.model.TripProposal
 import fr.enorart.planb.core.source.TripSearchSource
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +45,11 @@ data class JourneyRequest(
 
 enum class End { ORIGIN, DESTINATION }
 
+/** Recherche de lieu pendant la frappe : à partir de 3 caractères, après 400 ms sans frappe ; 5 résultats au plus. */
+internal const val MIN_QUERY_LENGTH = 3
+internal const val TYPING_PAUSE = 400L
+internal const val MAX_PLACES = 5
+
 /** Paramètres d'une recherche de propositions : la même recherche renvoie toujours les mêmes propositions. */
 data class SearchKey(val from: Place, val to: Place, val time: LocalTime, val filters: SearchFilters)
 
@@ -51,6 +58,10 @@ data class PlaceField(
     val query: String = "",
     val results: List<Place> = emptyList(),
     val selected: Place? = null,
+    /** Recherche en cours pour ce champ (squelette à la place des résultats). */
+    val loading: Boolean = false,
+    /** La dernière recherche n'a rien trouvé. */
+    val noResult: Boolean = false,
 )
 
 data class NewJourneyState(
@@ -68,8 +79,6 @@ data class NewJourneyState(
     val lines: List<TransitLine>? = null,
     /** Un appel est en cours : les boutons d'appel sont désactivés (pas d'appel en double). */
     val busy: Boolean = false,
-    /** Recherche de lieu en cours pour ce champ (chargement affiché dans son bouton « Chercher »). */
-    val searching: End? = null,
     val error: String? = null,
     val quota: ApiQuota? = null,
     val saved: Boolean = false,
@@ -101,7 +110,8 @@ data class NewJourneyState(
 /**
  * Création de l'Aller ou du Retour, ou ajout d'options à un trajet existant :
  * départ → arrivée → propositions Navitia → choix des options → enregistrement.
- * Chaque appel à l'API est déclenché par un bouton (quota de 1 000 requêtes par jour).
+ * Les lieux sont cherchés pendant la frappe, après une courte pause (1 appel par pause, à partir de
+ * [MIN_QUERY_LENGTH] caractères) ; les autres appels sont déclenchés par un bouton (quota de 1 000 requêtes par jour).
  */
 class NewJourneyViewModel(
     private val tripSearch: TripSearchSource,
@@ -120,23 +130,47 @@ class NewJourneyViewModel(
     )
     val state: StateFlow<NewJourneyState> = _state.asStateFlow()
 
-    fun setQuery(end: End, query: String) = updateField(end) { it.copy(query = query) }
+    /** Recherches de lieux en attente ou en cours, une par champ (la frappe suivante annule la précédente). */
+    private val placeSearches = mutableMapOf<End, Job>()
 
-    fun setTime(time: LocalTime) = _state.update { it.copy(time = time).withoutProposals() }
-
-    /** Recherche de lieux (1 appel). */
-    fun searchPlaces(end: End) {
-        val query = _state.value.field(end).query.trim()
-        if (query.isEmpty()) return
-        call(searching = end) {
-            val places = tripSearch.searchPlaces(query)
-            // Le lieu déjà choisi reste valable tant qu'un autre n'est pas sélectionné.
-            updateField(end) { it.copy(results = places) }
-            if (places.isEmpty()) _state.update { it.copy(error = "Aucun lieu trouvé pour « $query ».") }
+    /** Texte saisi : recherche lancée après [TYPING_PAUSE] sans frappe, si le texte est assez long. */
+    fun setQuery(end: End, query: String) {
+        updateField(end) { it.copy(query = query) }
+        placeSearches.remove(end)?.cancel()
+        val text = query.trim()
+        if (text.length < MIN_QUERY_LENGTH || text == _state.value.field(end).selected?.name) {
+            updateField(end) { it.copy(results = emptyList(), loading = false, noResult = false) }
+            return
+        }
+        placeSearches[end] = viewModelScope.launch {
+            delay(TYPING_PAUSE)
+            runPlaceSearch(end, text)
         }
     }
 
+    fun setTime(time: LocalTime) = _state.update { it.copy(time = time).withoutProposals() }
+
+    /** Recherche de lieux immédiate (touche « Rechercher » du clavier), 1 appel. */
+    fun searchPlaces(end: End) {
+        val query = _state.value.field(end).query.trim()
+        if (query.isEmpty()) return
+        placeSearches.remove(end)?.cancel()
+        placeSearches[end] = viewModelScope.launch { runPlaceSearch(end, query) }
+    }
+
+    /** Lieux trouvés, [MAX_PLACES] au plus ; le lieu déjà choisi reste valable tant qu'un autre n'est pas sélectionné. */
+    private suspend fun runPlaceSearch(end: End, query: String) {
+        updateField(end) { it.copy(loading = true, noResult = false) }
+        val error = apiErrorOf {
+            val places = tripSearch.searchPlaces(query).take(MAX_PLACES)
+            updateField(end) { it.copy(results = places, noResult = places.isEmpty()) }
+        }
+        updateField(end) { it.copy(loading = false) }
+        _state.update { it.copy(error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
+    }
+
     fun selectPlace(end: End, place: Place) {
+        placeSearches.remove(end)?.cancel()
         updateField(end) { PlaceField(query = place.name, results = emptyList(), selected = place) }
         _state.update { it.withoutProposals() }
     }
@@ -237,12 +271,12 @@ class NewJourneyViewModel(
     fun dismissError() = _state.update { it.copy(error = null) }
 
     /** Exécute un appel réseau : un seul à la fois, erreurs affichées, quota mis à jour. */
-    private fun call(searching: End? = null, block: suspend () -> Unit) {
+    private fun call(block: suspend () -> Unit) {
         if (_state.value.busy) return
-        _state.update { it.copy(busy = true, searching = searching, error = null) }
+        _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             val error = apiErrorOf(block)
-            _state.update { it.copy(busy = false, searching = null, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
+            _state.update { it.copy(busy = false, error = error ?: it.error, quota = tripSearch.lastQuota ?: it.quota) }
         }
     }
 

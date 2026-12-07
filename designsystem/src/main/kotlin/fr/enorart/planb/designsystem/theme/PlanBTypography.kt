@@ -45,6 +45,8 @@ data class PlanBTypography(
     val badge: TextStyle,
     /** Puces d'action : « Info trafic (2) » */
     val chip: TextStyle,
+    /** Sous-titre compact d'une ligne de liste : « 19e arrondissement · Paris 75019 » */
+    val caption: TextStyle,
 )
 
 val DefaultPlanBTypography = PlanBTypography(
@@ -57,6 +59,7 @@ val DefaultPlanBTypography = PlanBTypography(
     overline = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp, letterSpacing = 0.06.em),
     badge = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, lineHeight = 14.sp),
     chip = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, fontFeatureSettings = TABULAR),
+    caption = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 15.sp, fontFeatureSettings = TABULAR),
 )
 
 /**

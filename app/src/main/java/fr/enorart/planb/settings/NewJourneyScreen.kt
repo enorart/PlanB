@@ -48,6 +48,12 @@ import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.designsystem.component.PlanBTextField
 import fr.enorart.planb.designsystem.theme.PlanBTheme
 import fr.enorart.planb.designsystem.component.PlanBChipBones
+import fr.enorart.planb.designsystem.component.PlanBChoiceList
+import fr.enorart.planb.designsystem.component.PlanBPlaceBones
+import fr.enorart.planb.designsystem.component.PlanBPlaceIcon
+import fr.enorart.planb.designsystem.component.PlanBPlaceRow
+import fr.enorart.planb.ui.LinePictogram
+import fr.enorart.planb.ui.badgeHeight
 import fr.enorart.planb.ui.OptionTitle
 import fr.enorart.planb.designsystem.component.PlanBSkeleton
 import fr.enorart.planb.ui.clockDuration
@@ -104,8 +110,8 @@ fun NewJourneyScreen(
             if (remaining != null) item {
                 Text("Il te reste ${count(remaining, "recherche")} aujourd'hui.", style = t.detail, color = c.danger)
             }
-            item { PlaceInput("Départ", state.origin, state.busy, state.searching == End.ORIGIN, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }
-            item { PlaceInput("Arrivée", state.destination, state.busy, state.searching == End.DESTINATION, { vm.setQuery(End.DESTINATION, it) }, { vm.searchPlaces(End.DESTINATION) }) { select(End.DESTINATION, it) } }
+            item { PlaceInput("Départ", state.origin, { vm.setQuery(End.ORIGIN, it) }, { vm.searchPlaces(End.ORIGIN) }) { select(End.ORIGIN, it) } }
+            item { PlaceInput("Arrivée", state.destination, { vm.setQuery(End.DESTINATION, it) }, { vm.searchPlaces(End.DESTINATION) }) { select(End.DESTINATION, it) } }
             item {
                 val timeText = @Composable { modifier: Modifier ->
                     Column(modifier) {
@@ -213,49 +219,51 @@ fun FollowUpDialog(followUp: JourneyRequest, onAccept: () -> Unit, onLater: () -
     )
 }
 
+/**
+ * Saisie d'un lieu : les résultats apparaissent pendant la frappe (le ViewModel attend une courte pause), un squelette
+ * pendant la recherche ; la touche « Rechercher » du clavier lance la recherche tout de suite.
+ */
 @Composable
 private fun PlaceInput(
     label: String,
     field: PlaceField,
-    busy: Boolean,
-    /** Recherche de ce lieu en cours : chargement dans « Chercher ». */
-    searching: Boolean,
     onQuery: (String) -> Unit,
     onSearch: () -> Unit,
     onSelect: (Place) -> Unit,
 ) {
     val space = PlanBTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(space.xxs)) {
-        val input = @Composable { modifier: Modifier ->
-            PlanBTextField(
-                field.query, onQuery,
-                label = label,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { if (!busy) onSearch() }),
-                supportingText = { field.selected?.let { CheckedLabel(it.name) } },
-                modifier = modifier,
-            )
-        }
-        val search = @Composable {
-            PlanBTextButton("Chercher", onClick = onSearch, enabled = !busy && field.query.isNotBlank(), busy = searching)
-        }
-        // Grande police : le champ garde toute la largeur, « Chercher » passe dessous.
-        if (isLargeFont()) {
-            input(Modifier.fillMaxWidth())
-            search()
+        PlanBTextField(
+            field.query, onQuery,
+            label = label,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            supportingText = { field.selected?.let { CheckedLabel(it.name) } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (field.loading) {
+            PlanBSkeleton("Recherche de lieux") { PlanBPlaceBones() }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) { input(Modifier.weight(1f)); search() }
+            PlaceResults(field, onSelect)
         }
-        field.results.take(8).forEach { place ->
-            Text(
-                "${place.name}  ·  ${place.kind.label()}",
-                style = PlanBTheme.typography.body,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelect(place) }
-                    .padding(vertical = space.s, horizontal = space.xxs),
-            )
-        }
+    }
+}
+
+/** Résultats d'une recherche de lieu (5 au plus) : arrêt avec ses lignes hors bus (les arrêts de bus seuls sont écartés), ou adresse / lieu ; sous-titre = commune. */
+@Composable
+private fun PlaceResults(field: PlaceField, onSelect: (Place) -> Unit) {
+    PlanBChoiceList(field.results, onSelect, emptyText = if (field.noResult) "Aucun lieu trouvé" else null) { place ->
+        PlanBPlaceRow(
+            icon = if (place.kind == Place.Kind.STOP_AREA) PlanBPlaceIcon.Stop else PlanBPlaceIcon.Pin,
+            title = place.shortName ?: place.name,
+            subtitle = place.subtitle(),
+            lines = place.lines.takeIf { it.isNotEmpty() }?.let { lines ->
+                {
+                    val height = badgeHeight(PlanBTheme.typography.detail)
+                    lines.forEach { LinePictogram(it.label, it.color, it.mode, height = height) }
+                }
+            },
+        )
     }
 }
 
@@ -358,9 +366,3 @@ internal fun filtersSummary(filters: SearchFilters, lines: List<TransitLine>?): 
     return parts.joinToString(" · ") + "."
 }
 
-private fun Place.Kind.label() = when (this) {
-    Place.Kind.STOP_AREA -> "arrêt"
-    Place.Kind.ADDRESS -> "adresse"
-    Place.Kind.POI -> "lieu"
-    Place.Kind.OTHER -> "lieu"
-}

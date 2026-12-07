@@ -31,6 +31,25 @@ internal data class EmbeddedDto(
     @SerialName("name") val name: String? = null,
     @SerialName("coord") val coord: CoordDto? = null,
     @SerialName("codes") val codes: List<CodeDto> = emptyList(),
+    // Détails d'un résultat de `places` (affichage) :
+    @SerialName("administrative_regions") val administrativeRegions: List<AdminRegionDto> = emptyList(),
+    /** Lignes d'un arrêt (`stop_area`), bus compris. */
+    @SerialName("lines") val lines: List<NavitiaLineDto> = emptyList(),
+    /** Catégorie d'un point d'intérêt (`poi`). */
+    @SerialName("poi_type") val poiType: PoiTypeDto? = null,
+)
+
+/** Région administrative : niveau 8 = commune, 9 = arrondissement, 10 = quartier ; code postal parfois une plage. */
+@Serializable
+internal data class AdminRegionDto(
+    @SerialName("name") val name: String? = null,
+    @SerialName("level") val level: Int? = null,
+    @SerialName("zip_code") val zipCode: String? = null,
+)
+
+@Serializable
+internal data class PoiTypeDto(
+    @SerialName("name") val name: String? = null,
 )
 
 /** Lieu Navitia : l'objet détaillé est dans le champ nommé par [embeddedType]. */

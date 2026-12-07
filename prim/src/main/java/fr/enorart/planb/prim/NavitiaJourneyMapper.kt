@@ -3,6 +3,7 @@ package fr.enorart.planb.prim
 import fr.enorart.planb.core.config.stableId
 import fr.enorart.planb.core.model.LineStop
 import fr.enorart.planb.core.model.Place
+import fr.enorart.planb.core.model.PlaceLine
 import fr.enorart.planb.core.model.RideCheck
 import fr.enorart.planb.core.model.RideStop
 import fr.enorart.planb.core.model.RouteOption
@@ -110,8 +111,14 @@ object NavitiaJourneyMapper {
     /** Tri naturel : « M3 », « M3B », « M4 »… « M14 » ; « T2 » avant « T10 ». */
     private fun String.naturalKey(): String = replace(Regex("\\d+")) { it.value.padStart(4, '0') }
 
-    /** Lieux affichables (avec coordonnées), dans l'ordre de pertinence de Navitia. */
+    /**
+     * Lieux affichables (avec coordonnées), dans l'ordre de pertinence de Navitia. Les arrêts desservis seulement par
+     * des bus (ou d'autres modes non proposés) sont écartés : l'app ne propose pas les bus pour l'instant.
+     */
     internal fun toPlaces(response: PlacesResponseDto): List<Place> = response.places.mapNotNull { dto ->
+        if (dto.embeddedType == "stop_area" && dto.embedded?.lines.orEmpty().let { it.isNotEmpty() && toPlaceLines(it).isEmpty() }) {
+            return@mapNotNull null
+        }
         val coord = dto.embedded?.coord ?: return@mapNotNull null
         val lon = coord.lon?.toDoubleOrNull() ?: return@mapNotNull null
         val lat = coord.lat?.toDoubleOrNull() ?: return@mapNotNull null
@@ -126,8 +133,39 @@ object NavitiaJourneyMapper {
             },
             lon = lon,
             lat = lat,
+            shortName = dto.embedded?.name?.takeIf { it.isNotBlank() },
+            district = dto.embedded?.region(9),
+            city = dto.embedded?.region(8),
+            postalCode = dto.embedded?.postalCode(),
+            category = dto.embedded?.poiType?.name?.takeIf { it.isNotBlank() },
+            lines = dto.embedded?.lines.orEmpty().let(::toPlaceLines),
         )
     }
+
+    private fun EmbeddedDto.region(level: Int): String? =
+        administrativeRegions.firstOrNull { it.level == level }?.name?.takeIf { it.isNotBlank() }
+
+    /**
+     * Code postal de la région la plus précise qui en a un seul (« 75001 ») ; une plage (« 75000-75116 », la commune de
+     * Paris) est ignorée. Une liste (« 93200;93210 ») donne son premier code.
+     */
+    private fun EmbeddedDto.postalCode(): String? = administrativeRegions
+        .sortedByDescending { it.level ?: 0 }
+        .firstNotNullOfOrNull { region ->
+            val zip = region.zipCode?.trim().orEmpty()
+            if ('-' in zip) null else Regex("\\d{5}").find(zip)?.value
+        }
+
+    /** Lignes d'un arrêt, hors bus (et autres modes non proposés), une par libellé, triées comme [toLines]. */
+    private fun toPlaceLines(lines: List<NavitiaLineDto>): List<PlaceLine> = lines
+        .mapNotNull { dto ->
+            val physical = dto.physicalModes.firstNotNullOfOrNull { it.id?.removePrefix("physical_mode:") } ?: return@mapNotNull null
+            val mode = PHYSICAL_MODES.entries.firstOrNull { physical in it.value }?.key ?: return@mapNotNull null
+            val code = (dto.code ?: dto.name)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            PlaceLine(lineLabel(physical, null, code), mode, dto.color?.takeIf { it.isNotBlank() })
+        }
+        .distinctBy { it.label }
+        .sortedWith(compareBy<PlaceLine>({ it.mode.ordinal }, { it.label.naturalKey() }))
 
     /**
      * Options proposées, dans l'ordre de Navitia : itinéraires inutilisables écartés,

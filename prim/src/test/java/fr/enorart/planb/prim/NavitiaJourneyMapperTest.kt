@@ -4,6 +4,8 @@ import fr.enorart.planb.core.engine.RoutePlanner
 import fr.enorart.planb.core.model.ArrivalSource
 import fr.enorart.planb.core.model.PlanStatus
 import fr.enorart.planb.core.model.Place
+import fr.enorart.planb.core.model.PlaceLine
+import fr.enorart.planb.core.model.TransitMode
 import fr.enorart.planb.core.model.Segment
 import fr.enorart.planb.core.model.TripProposal
 import org.junit.Assert.assertEquals
@@ -165,7 +167,52 @@ class NavitiaJourneyMapperTest {
     fun `lieux - Taverny trouve avec ses coordonnees`() {
         val places = NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(Fixtures.read("navitia/places_taverny.json")))
         val taverny = places.first()
-        assertEquals(Place("stop_area:IDFM:66557", "Taverny (Taverny)", Place.Kind.STOP_AREA, 2.221793, 49.025446), taverny)
+        val essentials = taverny.copy(shortName = null, district = null, city = null, postalCode = null, lines = emptyList())
+        assertEquals(Place("stop_area:IDFM:66557", "Taverny (Taverny)", Place.Kind.STOP_AREA, 2.221793, 49.025446), essentials)
+        // Code postal lu au niveau de la commune ; 6 lignes dans la réponse, dont 5 bus : seule la H reste.
+        assertEquals("95150", taverny.postalCode)
+        assertEquals(null, taverny.district)
+        assertEquals(listOf(PlaceLine("H", TransitMode.TRAIN, "84653D")), taverny.lines)
+    }
+
+    @Test
+    fun `lieux - arrets desservis seulement par des bus ecartes`() {
+        // 10 arrêts dans la réponse : 2 ont aussi un train (gardés, dans l'ordre de Navitia), 8 n'ont que des bus.
+        val places = NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(Fixtures.read("navitia/places_taverny.json")))
+        assertEquals(2, places.size)
+        assertTrue(places.all { place -> place.lines.isNotEmpty() })
+        // Les adresses et points d'intérêt n'ont pas de lignes : jamais écartés.
+        val rivoli = NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(Fixtures.read("navitia/places_rivoli.json")))
+        assertEquals(6, rivoli.size)
+    }
+
+    @Test
+    fun `lieux - arret parisien avec ses lignes hors bus, arrondissement et code postal`() {
+        val places = NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(Fixtures.read("navitia/places_louvre.json")))
+        val stop = places.first { it.kind == Place.Kind.STOP_AREA }
+        assertEquals("Palais Royal - Musée du Louvre", stop.shortName)
+        assertEquals("Paris 1er Arrondissement", stop.district)
+        assertEquals("Paris", stop.city)
+        assertEquals("75001", stop.postalCode)   // pas la plage « 75000-75116 » de la commune
+        // 12 lignes dans la réponse, dont 10 bus : seuls les métros restent, triés.
+        assertEquals(listOf("M1", "M7"), stop.lines.map { it.label })
+        assertEquals(listOf(TransitMode.METRO, TransitMode.METRO), stop.lines.map { it.mode })
+        assertEquals("FFBE00", stop.lines.first().color)
+        assertEquals(null, stop.category)
+    }
+
+    @Test
+    fun `lieux - adresses de communes differentes et points d'interet avec leur categorie`() {
+        val places = NavitiaJourneyMapper.toPlaces(NavitiaJourneyMapper.parsePlaces(Fixtures.read("navitia/places_rivoli.json")))
+        val addresses = places.filter { it.kind == Place.Kind.ADDRESS }
+        assertEquals(3, addresses.size)
+        assertEquals("10 Rue de Rivoli", addresses.first().shortName)
+        assertEquals("75004", addresses.first().postalCode)
+        assertEquals(3, addresses.map { it.city }.distinct().size)   // homonymes distingués par la commune
+        val poi = places.first { it.kind == Place.Kind.POI }
+        assertEquals("Musée", poi.category)
+        assertEquals("75001", poi.postalCode)
+        assertEquals(emptyList<PlaceLine>(), poi.lines)
     }
 
     private fun ride(line: String, from: String, to: String, duration: Long) = """
