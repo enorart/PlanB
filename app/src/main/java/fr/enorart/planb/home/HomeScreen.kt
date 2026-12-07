@@ -59,8 +59,8 @@ import fr.enorart.planb.tracking.catchUpLabel
 import fr.enorart.planb.tracking.catchUpLine
 import fr.enorart.planb.tracking.notificationTitle
 import fr.enorart.planb.ui.createLabel
-import fr.enorart.planb.ui.Skeleton
-import fr.enorart.planb.ui.CardBones
+import fr.enorart.planb.designsystem.component.PlanBSkeleton
+import fr.enorart.planb.designsystem.component.PlanBCardBones
 import fr.enorart.planb.ui.isLargeFont
 import fr.enorart.planb.ui.OptionTitle
 import fr.enorart.planb.ui.LineBadge
@@ -172,8 +172,8 @@ private fun HomeContent(
                     PlanBButton(JourneyRole.OUTBOUND.createLabel, onClick = onConfigure)
                 } else {
                     // Lecture des trajets : la forme de l'accueil à venir, plutôt qu'un texte.
-                    Skeleton("Chargement des trajets") {
-                        Column(verticalArrangement = Arrangement.spacedBy(space.ml)) { CardBones(hero = true); CardBones(); CardBones() }
+                    PlanBSkeleton("Chargement des trajets") {
+                        Column(verticalArrangement = Arrangement.spacedBy(space.ml)) { PlanBCardBones(hero = true); PlanBCardBones(); PlanBCardBones() }
                     }
                 }
             }
@@ -206,10 +206,10 @@ private fun HomeContent(
                 ) { sheet = AlertSheetContent("Info trafic · ${rec.plan.option.name}", recAlerts) }
             } else if (state.loading) {
                 // Premier calcul : squelette de la carte « Partir à » (et des autres options s'il n'y en a pas encore).
-                Skeleton("Calcul des départs") {
+                PlanBSkeleton("Calcul des départs") {
                     Column(verticalArrangement = Arrangement.spacedBy(space.ml)) {
-                        CardBones(hero = true)
-                        if (state.plans.isEmpty()) { CardBones(); CardBones() }
+                        PlanBCardBones(hero = true)
+                        if (state.plans.isEmpty()) { PlanBCardBones(); PlanBCardBones() }
                     }
                 }
             } else {

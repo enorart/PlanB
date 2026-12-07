@@ -37,12 +37,12 @@ import fr.enorart.planb.designsystem.component.PlanBSectionLabel
 import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.designsystem.component.PlanBTextField
 import fr.enorart.planb.designsystem.theme.PlanBTheme
-import fr.enorart.planb.ui.Bone
-import fr.enorart.planb.ui.CardBones
-import fr.enorart.planb.ui.ChipBones
+import fr.enorart.planb.designsystem.component.PlanBBone
+import fr.enorart.planb.designsystem.component.PlanBCardBones
+import fr.enorart.planb.designsystem.component.PlanBChipBones
 import fr.enorart.planb.ui.LineBadge
-import fr.enorart.planb.ui.ListBones
-import fr.enorart.planb.ui.Skeleton
+import fr.enorart.planb.designsystem.component.PlanBListBones
+import fr.enorart.planb.designsystem.component.PlanBSkeleton
 import fr.enorart.planb.ui.badgeHeight
 import fr.enorart.planb.ui.hhmm
 import fr.enorart.planb.ui.minutesCeil
@@ -76,12 +76,12 @@ fun OptionEditorScreen(
     ) {
         if (!state.loaded) {
             if (state.error != null) Text(state.error, style = t.body, color = c.danger)
-            else Skeleton("Chargement de l'option") {
+            else PlanBSkeleton("Chargement de l'option") {
                 Column(verticalArrangement = Arrangement.spacedBy(space.ml)) {
                     // Champ « Nom de l'option ».
-                    Bone(height = space.touchTarget, shape = PlanBTheme.shapes.segment)
-                    CardBones()
-                    CardBones()
+                    PlanBBone(height = space.touchTarget, shape = PlanBTheme.shapes.segment)
+                    PlanBCardBones()
+                    PlanBCardBones()
                 }
             }
             return@Column
@@ -249,7 +249,7 @@ private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
         val lines = state.lines
         val line = picker.line
         when {
-            lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
+            lines == null -> PlanBSkeleton("Chargement des lignes") { PlanBChipBones() }
             line == null -> {
                 PlanBSectionLabel("1. Ligne")
                 LineChips(lines, selected = { false }, onClick = vm::pickLine)
@@ -264,7 +264,7 @@ private fun PickerSheet(state: OptionEditorState, vm: OptionEditorViewModel) {
                 }
                 val stops = state.stopsOf(line)
                 if (stops == null) {
-                    Skeleton("Chargement des gares") { ListBones() }
+                    PlanBSkeleton("Chargement des gares") { PlanBListBones() }
                 } else {
                     StopChooser("2. Gare de montée", stops, picker.board, vm::pickBoard)
                     if (picker.board != null) {

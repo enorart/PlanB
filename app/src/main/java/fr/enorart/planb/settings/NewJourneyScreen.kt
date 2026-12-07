@@ -47,9 +47,9 @@ import fr.enorart.planb.designsystem.component.PlanBSectionLabel
 import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.designsystem.component.PlanBTextField
 import fr.enorart.planb.designsystem.theme.PlanBTheme
-import fr.enorart.planb.ui.ChipBones
+import fr.enorart.planb.designsystem.component.PlanBChipBones
 import fr.enorart.planb.ui.OptionTitle
-import fr.enorart.planb.ui.Skeleton
+import fr.enorart.planb.designsystem.component.PlanBSkeleton
 import fr.enorart.planb.ui.clockDuration
 import fr.enorart.planb.ui.count
 import fr.enorart.planb.ui.createLabel
@@ -321,7 +321,7 @@ private fun FiltersSection(state: NewJourneyState, vm: NewJourneyViewModel) {
                 onClick = { showLines = true; vm.loadLines() },
                 enabled = !state.busy || lines != null,
             )
-            lines == null -> Skeleton("Chargement des lignes") { ChipBones() }
+            lines == null -> PlanBSkeleton("Chargement des lignes") { PlanBChipBones() }
             else -> {
                 LineChips(
                     lines,

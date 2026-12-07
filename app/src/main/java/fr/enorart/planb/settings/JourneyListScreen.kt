@@ -37,9 +37,9 @@ import fr.enorart.planb.designsystem.component.PlanBConfirmDialog
 import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.designsystem.component.PlanBTonalButton
 import fr.enorart.planb.designsystem.theme.PlanBTheme
-import fr.enorart.planb.ui.CardBones
+import fr.enorart.planb.designsystem.component.PlanBCardBones
 import fr.enorart.planb.ui.OptionTitle
-import fr.enorart.planb.ui.Skeleton
+import fr.enorart.planb.designsystem.component.PlanBSkeleton
 import fr.enorart.planb.ui.count
 import fr.enorart.planb.ui.createLabel
 
@@ -63,8 +63,8 @@ fun JourneyListScreen(
     LazyColumn(modifier.padding(horizontal = space.screen), verticalArrangement = Arrangement.spacedBy(space.ml)) {
         if (journeys == null) {
             item {
-                Skeleton("Chargement des trajets") {
-                    Column(verticalArrangement = Arrangement.spacedBy(space.ml)) { CardBones(); CardBones() }
+                PlanBSkeleton("Chargement des trajets") {
+                    Column(verticalArrangement = Arrangement.spacedBy(space.ml)) { PlanBCardBones(); PlanBCardBones() }
                 }
             }
             return@LazyColumn
