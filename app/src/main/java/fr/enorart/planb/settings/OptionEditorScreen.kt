@@ -40,6 +40,7 @@ import fr.enorart.planb.designsystem.theme.PlanBTheme
 import fr.enorart.planb.designsystem.component.PlanBBone
 import fr.enorart.planb.designsystem.component.PlanBCardBones
 import fr.enorart.planb.designsystem.component.PlanBChipBones
+import fr.enorart.planb.designsystem.component.PlanBChoiceList
 import fr.enorart.planb.ui.LineBadge
 import fr.enorart.planb.designsystem.component.PlanBListBones
 import fr.enorart.planb.designsystem.component.PlanBSkeleton
@@ -289,23 +290,12 @@ private fun StopChooser(label: String, stops: List<LineStop>, selected: LineStop
         return
     }
     var query by remember(label) { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(space.xxxs)) {
+    Column(verticalArrangement = Arrangement.spacedBy(space.s)) {
         PlanBTextField(query, { query = it }, label = label, modifier = Modifier.fillMaxWidth())
         // Recherche souple (tirets, accents, abréviations, petites fautes), meilleurs résultats d'abord.
+        // Saisie vide : toutes les gares de la ligne, à parcourir dans la liste (ascenseur).
         val matches = searchByName(stops, query) { it.name }
-        matches.take(8).forEach { stop ->
-            Text(
-                stop.name,
-                style = t.body,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelect(stop) }
-                    .padding(vertical = space.s, horizontal = space.xxs),
-            )
-        }
-        if (matches.size > 8) {
-            Text("… ${matches.size - 8} autres : affiner la saisie", style = t.detail, color = PlanBTheme.colors.onSurfaceMuted)
-        }
+        PlanBChoiceList(matches, label = { it.name }, onSelect = onSelect, emptyText = "Aucune gare ne correspond")
     }
 }
 
