@@ -2,12 +2,14 @@ package fr.enorart.planb
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import fr.enorart.planb.designsystem.R as DsR
+import fr.enorart.planb.designsystem.component.PlanBNavigationBar
+import fr.enorart.planb.designsystem.component.PlanBNavigationItem
 import fr.enorart.planb.designsystem.component.PlanBConfirmDialog
 import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.ui.count
 import fr.enorart.planb.ui.LocalLineVisuals
 import androidx.compose.runtime.CompositionLocalProvider
-import fr.enorart.planb.ui.FittedLabel
 import fr.enorart.planb.ui.rememberHaptics
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,8 +54,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -383,25 +383,21 @@ private fun TripMenu(onStop: () -> Unit) {
     }
 }
 
-/** Onglets de premier niveau, dans l'ordre de la barre du bas. */
-private enum class Tab(val screen: Screen, val label: String, val icon: Int) {
-    DEPARTURES(Screen.Home, "Départs", R.drawable.ic_train),
-    JOURNEYS(Screen.Journeys, "Trajets", R.drawable.ic_route),
-    SETTINGS(Screen.Preferences, "Paramètres", R.drawable.ic_settings),
+/** Onglets de premier niveau, dans l'ordre de la barre du bas (icônes du design system). */
+private enum class Tab(val screen: Screen, val item: PlanBNavigationItem) {
+    DEPARTURES(Screen.Home, PlanBNavigationItem("Départs", DsR.drawable.ic_nav_departs)),
+    JOURNEYS(Screen.Journeys, PlanBNavigationItem("Trajets", DsR.drawable.ic_nav_trajets)),
+    SETTINGS(Screen.Preferences, PlanBNavigationItem("Paramètres", DsR.drawable.ic_nav_parametres)),
 }
 
 @Composable
 private fun BottomBar(current: Screen, onSelect: (Screen) -> Unit) {
-    NavigationBar {
-        Tab.entries.forEach { tab ->
-            NavigationBarItem(
-                selected = current == tab.screen,
-                onClick = { if (current != tab.screen) onSelect(tab.screen) },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { FittedLabel(tab.label) },
-            )
-        }
-    }
+    val tabs = Tab.entries
+    PlanBNavigationBar(
+        items = tabs.map { it.item },
+        selectedIndex = tabs.indexOfFirst { it.screen == current },
+        onSelect = { index -> tabs[index].screen.let { if (it != current) onSelect(it) } },
+    )
 }
 
 private fun Screen.title(): String = when (this) {

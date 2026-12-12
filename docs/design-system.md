@@ -97,6 +97,7 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 | `badge` | badges, pictos de lignes | 12 sp, 800 |
 | `chip` | puces d'action (« Info trafic (2) ») | 14 sp, 600, chiffres fixes |
 | `caption` | sous-titre compact d'une ligne de liste (« 19e arrondissement · Paris 75019 ») | 12 sp, 400, chiffres fixes |
+| `navLabel` | libellé d'un onglet de la barre de navigation (« Départs ») | 13 sp, 700 (actif) / 600 (autres) |
 
 ## 5. Formes et espacements
 
@@ -124,6 +125,7 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 | `PlanBChip(selected, onClick, leadingIcon) { … }` | puce à cocher (filtres, jours, lignes), choisie sur `tonal` |
 | `PlanBTextField(value, onValueChange, label, …)` | champ de saisie d'une ligne (rayon `segment`) |
 | `PlanBBottomBar { … }` | barre d'action fixe en bas d'écran (fond `surface`, filet `outlineSoft`) |
+| `PlanBNavigationBar(items, selectedIndex, onSelect)` / `PlanBNavigationItem(label, icon)` | barre de navigation du bas (Départs · Trajets · Paramètres) : fond `surface`, filet 1 dp `outlineSoft` en haut, 76 dp de haut (plus en grande police si besoin) au-dessus de la barre de gestes ; onglets de largeur égale. Icônes en trait `ic_nav_departs` / `ic_nav_trajets` / `ic_nav_parametres` (`:designsystem`), 22 dp, teintées par le code. Actif : pastille 56 × 30 dp en `pill` et `tonal` derrière l'icône, icône et libellé `onTonal`, `navLabel` en 700 ; autres : `onSurfaceMuted`, `navLabel` en 600. En grande police, un libellé trop long rétrécit au lieu de passer à la ligne. TalkBack : groupe d'onglets, chaque onglet lu par son libellé |
 | `PlanBConfirmDialog(title, text, confirmLabel, …)` | dialogue de confirmation ; `destructive` met la confirmation en `danger` |
 | `PlanBSectionLabel(text)` | surtitre de section en capitales (`overline`, `onSurfaceMuted`) |
 | `PlanBStepNumber(number)` | pastille ronde d'une étape numérotée (clé PRIM) |

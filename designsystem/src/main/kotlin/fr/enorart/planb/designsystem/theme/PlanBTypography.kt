@@ -47,6 +47,8 @@ data class PlanBTypography(
     val chip: TextStyle,
     /** Sous-titre compact d'une ligne de liste : « 19e arrondissement · Paris 75019 » */
     val caption: TextStyle,
+    /** Libellé d'un onglet de la barre de navigation : « Départs » (700 actif, 600 sinon) */
+    val navLabel: TextStyle,
 )
 
 val DefaultPlanBTypography = PlanBTypography(
@@ -60,6 +62,7 @@ val DefaultPlanBTypography = PlanBTypography(
     badge = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, lineHeight = 14.sp),
     chip = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, fontFeatureSettings = TABULAR),
     caption = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 15.sp, fontFeatureSettings = TABULAR),
+    navLabel = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp),
 )
 
 /**
