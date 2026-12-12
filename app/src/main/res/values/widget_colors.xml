@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Couleurs du compte à rebours et de l'aperçu du widget (le widget lui-même suit Material You via Glance). -->
-<resources>
-    <color name="widget_background">#FFF3F4F9</color>
-    <color name="widget_primary_text">#FF1A1C1E</color>
-    <color name="widget_secondary_text">#FF44474E</color>
-    <color name="widget_accent_text">#FF35618E</color>
-</resources>

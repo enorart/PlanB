@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tailles des widgets pour les mises en page XML (aperçu du sélecteur, compte à rebours).
+     Mêmes valeurs que PlanBWidgetTokens (Glance, Kotlin) : modifier les deux ensemble (docs/design-system.md §8). -->
+<resources>
+    <dimen name="planb_widget_radius">26dp</dimen>
+    <dimen name="planb_widget_padding_horizontal">14dp</dimen>
+    <dimen name="planb_widget_padding_vertical">10dp</dimen>
+    <dimen name="planb_widget_text_time_compact">28sp</dimen>
+    <dimen name="planb_widget_text_title">13sp</dimen>
+    <dimen name="planb_widget_text_body">14sp</dimen>
+</resources>

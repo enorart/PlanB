@@ -22,8 +22,8 @@ val releaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPasswo
 
 android {
     // namespace = paquet du code (R, classes Kotlin) ; applicationId = identité de l'app sur le téléphone et le
-    // Play Store (com.example y est interdit). Les deux peuvent différer.
-    namespace = "com.example.planb"
+    // Play Store. Ici identiques ; seule la debug ajoute le suffixe « .debug ».
+    namespace = "fr.enorart.planb"
     compileSdk {
         version = release(37)
     }
@@ -76,6 +76,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":prim"))
+    implementation(project(":designsystem"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 

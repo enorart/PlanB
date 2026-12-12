@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plan B — mode sombre (Quai)
+     Pour les ressources XML (logos, widgets RemoteViews). En Compose, utiliser PlanBTheme.colors. -->
+<resources>
+    <color name="planb_logo_ink">#FFFFFF</color>
+    <color name="planb_background">#0E1230</color>
+    <color name="planb_surface">#171C42</color>
+    <color name="planb_surface_muted">#1A2048</color>
+    <color name="planb_on_surface">#EEF0FA</color>
+    <color name="planb_on_surface_muted">#A3A9CC</color>
+    <color name="planb_outline_soft">#262D60</color>
+    <color name="planb_hero">#FF6B35</color>
+    <color name="planb_on_hero">#141833</color>
+    <color name="planb_on_time">#5BD48C</color>
+    <color name="planb_badge">#262E66</color>
+    <color name="planb_on_badge">#FFFFFF</color>
+    <color name="planb_link">#9FAAFF</color> <!-- liens, titre du widget (pervenche, jamais orange) -->
+    <color name="planb_late">#FFB870</color> <!-- « 3 min de retard » -->
+    <color name="planb_danger">#FFB4AB</color> <!-- erreur, « impossible » -->
+    <color name="planb_warning">#FF9A6E</color> <!-- info trafic -->
+</resources>

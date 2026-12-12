@@ -1,0 +1,593 @@
+{
+ "places": [
+  {
+   "id": "stop_area:IDFM:71297",
+   "name": "Palais Royal - Musée du Louvre (Paris)",
+   "embedded_type": "stop_area",
+   "quality": 0,
+   "stop_area": {
+    "id": "stop_area:IDFM:71297",
+    "name": "Palais Royal - Musée du Louvre",
+    "label": "Palais Royal - Musée du Louvre (Paris)",
+    "timezone": "",
+    "coord": {
+     "lat": "48.862530",
+     "lon": "2.336001"
+    },
+    "administrative_regions": [
+     {
+      "id": "admin:osm:relation:2172739",
+      "name": "Quartier du Palais Royal",
+      "label": "Quartier du Palais Royal (75001)",
+      "coord": {
+       "lat": "48.864656",
+       "lon": "2.336310"
+      },
+      "insee": "",
+      "zip_code": "75001",
+      "level": 10
+     },
+     {
+      "id": "admin:osm:relation:20727",
+      "name": "Paris 1er Arrondissement",
+      "label": "Paris 1er Arrondissement (75001)",
+      "coord": {
+       "lat": "48.864614",
+       "lon": "2.334396"
+      },
+      "insee": "75101",
+      "zip_code": "75001",
+      "level": 9
+     },
+     {
+      "id": "admin:fr:75056",
+      "name": "Paris",
+      "label": "Paris (75000-75116)",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75056",
+      "zip_code": "75000-75116",
+      "level": 8
+     },
+     {
+      "id": "admin:osm:relation:71525",
+      "name": "Paris",
+      "label": "Paris",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75",
+      "zip_code": "",
+      "level": 6
+     },
+     {
+      "id": "admin:osm:relation:8649",
+      "name": "Île-de-France",
+      "label": "Île-de-France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "11",
+      "zip_code": "",
+      "level": 4
+     },
+     {
+      "id": "admin:osm:relation:2202162",
+      "name": "France",
+      "label": "France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "",
+      "zip_code": "",
+      "level": 2
+     }
+    ],
+    "codes": [
+     {
+      "type": "source",
+      "value": "FR::multimodalStopPlace:71297:FR1"
+     }
+    ],
+    "links": [],
+    "commercial_modes": [
+     {
+      "id": "commercial_mode:Bus",
+      "name": "Bus"
+     },
+     {
+      "id": "commercial_mode:Metro",
+      "name": "Métro"
+     }
+    ],
+    "physical_modes": [
+     {
+      "id": "physical_mode:Bus",
+      "name": "Bus"
+     },
+     {
+      "id": "physical_mode:Metro",
+      "name": "Métro"
+     }
+    ],
+    "comment": "",
+    "lines": [
+     {
+      "id": "line:IDFM:C01371",
+      "name": "1",
+      "code": "1",
+      "color": "FFBE00",
+      "commercial_mode": {
+       "id": "commercial_mode:Metro",
+       "name": "Métro"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Metro",
+        "name": "Métro"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:Operator_100",
+       "name": "RATP",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     },
+     {
+      "id": "line:IDFM:C01377",
+      "name": "7",
+      "code": "7",
+      "color": "FF82B4",
+      "commercial_mode": {
+       "id": "commercial_mode:Metro",
+       "name": "Métro"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Metro",
+        "name": "Métro"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:Operator_100",
+       "name": "RATP",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     },
+     {
+      "id": "line:IDFM:C01073",
+      "name": "21",
+      "code": "21",
+      "color": "82DC73",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1100",
+       "name": "Rive Gauche",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     },
+     {
+      "id": "line:IDFM:C01077",
+      "name": "27",
+      "code": "27",
+      "color": "FF5A00",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1098",
+       "name": "Seine Orly",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     },
+     {
+      "id": "line:IDFM:C01084",
+      "name": "39",
+      "code": "39",
+      "color": "A0006E",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1099",
+       "name": "Rive Droite",
+       "links": []
+      },
+      "links": [],
+      "text_color": "FFFFFF"
+     },
+     {
+      "id": "line:IDFM:C01103",
+      "name": "67",
+      "code": "67",
+      "color": "FF82B4",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1100",
+       "name": "Rive Gauche",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     },
+     {
+      "id": "line:IDFM:C01104",
+      "name": "68",
+      "code": "68",
+      "color": "FFBE00",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1100",
+       "name": "Rive Gauche",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     },
+     {
+      "id": "line:IDFM:C01105",
+      "name": "69",
+      "code": "69",
+      "color": "82C8E6",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1099",
+       "name": "Rive Droite",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     },
+     {
+      "id": "line:IDFM:C01107",
+      "name": "72",
+      "code": "72",
+      "color": "FF1400",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1096",
+       "name": "La Défense - Saint Cloud",
+       "links": []
+      },
+      "links": [],
+      "text_color": "FFFFFF"
+     },
+     {
+      "id": "line:IDFM:C01126",
+      "name": "95",
+      "code": "95",
+      "color": "640082",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1095",
+       "name": "Plaine Saint-Denis",
+       "links": []
+      },
+      "links": [],
+      "text_color": "FFFFFF"
+     },
+     {
+      "id": "line:IDFM:C01415",
+      "name": "N11",
+      "code": "N11",
+      "color": "FF5A00",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1091",
+       "name": "Bord de Marne",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     },
+     {
+      "id": "line:IDFM:C01392",
+      "name": "N24",
+      "code": "N24",
+      "color": "FF5A00",
+      "commercial_mode": {
+       "id": "commercial_mode:Bus",
+       "name": "Bus"
+      },
+      "physical_modes": [
+       {
+        "id": "physical_mode:Bus",
+        "name": "Bus"
+       }
+      ],
+      "network": {
+       "id": "network:IDFM:1098",
+       "name": "Seine Orly",
+       "links": []
+      },
+      "links": [],
+      "text_color": "000000"
+     }
+    ]
+   }
+  },
+  {
+   "id": "poi:35925",
+   "name": "Musée du Louvre (Paris)",
+   "embedded_type": "poi",
+   "quality": 0,
+   "poi": {
+    "id": "poi:35925",
+    "name": "Musée du Louvre",
+    "label": "Musée du Louvre (Paris)",
+    "coord": {
+     "lat": "48.860675",
+     "lon": "2.337147"
+    },
+    "address": {
+     "id": "2.337147;48.860675",
+     "name": "10 P Place du Carrousel",
+     "house_number": 0,
+     "label": "10 P Place du Carrousel (Paris)",
+     "coord": {
+      "lat": "48.860675",
+      "lon": "2.337147"
+     }
+    },
+    "administrative_regions": [
+     {
+      "id": "admin:osm:relation:2172740",
+      "name": "Quartier Saint-Germain-l'Auxerrois",
+      "label": "Quartier Saint-Germain-l'Auxerrois (75001)",
+      "coord": {
+       "lat": "48.860676",
+       "lon": "2.334863"
+      },
+      "insee": "",
+      "zip_code": "75001",
+      "level": 10
+     },
+     {
+      "id": "admin:fr:75056",
+      "name": "Paris",
+      "label": "Paris (75000-75116)",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75056",
+      "zip_code": "75000-75116",
+      "level": 8
+     },
+     {
+      "id": "admin:osm:relation:71525",
+      "name": "Paris",
+      "label": "Paris",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75",
+      "zip_code": "",
+      "level": 6
+     },
+     {
+      "id": "admin:osm:relation:8649",
+      "name": "Île-de-France",
+      "label": "Île-de-France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "11",
+      "zip_code": "",
+      "level": 4
+     },
+     {
+      "id": "admin:osm:relation:2202162",
+      "name": "France",
+      "label": "France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "",
+      "zip_code": "",
+      "level": 2
+     },
+     {
+      "id": "admin:osm:relation:20727",
+      "name": "Paris 1er Arrondissement",
+      "label": "Paris 1er Arrondissement (75001)",
+      "coord": {
+       "lat": "48.864614",
+       "lon": "2.334396"
+      },
+      "insee": "75101",
+      "zip_code": "75001",
+      "level": 9
+     }
+    ],
+    "poi_type": {
+     "id": "poi_type:musee",
+     "name": "Musée"
+    },
+    "properties": {},
+    "weight": 1.0015236507142855
+   }
+  }
+ ],
+ "warnings": null,
+ "feed_publishers": [
+  {
+   "id": "IDFM:idfm_netex",
+   "name": "idfm_netex",
+   "url": "",
+   "license": "private"
+  },
+  {
+   "id": "bano",
+   "name": "Base d'Adresses Nationale Ouverte",
+   "url": "http://bano.openstreetmap.fr/data/lisezmoi-bano.txt",
+   "license": "ODbL"
+  },
+  {
+   "id": "osm",
+   "name": "openstreetmap",
+   "url": "https://www.openstreetmap.org/copyright",
+   "license": "ODbL"
+  }
+ ],
+ "context": {
+  "current_datetime": "20261207T210914",
+  "timezone": "Europe/Paris"
+ },
+ "links": [
+  {
+   "href": "/v1/coverage/idfm/addresses/{address.id}",
+   "rel": "addresses",
+   "type": "address",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/commercial_mode/{commercial_mode.id}",
+   "rel": "commercial_mode",
+   "type": "commercial_mode",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/commercial_modes/{commercial_modes.id}",
+   "rel": "commercial_modes",
+   "type": "commercial_modes",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/coord/{coord.id}",
+   "rel": "coord",
+   "type": "coord",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/lines/{lines.id}",
+   "rel": "lines",
+   "type": "lines",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/networks/{network.id}",
+   "rel": "networks",
+   "type": "network",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/physical_modes/{physical_modes.id}",
+   "rel": "physical_modes",
+   "type": "physical_modes",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/poi_types/{poi_type.id}",
+   "rel": "poi_types",
+   "type": "poi_type",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/pois/{poi.id}",
+   "rel": "pois",
+   "type": "poi",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/stop_areas/{stop_area.id}",
+   "rel": "stop_areas",
+   "type": "stop_area",
+   "templated": true
+  }
+ ],
+ "disruptions": []
+}

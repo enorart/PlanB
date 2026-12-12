@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- « dans 06:59 » : compte à rebours natif du widget, qui défile sans rafraîchissement. -->
+<!-- « dans 06:59 » : compte à rebours natif du widget, qui défile sans rafraîchissement.
+     Taille : planb_widget_text_body, réappliquée par le code (PlanBWidgetTokens.Text.body). -->
 <Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/countdown"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:textColor="@color/widget_secondary_text"
-    android:textSize="14sp" />
+    android:textColor="@color/planb_on_surface_muted"
+    android:textSize="@dimen/planb_widget_text_body" />

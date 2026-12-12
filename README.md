@@ -55,8 +55,13 @@ Les deux versions s'installent côte à côte, chacune avec ses propres données
 
 | Version | Identifiant | Nom affiché | Au premier lancement |
 |---|---|---|---|
-| debug | `fr.enorart.planb.debug` | Plan B debug | trajets de l'asset `default_journeys.json` |
+| debug | `fr.enorart.planb.debug` | Plan B debug | trajets de l'asset `default_journeys.json` s'il existe, sinon aucun trajet |
 | release | `fr.enorart.planb` | Plan B | aucun trajet (comme un utilisateur du Play Store), R8 activé |
+
+L'asset `app/src/debug/assets/default_journeys.json` n'est pas dans le dépôt.
+Pour retrouver ses trajets de test en debug, le créer au format `{"version": 1, "journeys": [...]}`
+(`JourneyConfigCodec`, voir « Stockage local »), par exemple en copiant le `files/journeys.json` d'une installation
+debug (`adb shell run-as fr.enorart.planb.debug cat files/journeys.json`).
 
 **Une seule fois : la clé de signature.**
 1. Android Studio : `Build > Generate Signed App Bundle or APK…` → APK → « Create new… ». Enregistrer le fichier
@@ -130,6 +135,7 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | core | WidgetScheduleTest, WidgetConfigRepositoryTest | Widgets : bascule Aller / Retour, plages et jours, prochain réveil, coût par jour, réglages relus |
 | core | DepartureAdvisorTest | Calcul partagé accueil / widget, dernières données réutilisées |
 | app | WidgetLogicTest | Widget : gares dédoublonnées, contenu de chaque taille, sans clé / trajet / données, suivi |
+| app | WidgetSizeTest | Widget : taille en cellules (1×2, 1×3, 2×3) depuis les dp, lanceurs, paysage, grande police |
 | app | WidgetConfigFormatTest | Réglages d'un widget : résumé, jours, plages, coût |
 | core | RecentDeparturesTest | Rattrapage : historique des conseils, même train dédoublonné, fenêtre de 90 min, purge à 2 h, métro estimé                                                                  |
 
@@ -396,12 +402,6 @@ descente. Un train se choisit dans un tiroir (ligne, montée, descente) ; « Val
 Ajout par le sélecteur de widgets du téléphone, ou depuis l'application. 
 Plusieurs widgets possibles, par exemple un Aller et un Retour.
 
-| Taille | Contenu                                                                             |
-|---|-------------------------------------------------------------------------------------|
-| Compacte | Déplacement, « Partir à ...» avec compte à rebours, arrivée et option               |
-| Moyenne | En plus : durée, marche / transport / attente, correspondances, Plan B, info trafic |
-| Grande | En plus : les autres options                                                        |
-
 - **Réglages facultatifs** (appui long → Modifier, ou Paramètres → Widgets) : Aller, Retour ou Automatique (Retour à partir
   d'une heure réglable) ; rafraîchissement manuel, ou automatique sur 1 à 2 plages horaires, jours
   choisis, toutes les 5 / 10 / 15 min, avec le coût en appels par jour.
@@ -432,8 +432,8 @@ sequenceDiagram
     participant N as NavitiaClient
     participant API as Navitia (PRIM)
     participant M as NavitiaJourneyMapper
-    U->>N: searchPlaces("Taverny")
-    N->>API: GET places?q=Taverny
+    U->>N: searchPlaces(texte saisi)
+    N->>API: GET places?q=texte saisi
     API-->>N: lieux (gares, adresses, POI)
     U->>N: findOptions(départ, arrivée, lundi 8 h, lignes exclues)
     N->>API: GET journeys (horaire théorique, sans tracés)

@@ -1,0 +1,593 @@
+{
+ "places": [
+  {
+   "id": "2.360410;48.855500",
+   "name": "10 Rue de Rivoli (Paris)",
+   "embedded_type": "address",
+   "quality": 0,
+   "address": {
+    "id": "2.360410;48.855500",
+    "name": "10 Rue de Rivoli",
+    "house_number": 10,
+    "label": "10 Rue de Rivoli (Paris)",
+    "coord": {
+     "lat": "48.855500",
+     "lon": "2.360410"
+    },
+    "administrative_regions": [
+     {
+      "id": "admin:osm:relation:2172741",
+      "name": "Quartier Saint-Gervais",
+      "label": "Quartier Saint-Gervais (75004)",
+      "coord": {
+       "lat": "48.855859",
+       "lon": "2.358323"
+      },
+      "insee": "",
+      "zip_code": "75004",
+      "level": 10
+     },
+     {
+      "id": "admin:fr:75056",
+      "name": "Paris",
+      "label": "Paris (75000-75116)",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75056",
+      "zip_code": "75000-75116",
+      "level": 8
+     },
+     {
+      "id": "admin:osm:relation:71525",
+      "name": "Paris",
+      "label": "Paris",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75",
+      "zip_code": "",
+      "level": 6
+     },
+     {
+      "id": "admin:osm:relation:8649",
+      "name": "Île-de-France",
+      "label": "Île-de-France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "11",
+      "zip_code": "",
+      "level": 4
+     },
+     {
+      "id": "admin:osm:relation:2202162",
+      "name": "France",
+      "label": "France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "",
+      "zip_code": "",
+      "level": 2
+     },
+     {
+      "id": "admin:osm:relation:9597",
+      "name": "Paris 4e Arrondissement",
+      "label": "Paris 4e Arrondissement (75004)",
+      "coord": {
+       "lat": "48.856202",
+       "lon": "2.355619"
+      },
+      "insee": "75104",
+      "zip_code": "75004",
+      "level": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "1.986749;48.833261",
+   "name": "10 Rue de Rivoli (Villepreux)",
+   "embedded_type": "address",
+   "quality": 0,
+   "address": {
+    "id": "1.986749;48.833261",
+    "name": "10 Rue de Rivoli",
+    "house_number": 10,
+    "label": "10 Rue de Rivoli (Villepreux)",
+    "coord": {
+     "lat": "48.833261",
+     "lon": "1.986749"
+    },
+    "administrative_regions": [
+     {
+      "id": "admin:osm:relation:7457",
+      "name": "Yvelines",
+      "label": "Yvelines",
+      "coord": {
+       "lat": "48.803540",
+       "lon": "2.126689"
+      },
+      "insee": "78",
+      "zip_code": "",
+      "level": 6
+     },
+     {
+      "id": "admin:osm:relation:8649",
+      "name": "Île-de-France",
+      "label": "Île-de-France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "11",
+      "zip_code": "",
+      "level": 4
+     },
+     {
+      "id": "admin:osm:relation:2202162",
+      "name": "France",
+      "label": "France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "",
+      "zip_code": "",
+      "level": 2
+     },
+     {
+      "id": "admin:fr:78674",
+      "name": "Villepreux",
+      "label": "Villepreux (78450)",
+      "coord": {
+       "lat": "48.832301",
+       "lon": "2.007049"
+      },
+      "insee": "78674",
+      "zip_code": "78450",
+      "level": 8
+     }
+    ]
+   }
+  },
+  {
+   "id": "2.315217;48.664792",
+   "name": "10 Rue de Rivoli (Épinay-sur-Orge)",
+   "embedded_type": "address",
+   "quality": 0,
+   "address": {
+    "id": "2.315217;48.664792",
+    "name": "10 Rue de Rivoli",
+    "house_number": 10,
+    "label": "10 Rue de Rivoli (Épinay-sur-Orge)",
+    "coord": {
+     "lat": "48.664792",
+     "lon": "2.315217"
+    },
+    "administrative_regions": [
+     {
+      "id": "admin:osm:relation:7401",
+      "name": "Essonne",
+      "label": "Essonne",
+      "coord": {
+       "lat": "48.624167",
+       "lon": "2.428967"
+      },
+      "insee": "91",
+      "zip_code": "",
+      "level": 6
+     },
+     {
+      "id": "admin:osm:relation:8649",
+      "name": "Île-de-France",
+      "label": "Île-de-France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "11",
+      "zip_code": "",
+      "level": 4
+     },
+     {
+      "id": "admin:osm:relation:2202162",
+      "name": "France",
+      "label": "France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "",
+      "zip_code": "",
+      "level": 2
+     },
+     {
+      "id": "admin:fr:91216",
+      "name": "Épinay-sur-Orge",
+      "label": "Épinay-sur-Orge (91360)",
+      "coord": {
+       "lat": "48.672562",
+       "lon": "2.324446"
+      },
+      "insee": "91216",
+      "zip_code": "91360",
+      "level": 8
+     }
+    ]
+   }
+  },
+  {
+   "id": "poi:35846",
+   "name": "Musée de la Mode et du Textile (Paris)",
+   "embedded_type": "poi",
+   "quality": 0,
+   "poi": {
+    "id": "poi:35846",
+    "name": "Musée de la Mode et du Textile",
+    "label": "Musée de la Mode et du Textile (Paris)",
+    "coord": {
+     "lat": "48.863087",
+     "lon": "2.333276"
+    },
+    "address": {
+     "id": "2.333276;48.863087",
+     "name": "107 Rue de Rivoli",
+     "house_number": 107,
+     "label": "107 Rue de Rivoli (Paris)",
+     "coord": {
+      "lat": "48.863087",
+      "lon": "2.333276"
+     }
+    },
+    "administrative_regions": [
+     {
+      "id": "admin:osm:relation:2172740",
+      "name": "Quartier Saint-Germain-l'Auxerrois",
+      "label": "Quartier Saint-Germain-l'Auxerrois (75001)",
+      "coord": {
+       "lat": "48.860676",
+       "lon": "2.334863"
+      },
+      "insee": "",
+      "zip_code": "75001",
+      "level": 10
+     },
+     {
+      "id": "admin:fr:75056",
+      "name": "Paris",
+      "label": "Paris (75000-75116)",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75056",
+      "zip_code": "75000-75116",
+      "level": 8
+     },
+     {
+      "id": "admin:osm:relation:71525",
+      "name": "Paris",
+      "label": "Paris",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75",
+      "zip_code": "",
+      "level": 6
+     },
+     {
+      "id": "admin:osm:relation:8649",
+      "name": "Île-de-France",
+      "label": "Île-de-France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "11",
+      "zip_code": "",
+      "level": 4
+     },
+     {
+      "id": "admin:osm:relation:2202162",
+      "name": "France",
+      "label": "France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "",
+      "zip_code": "",
+      "level": 2
+     },
+     {
+      "id": "admin:osm:relation:20727",
+      "name": "Paris 1er Arrondissement",
+      "label": "Paris 1er Arrondissement (75001)",
+      "coord": {
+       "lat": "48.864614",
+       "lon": "2.334396"
+      },
+      "insee": "75101",
+      "zip_code": "75001",
+      "level": 9
+     }
+    ],
+    "poi_type": {
+     "id": "poi_type:musee",
+     "name": "Musée"
+    },
+    "properties": {},
+    "weight": 1.0015236507142855
+   }
+  },
+  {
+   "id": "poi:35893",
+   "name": "Musée des Arts Décoratifs (Paris)",
+   "embedded_type": "poi",
+   "quality": 0,
+   "poi": {
+    "id": "poi:35893",
+    "name": "Musée des Arts Décoratifs",
+    "label": "Musée des Arts Décoratifs (Paris)",
+    "coord": {
+     "lat": "48.863029",
+     "lon": "2.333519"
+    },
+    "address": {
+     "id": "2.333519;48.863029",
+     "name": "105 B Rue de Rivoli",
+     "house_number": 0,
+     "label": "105 B Rue de Rivoli (Paris)",
+     "coord": {
+      "lat": "48.863029",
+      "lon": "2.333519"
+     }
+    },
+    "administrative_regions": [
+     {
+      "id": "admin:osm:relation:2172740",
+      "name": "Quartier Saint-Germain-l'Auxerrois",
+      "label": "Quartier Saint-Germain-l'Auxerrois (75001)",
+      "coord": {
+       "lat": "48.860676",
+       "lon": "2.334863"
+      },
+      "insee": "",
+      "zip_code": "75001",
+      "level": 10
+     },
+     {
+      "id": "admin:fr:75056",
+      "name": "Paris",
+      "label": "Paris (75000-75116)",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75056",
+      "zip_code": "75000-75116",
+      "level": 8
+     },
+     {
+      "id": "admin:osm:relation:71525",
+      "name": "Paris",
+      "label": "Paris",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75",
+      "zip_code": "",
+      "level": 6
+     },
+     {
+      "id": "admin:osm:relation:8649",
+      "name": "Île-de-France",
+      "label": "Île-de-France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "11",
+      "zip_code": "",
+      "level": 4
+     },
+     {
+      "id": "admin:osm:relation:2202162",
+      "name": "France",
+      "label": "France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "",
+      "zip_code": "",
+      "level": 2
+     },
+     {
+      "id": "admin:osm:relation:20727",
+      "name": "Paris 1er Arrondissement",
+      "label": "Paris 1er Arrondissement (75001)",
+      "coord": {
+       "lat": "48.864614",
+       "lon": "2.334396"
+      },
+      "insee": "75101",
+      "zip_code": "75001",
+      "level": 9
+     }
+    ],
+    "poi_type": {
+     "id": "poi_type:musee",
+     "name": "Musée"
+    },
+    "properties": {},
+    "weight": 1.0015236507142855
+   }
+  },
+  {
+   "id": "poi:osm:node:12545973829",
+   "name": "Boutique du Musée des Arts Décoratifs (Paris)",
+   "embedded_type": "poi",
+   "quality": 0,
+   "poi": {
+    "id": "poi:osm:node:12545973829",
+    "name": "Boutique du Musée des Arts Décoratifs",
+    "label": "Boutique du Musée des Arts Décoratifs (Paris)",
+    "coord": {
+     "lat": "48.863112",
+     "lon": "2.333529"
+    },
+    "address": {
+     "id": "2.333529;48.863112",
+     "name": "105 B Rue de Rivoli",
+     "house_number": 0,
+     "label": "105 B Rue de Rivoli (Paris)",
+     "coord": {
+      "lat": "48.863112",
+      "lon": "2.333529"
+     }
+    },
+    "administrative_regions": [
+     {
+      "id": "admin:osm:relation:2172740",
+      "name": "Quartier Saint-Germain-l'Auxerrois",
+      "label": "Quartier Saint-Germain-l'Auxerrois (75001)",
+      "coord": {
+       "lat": "48.860676",
+       "lon": "2.334863"
+      },
+      "insee": "",
+      "zip_code": "75001",
+      "level": 10
+     },
+     {
+      "id": "admin:fr:75056",
+      "name": "Paris",
+      "label": "Paris (75000-75116)",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75056",
+      "zip_code": "75000-75116",
+      "level": 8
+     },
+     {
+      "id": "admin:osm:relation:71525",
+      "name": "Paris",
+      "label": "Paris",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "75",
+      "zip_code": "",
+      "level": 6
+     },
+     {
+      "id": "admin:osm:relation:8649",
+      "name": "Île-de-France",
+      "label": "Île-de-France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "11",
+      "zip_code": "",
+      "level": 4
+     },
+     {
+      "id": "admin:osm:relation:2202162",
+      "name": "France",
+      "label": "France",
+      "coord": {
+       "lat": "48.853495",
+       "lon": "2.348391"
+      },
+      "insee": "",
+      "zip_code": "",
+      "level": 2
+     },
+     {
+      "id": "admin:osm:relation:20727",
+      "name": "Paris 1er Arrondissement",
+      "label": "Paris 1er Arrondissement (75001)",
+      "coord": {
+       "lat": "48.864614",
+       "lon": "2.334396"
+      },
+      "insee": "75101",
+      "zip_code": "75001",
+      "level": 9
+     }
+    ],
+    "poi_type": {
+     "id": "poi_type:shop:gift",
+     "name": "Boutique de cadeaux"
+    },
+    "properties": {
+     "level": "0",
+     "name": "Boutique du Musée des Arts Décoratifs",
+     "ref:FR:SIRET": "80879970400024",
+     "shop": "gift",
+     "wheelchair": "yes"
+    },
+    "weight": 0.0015236507142857142
+   }
+  }
+ ],
+ "warnings": null,
+ "feed_publishers": [
+  {
+   "id": "bano",
+   "name": "Base d'Adresses Nationale Ouverte",
+   "url": "http://bano.openstreetmap.fr/data/lisezmoi-bano.txt",
+   "license": "ODbL"
+  },
+  {
+   "id": "osm",
+   "name": "openstreetmap",
+   "url": "https://www.openstreetmap.org/copyright",
+   "license": "ODbL"
+  }
+ ],
+ "context": {
+  "current_datetime": "20261207T210914",
+  "timezone": "Europe/Paris"
+ },
+ "links": [
+  {
+   "href": "/v1/coverage/idfm/addresses/{address.id}",
+   "rel": "addresses",
+   "type": "address",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/coord/{coord.id}",
+   "rel": "coord",
+   "type": "coord",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/poi_types/{poi_type.id}",
+   "rel": "poi_types",
+   "type": "poi_type",
+   "templated": true
+  },
+  {
+   "href": "/v1/coverage/idfm/pois/{poi.id}",
+   "rel": "pois",
+   "type": "poi",
+   "templated": true
+  }
+ ],
+ "disruptions": []
+}

@@ -213,7 +213,7 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
   Beaucoup de champs texte sont enveloppés dans `{"value": "..."}` ou des tableaux.
   Parser de façon **tolérante** (`ignoreUnknownKeys = true`, champs nullables).
 - Les horodatages sont en ISO-8601 (souvent UTC) : toujours convertir en `Instant`.
-- **Hypothèse critique — VÉRIFIÉE le 07/11/2026** (H Taverny → Gare du Nord, RER D Gare du Nord → Stade de France) :
+- **Hypothèse critique — VÉRIFIÉE le 07/11/2026** (une ligne H et une ligne RER D, chacune entre deux de ses gares) :
   le `DatedVehicleJourneyRef` d'un même train est identique dans les réponses de deux gares différentes.
   Le sens se déduit du rapprochement (arrivée à la descente postérieure au départ de la montée).
   **Exception constatée le 05/12/2026 : M13** (Saint-Lazare → Porte de Saint-Ouen) : numéros différents d'une gare à
@@ -262,7 +262,9 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 
 **Aucun trajet n'est écrit en dur dans le code.** Les déplacements sont lus depuis le stockage local
 (`files/journeys.json`, format `JourneyConfigCodec`). Au premier lancement :
-- version **debug** : initialisation avec l'asset `app/src/debug/assets/default_journeys.json` (trajets du développeur) ;
+- version **debug** : initialisation avec l'asset `app/src/debug/assets/default_journeys.json` (trajets du développeur),
+  **ignoré par git** (données personnelles, jamais publié) ; absent, la debug démarre vide comme la release
+  (`DefaultJourneys.load` renvoie une liste vide) ;
 - version **release** : aucun trajet ; l'utilisateur les crée via l'onglet « Trajets ».
 Pour modifier les trajets de debug : éditer `default_journeys.json` (puis effacer les données de l'app pour
 réinitialiser), ou directement `files/journeys.json` sur l'appareil. Trajets du développeur (dans l'asset) :
@@ -316,3 +318,14 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 - v3 : usage réel quelques semaines avec journalisation (recommandation vs arrivée réelle), ajustement des marges.
 - v4 : configuration par l'utilisateur (Room, assistant basé sur le calculateur PRIM), serveur intermédiaire
   avec cache, publication Play Store.
+
+## Design system
+
+- Toute l'interface suit `docs/design-system.md`. Le code du thème et des composants est dans
+  le module `:designsystem` (`PlanBTheme`, `PlanBTheme.colors/typography/shapes/spacing`).
+- Pour toute tâche d'interface, utilise le skill `planb-ui` (`.claude/skills/planb-ui/`).
+- Interdit dans `:app` : couleurs, tailles de police, rayons ou espacements écrits en dur.
+  Un besoin non couvert = un nouveau jeton dans `:designsystem` + mise à jour de la doc.
+- Les logos sont des VectorDrawable générés : `designsystem/src/main/res/drawable/planb_*.xml`
+  et `app/src/main/res/drawable/ic_launcher_*.xml`. Ne pas les retoucher à la main ;
+  les sources sont dans `docs/brand/`.

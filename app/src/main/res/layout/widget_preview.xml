@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aperçu du widget dans le sélecteur système (Android 12+). -->
+<!-- Aperçu du widget dans le sélecteur système (Android 12+) : disposition 1×3, couleurs et tailles du design system
+     (@dimen/planb_widget_*, comme PlanBWidgetTokens). Exemple fictif, sans logos de lignes (images dessinées seulement dans le vrai widget). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_background"
     android:orientation="vertical"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="8dp">
+    android:paddingHorizontal="@dimen/planb_widget_padding_horizontal"
+    android:paddingVertical="@dimen/planb_widget_padding_vertical">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Aller · 08:01"
-        android:textColor="@color/widget_accent_text"
-        android:textSize="13sp" />
+        android:textColor="@color/planb_link"
+        android:textSize="@dimen/planb_widget_text_title" />
 
     <LinearLayout
         android:layout_width="wrap_content"
@@ -24,24 +25,23 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="08:12"
-            android:textColor="@color/widget_primary_text"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:text="Partir à "
+            android:textColor="@color/planb_on_surface"
+            android:textSize="@dimen/planb_widget_text_body" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="dans 11:00"
-            android:textColor="@color/widget_secondary_text"
-            android:textSize="14sp" />
+            android:text="08:12"
+            android:textColor="@color/planb_on_surface"
+            android:textSize="@dimen/planb_widget_text_time_compact"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Arrivée 09:05 · H + RER D"
-        android:textColor="@color/widget_primary_text"
-        android:textSize="14sp" />
+        android:text="dans 11:00 · Arrivée 09:05"
+        android:textColor="@color/planb_on_surface"
+        android:textSize="@dimen/planb_widget_text_body" />
 </LinearLayout>
