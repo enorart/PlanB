@@ -91,6 +91,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // Widget d'écran d'accueil (v2) : justifié dans CLAUDE.md (3 tailles, liste d'options, Material You).
     implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.core.splashscreen)
     testImplementation(libs.junit)
     // Tests des ViewModels sans émulateur (Dispatchers.setMain).
     testImplementation(libs.kotlinx.coroutines.test)

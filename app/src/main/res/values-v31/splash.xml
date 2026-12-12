@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 et plus : icône animée (durée maximale autorisée par le système : 1 000 ms). -->
+<resources>
+    <style name="Theme.PlanB.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/planb_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_planb_splash</item>
+        <item name="windowSplashScreenAnimationDuration">1000</item>
+        <item name="postSplashScreenTheme">@style/Theme.PlanB</item>
+    </style>
+</resources>

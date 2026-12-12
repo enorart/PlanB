@@ -1,6 +1,11 @@
 package fr.enorart.planb
 
+import android.os.Build
+import android.os.Process
+import android.os.SystemClock
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.setValue
 import fr.enorart.planb.designsystem.R as DsR
 import fr.enorart.planb.ui.ApplyThemeToWindow
@@ -98,9 +103,21 @@ class MainActivity : ComponentActivity() {
     private val navigator: AppNavigator by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Écran de démarrage (Theme.PlanB.Starting) : avant super.onCreate, qui applique ensuite Theme.PlanB.
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as PlanBApplication).container
+        // Gardé tant que les trajets ne sont pas lus sur le disque (accueil sans squelette vide), 2 s au plus.
+        // Sans clé, l'onboarding s'affiche : rien à attendre. Les prochains passages, eux, n'y sont pas attendus.
+        if (container.apiKeyStore.apiKey.value != null) lifecycleScope.launch { container.journeyStore.load() }
+        val splashUntil = SystemClock.elapsedRealtime() + SPLASH_MAX_MS
+        val animationEnd = splashAnimationEnd()
+        splash.setKeepOnScreenCondition {
+            val now = SystemClock.elapsedRealtime()
+            val loading = container.apiKeyStore.apiKey.value != null && container.journeyStore.journeys.value == null
+            now < animationEnd || (loading && now < splashUntil)
+        }
         handleOpenIntent(intent)
         setContent {
             // Logos des lignes : fournis à tous les écrans, mis à jour dès qu'ils arrivent.
@@ -122,6 +139,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Fin de l'animation de l'écran de démarrage (Android 12+, `avd_planb_splash`) : l'écran reste jusque-là, même si
+     * l'app est prête avant, pour que l'animation soit vue en entier. Le système la lance au démarrage du processus
+     * (démarrage à froid) ; sinon (processus déjà lancé), à peu près à l'ouverture de l'activité.
+     * Avant Android 12 : icône fixe, rien à attendre.
+     */
+    private fun splashAnimationEnd(): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0L
+        val now = SystemClock.elapsedRealtime()
+        val processStart = Process.getStartElapsedRealtime()
+        val start = if (now - processStart < SPLASH_ANIMATION_MS) processStart else now
+        return start + SPLASH_ANIMATION_MS
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleOpenIntent(intent)
@@ -141,6 +172,10 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_FROM_WIDGET = "from_widget"
+        private const val SPLASH_MAX_MS = 2_000L
+
+        /** Durée de `avd_planb_splash` (= `windowSplashScreenAnimationDuration` de values-v31/splash.xml). */
+        private const val SPLASH_ANIMATION_MS = 1_000L
         private const val EXTRA_JOURNEY_ID = "journey_id"
 
         /**

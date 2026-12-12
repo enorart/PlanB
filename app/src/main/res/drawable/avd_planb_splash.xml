@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Animation de l'écran de démarrage Plan B (< 1 s) :
+     la station de départ apparaît, la voie du plan A se trace (discrète), la correspondance apparaît,
+     puis la boucle orange du plan B se trace jusqu'à l'arrivée jaune.
+     Même géométrie que ic_launcher_foreground (grille de Fibonacci). -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path android:name="pointilles" android:pathData="M43.02,57.38a1.69,1.69 0 1,0 3.38,0a1.69,1.69 0 1,0 -3.38,0 M43.02,62.45a1.69,1.69 0 1,0 3.38,0a1.69,1.69 0 1,0 -3.38,0 M43.02,67.52a1.69,1.69 0 1,0 3.38,0a1.69,1.69 0 1,0 -3.38,0" android:fillColor="#FFFFFFFF" android:fillAlpha="0" />
+            <path android:name="plan_a" android:pathData="M36.25,32.03H58.22A8.45,8.45 0 0,1 58.22,48.93H44.7" android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.45"
+                android:strokeWidth="8.45" android:strokeLineCap="round" android:strokeLineJoin="round" android:trimPathEnd="0" />
+            <path android:name="plan_b" android:pathData="M44.7,48.93H58.22A13.52,13.52 0 0,1 58.22,75.97H44.7" android:strokeColor="#FFFF6B35"
+                android:strokeWidth="8.45" android:strokeLineCap="round" android:strokeLineJoin="round" android:trimPathEnd="0" />
+        <group android:name="station_depart" android:pivotX="44.7" android:pivotY="32.03" android:scaleX="0" android:scaleY="0">
+            <path android:pathData="M39.21,32.03a5.49,5.49 0 1,0 10.98,0a5.49,5.49 0 1,0 -10.98,0" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFF6B35" android:strokeWidth="2.54" />
+        </group>
+        <group android:name="station_correspondance" android:pivotX="44.7" android:pivotY="48.93" android:scaleX="0" android:scaleY="0">
+            <path android:pathData="M39.21,48.93a5.49,5.49 0 1,0 10.98,0a5.49,5.49 0 1,0 -10.98,0" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFF6B35" android:strokeWidth="2.54" />
+        </group>
+        <group android:name="station_arrivee" android:pivotX="44.7" android:pivotY="75.97" android:scaleX="0" android:scaleY="0">
+            <path android:pathData="M39.21,75.97a5.49,5.49 0 1,0 10.98,0a5.49,5.49 0 1,0 -10.98,0" android:fillColor="#FFFFC23D" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.54" />
+        </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="station_depart">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:startOffset="0" android:duration="220"
+                    android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:interpolator="@android:anim/overshoot_interpolator" />
+                <objectAnimator android:propertyName="scaleY" android:startOffset="0" android:duration="220"
+                    android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:interpolator="@android:anim/overshoot_interpolator" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="station_correspondance">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:startOffset="420" android:duration="220"
+                    android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:interpolator="@android:anim/overshoot_interpolator" />
+                <objectAnimator android:propertyName="scaleY" android:startOffset="420" android:duration="220"
+                    android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:interpolator="@android:anim/overshoot_interpolator" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="station_arrivee">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:startOffset="800" android:duration="200"
+                    android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:interpolator="@android:anim/overshoot_interpolator" />
+                <objectAnimator android:propertyName="scaleY" android:startOffset="800" android:duration="200"
+                    android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:interpolator="@android:anim/overshoot_interpolator" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="plan_a">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:startOffset="120" android:duration="380"
+                    android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="plan_b">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:startOffset="520" android:duration="340"
+                    android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="pointilles">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:startOffset="180" android:duration="320"
+                    android:valueFrom="0" android:valueTo="0.45" android:valueType="floatType"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>
