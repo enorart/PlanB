@@ -646,7 +646,7 @@ internal fun TimelineRow(
             val lineRef = step.lineRef
             if (lineRef != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LineBadge(lineRef, step.title, Modifier.alpha(if (past) 0.5f else 1f), height = badgeHeight(titleStyle))
+                    LineBadge(lineRef, step.title, Modifier.alpha(if (past) PlanBTheme.opacity.past else 1f), height = badgeHeight(titleStyle))
                     Text(duration, style = titleStyle)
                 }
             } else {

@@ -5,12 +5,12 @@
     <color name="planb_logo_ink">#FFFFFF</color>
     <color name="planb_background">#0E1230</color>
     <color name="planb_surface">#171C42</color>
+    <color name="planb_surface_muted">#1A2048</color>
     <color name="planb_on_surface">#EEF0FA</color>
     <color name="planb_on_surface_muted">#A3A9CC</color>
-    <color name="planb_outline_soft">#2A3166</color>
+    <color name="planb_outline_soft">#262D60</color>
     <color name="planb_hero">#FF6B35</color>
     <color name="planb_on_hero">#141833</color>
-    <color name="planb_accent">#FF9A6E</color>
     <color name="planb_on_time">#5BD48C</color>
     <color name="planb_badge">#262E66</color>
     <color name="planb_on_badge">#FFFFFF</color>

@@ -34,5 +34,14 @@ data class PlanBSpacing(
     val touchTarget: Dp = 44.dp,
 )
 
+/** Opacités appliquées à la couleur du contenu autour (`LocalContentColor`). */
+@Immutable
+data class PlanBOpacity(
+    /** Étape passée de la chronologie (picto de ligne atténué). */
+    val past: Float = 0.5f,
+    /** Séparateur « › » entre les pictos de lignes d'une option. */
+    val separator: Float = 0.7f,
+)
+
 val LocalPlanBShapes = staticCompositionLocalOf { PlanBShapes() }
 val LocalPlanBSpacing = staticCompositionLocalOf { PlanBSpacing() }

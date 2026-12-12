@@ -13,6 +13,7 @@ import androidx.core.graphics.PathParser
 import fr.enorart.planb.core.model.LineIcon
 import fr.enorart.planb.core.model.LineVisuals
 import fr.enorart.planb.core.model.TransitMode
+import fr.enorart.planb.designsystem.R as DsR
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -39,9 +40,11 @@ internal object LineBitmaps {
     fun of(context: Context, visuals: LineVisuals, ref: String, label: String, heightDp: Int, part: Part = Part.ALL): Bitmap {
         val heightPx = (heightDp * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(8)
         val icon = visuals.icon(ref)
-        val key = "$ref|$label|$heightPx|${icon.hashCode()}|${visuals.color(ref)}|$part"
+        // Couleur inconnue : pastille aux couleurs neutres du design system (clair ou sombre, d'où la clé).
+        val fallback = Fallback(context.getColor(DsR.color.planb_surface_muted), context.getColor(DsR.color.planb_on_surface_muted))
+        val key = "$ref|$label|$heightPx|${icon.hashCode()}|${visuals.color(ref) ?: fallback}|$part"
         cache.get(key)?.let { return it }
-        val bitmap = icon?.let { runCatching { draw(it, heightPx, part, inkFill(it)) }.getOrNull() } ?: pill(label, visuals.color(ref), heightPx)
+        val bitmap = icon?.let { runCatching { draw(it, heightPx, part, inkFill(it)) }.getOrNull() } ?: pill(label, visuals.color(ref), heightPx, fallback)
         cache.put(key, bitmap)
         return bitmap
     }
@@ -71,13 +74,21 @@ internal object LineBitmaps {
     }
 
     /** Pastille de repli : nom de la ligne, en gras, sur sa couleur (texte noir ou blanc selon le contraste). */
-    private fun pill(label: String, color: String?, heightPx: Int): Bitmap {
-        val background = parse(color) ?: Color.rgb(0xCC, 0xCC, 0xCC)
+    /** Couleurs d'une pastille sans couleur de ligne connue (`planb_surface_muted` / `planb_on_surface_muted`). */
+    private data class Fallback(val background: Int, val text: Int)
+
+    private fun pill(label: String, color: String?, heightPx: Int, fallback: Fallback): Bitmap {
+        val lineColor = parse(color)
+        val background = lineColor ?: fallback.background
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = heightPx * 0.62f
             typeface = Typeface.DEFAULT_BOLD
             // Même règle que dans l'application (meilleur contraste WCAG entre noir et blanc).
-            this.color = if (luminance(background) > 0.179f) Color.BLACK else Color.WHITE
+            this.color = when {
+                lineColor == null -> fallback.text
+                luminance(background) > 0.179f -> Color.BLACK
+                else -> Color.WHITE
+            }
         }
         val padding = heightPx * 0.25f
         val widthPx = ceil(text.measureText(label) + 2 * padding).toInt()

@@ -78,7 +78,10 @@ composants Material et aux écrans pas encore migrés.
 La barre du haut (`TopAppBar`) prend `background` et non `surface` : elle se fond dans l'écran, sans bandeau séparé.
 
 Les mêmes valeurs existent en ressources XML (`res/values/planb_colors.xml` et `values-night`) pour
-les logos et les widgets RemoteViews.
+les logos et les widgets RemoteViews : `planb_background`, `planb_surface`, `planb_surface_muted`, `planb_on_surface`,
+`planb_on_surface_muted`, `planb_outline_soft`, `planb_hero`, `planb_on_hero`, `planb_badge`, `planb_on_badge`,
+`planb_link`, `planb_on_time`, `planb_late`, `planb_danger`, `planb_warning` (et `planb_logo_ink` pour les logos).
+Une couleur ajoutée ici garde la valeur de son rôle Compose.
 
 ## 4. Typographie — Figtree (`PlanBTheme.typography`)
 
@@ -106,6 +109,8 @@ composants Material et les écrans pas encore migrés vers les styles ci-dessous
 - Espacements (`PlanBTheme.spacing`) : 2 (`xxxs`, lignes d'un même bloc) · 4 · 6 · 8 · 10 · 12 (`ml`, entre les
   cartes d'une liste, intérieur d'une carte d'option) · 14 · 16 (marge d'écran) · 18 (intérieur héros) · 24.
 - Zone tactile minimale : `spacing.touchTarget` (44 dp).
+- Opacités (`PlanBTheme.opacity`), appliquées à la couleur du contenu autour : `past` 0,5 (picto d'une étape passée
+  de la chronologie), `separator` 0,7 (« › » entre les pictos de lignes d'une option).
 
 ## 6. Composants (`fr.enorart.planb.designsystem.component`)
 
@@ -165,7 +170,9 @@ Les widgets (RemoteViews ou Glance) **ne peuvent pas** utiliser `PlanBTheme`. Ut
 - la police système (Figtree n'est pas disponible dans un widget RemoteViews) avec les mêmes
   graisses : gras pour l'heure, normal pour le reste ;
 - les tailles de `PlanBWidgetTokens` (`fr.enorart.planb.designsystem.widget`), jamais de `sp` / `dp` écrits dans le
-  widget ;
+  widget ; dans les mises en page XML (aperçu du sélecteur, compte à rebours), les mêmes valeurs en
+  `@dimen/planb_widget_*` (`res/values/planb_widget_dimens.xml`, à modifier avec `PlanBWidgetTokens`) ;
+- logo de ligne sans couleur connue : pastille `planb_surface_muted` / `planb_on_surface_muted` (comme dans l'app) ;
 - le rayon `widget` (26 dp) et le badge texte « Plan B ».
 
 | Jeton (`PlanBWidgetTokens`) | Valeur | Usage |

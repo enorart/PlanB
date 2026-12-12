@@ -86,4 +86,8 @@ object PlanBTheme {
         @Composable @ReadOnlyComposable get() = LocalPlanBShapes.current
     val spacing: PlanBSpacing
         @Composable @ReadOnlyComposable get() = LocalPlanBSpacing.current
+    val opacity: PlanBOpacity
+        @Composable @ReadOnlyComposable get() = DefaultPlanBOpacity
 }
+
+private val DefaultPlanBOpacity = PlanBOpacity()

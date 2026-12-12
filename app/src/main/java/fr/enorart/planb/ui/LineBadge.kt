@@ -102,7 +102,7 @@ fun OptionTitle(option: RouteOption, style: TextStyle, modifier: Modifier = Modi
             prefix?.let { Text(it, style = style) }
             rides.forEachIndexed { i, ride ->
                 // Séparateur atténué, sur une carte comme sur le héros (couleur du contenu autour).
-                if (i > 0) Text("›", style = style, color = LocalContentColor.current.copy(alpha = 0.7f))
+                if (i > 0) Text("›", style = style, color = LocalContentColor.current.copy(alpha = PlanBTheme.opacity.separator))
                 LineBadge(ride.lineRef, ride.lineLabel, height = badgeHeight(style))
             }
         }
