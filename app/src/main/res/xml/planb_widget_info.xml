@@ -10,7 +10,7 @@
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="160dp"
     android:minHeight="56dp"
-    android:minResizeWidth="140dp"
+    android:minResizeWidth="110dp"
     android:minResizeHeight="48dp"
     android:previewImage="@drawable/widget_preview_background"
     android:previewLayout="@layout/widget_preview"

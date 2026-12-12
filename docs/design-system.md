@@ -158,10 +158,48 @@ et en sombre.
 ## 8. Widgets
 
 Les widgets (RemoteViews ou Glance) **ne peuvent pas** utiliser `PlanBTheme`. Utiliser :
-- les couleurs XML `@color/planb_*` (elles basculent seules en mode sombre via `values-night`) ;
+- les couleurs XML `@color/planb_*` (elles basculent seules en mode sombre via `values-night`), en Glance par
+  `ColorProvider(R.color.planb_*)` ; jamais `GlanceTheme` (couleurs Material You du téléphone) ;
 - la police système (Figtree n'est pas disponible dans un widget RemoteViews) avec les mêmes
   graisses : gras pour l'heure, normal pour le reste ;
+- les tailles de `PlanBWidgetTokens` (`fr.enorart.planb.designsystem.widget`), jamais de `sp` / `dp` écrits dans le
+  widget ;
 - le rayon `widget` (26 dp) et le badge texte « Plan B ».
+
+| Jeton (`PlanBWidgetTokens`) | Valeur | Usage |
+|---|---|---|
+| `Text.time` / `Text.timeCompact` | 34 / 28 sp, gras | heure de départ (ou d'arrivée pendant le suivi) : 2 rangées ou plus / 1 rangée |
+| `Text.title` | 13 sp, 500 | « Aller », « Autres options », retard |
+| `Text.body` | 14 sp | « Partir à », « Arrivée 08:41 », compte à rebours, action du suivi |
+| `Text.caption` | 12 sp | durée, détail, Plan B, heure des données |
+| `radius` | 26 dp | fond (= `shapes.widget`) |
+| `paddingHorizontal` / `paddingVertical` | 14 / 10 dp | marges intérieures (`spacing.l` / `spacing.m`) |
+| `gapLine` / `gapBlock` / `gapInline` | 2 / 4 / 8 dp | `spacing.xxxs` / `xxs` / `s` |
+| `logo` / `logoSmall` | 18 / 15 dp | hauteur des logos de lignes |
+| `refreshIcon` | 22 dp | ↻ |
+
+| Couleur | Usage dans le widget |
+|---|---|
+| `planb_surface` | fond |
+| `planb_on_surface` / `planb_on_surface_muted` | texte principal / secondaire, ↻, heure grisée si les données ont plus de 15 min |
+| `planb_link` | « Aller », « Autres options » (pervenche en sombre, jamais orange) |
+| `planb_on_time` / `planb_late` | retard pendant le suivi |
+| `planb_danger` / `planb_warning` | problème du suivi / « Info trafic sur cette option » |
+
+**Dispositions par taille**, en cellules de l'écran d'accueil (hauteur × largeur ; `WidgetSize.kt`, testé). Android ne
+donne que des dp : moins de 190 dp de large = 2 colonnes, moins de 160 dp de haut = 1 rangée, moins de 280 dp =
+2 rangées. Grande police (> 130 %) : disposition d'une rangée de moins.
+
+| Cellules | Départ conseillé |
+|---|---|
+| 1×2 | « Aller » ↻ ; heure ; lignes (ou nom de l'option renommée) |
+| 2×2 | en plus compte à rebours et arrivée |
+| 1×3 | « Aller · lignes · heure des données » ↻ ; « Partir à 08:12 » ; « dans 6:59 · Arrivée 08:41 » |
+| 2×3 | en plus durée et correspondances, détail, Plan B, info trafic, 1 autre option |
+| 3×3 et plus | jusqu'à 3 autres options |
+
+Pendant un suivi : retard en couleur et lignes en haut ; puis départ (ou arrivée en gros une fois parti) ; sur
+2 rangées, l'action, le train à prendre et son Plan B ; sur 3 rangées, « Ensuite ».
 
 ## 9. Faire évoluer le design system
 

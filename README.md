@@ -135,6 +135,7 @@ Les modules `:core` et `:prim` sont en Kotlin/JVM pur : leurs tests tournent **s
 | core | WidgetScheduleTest, WidgetConfigRepositoryTest | Widgets : bascule Aller / Retour, plages et jours, prochain réveil, coût par jour, réglages relus |
 | core | DepartureAdvisorTest | Calcul partagé accueil / widget, dernières données réutilisées |
 | app | WidgetLogicTest | Widget : gares dédoublonnées, contenu de chaque taille, sans clé / trajet / données, suivi |
+| app | WidgetSizeTest | Widget : taille en cellules (1×2, 1×3, 2×3) depuis les dp, lanceurs, paysage, grande police |
 | app | WidgetConfigFormatTest | Réglages d'un widget : résumé, jours, plages, coût |
 | core | RecentDeparturesTest | Rattrapage : historique des conseils, même train dédoublonné, fenêtre de 90 min, purge à 2 h, métro estimé                                                                  |
 
@@ -400,12 +401,6 @@ descente. Un train se choisit dans un tiroir (ligne, montée, descente) ; « Val
 
 Ajout par le sélecteur de widgets du téléphone, ou depuis l'application. 
 Plusieurs widgets possibles, par exemple un Aller et un Retour.
-
-| Taille | Contenu                                                                             |
-|---|-------------------------------------------------------------------------------------|
-| Compacte | Déplacement, « Partir à ...» avec compte à rebours, arrivée et option               |
-| Moyenne | En plus : durée, marche / transport / attente, correspondances, Plan B, info trafic |
-| Grande | En plus : les autres options                                                        |
 
 - **Réglages facultatifs** (appui long → Modifier, ou Paramètres → Widgets) : Aller, Retour ou Automatique (Retour à partir
   d'une heure réglable) ; rafraîchissement manuel, ou automatique sur 1 à 2 plages horaires, jours

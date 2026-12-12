@@ -14,4 +14,8 @@
     <color name="planb_on_time">#14703C</color>
     <color name="planb_badge">#ECEEFB</color>
     <color name="planb_on_badge">#1D2770</color>
+    <color name="planb_link">#2A3AB8</color> <!-- liens, titre du widget -->
+    <color name="planb_late">#9A4A00</color> <!-- « 3 min de retard » -->
+    <color name="planb_danger">#BA1A1A</color> <!-- erreur, « impossible » -->
+    <color name="planb_warning">#E4521C</color> <!-- info trafic -->
 </resources>
