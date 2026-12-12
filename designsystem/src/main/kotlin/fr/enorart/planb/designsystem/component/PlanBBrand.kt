@@ -22,7 +22,7 @@ import fr.enorart.planb.designsystem.theme.PlanBTheme
 
 /**
  * Logotype « Plan B » (en-tête de l'écran d'accueil uniquement).
- * L'encre suit automatiquement le mode clair / sombre via @color/planb_logo_ink.
+ * L'encre suit le mode clair / sombre de PlanBTheme via @color/planb_logo_ink (même si le téléphone est dans l'autre).
  */
 @Composable
 fun PlanBLogotype(modifier: Modifier = Modifier, height: Dp = 32.dp) {

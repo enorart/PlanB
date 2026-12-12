@@ -12,6 +12,8 @@ ce document explique les règles. **Si le code et ce document divergent, corrige
 3. **Les couleurs de lignes sont sacrées.** Les pictos de lignes gardent les couleurs officielles IDFM,
    dans tous les thèmes. Le thème ne les modifie jamais.
 4. **Clair = Signal, sombre = Quai.** Mêmes rôles, valeurs différentes. Un écran s'écrit une fois.
+   Le thème suit le choix de Paramètres → « Thème » (Clair, Sombre, Système par défaut ; `ThemeMode`, passé à
+   `PlanBTheme(darkTheme = …)`). Les widgets suivent toujours le téléphone (`values-night`).
 5. **Lisible en mouvement.** Contraste ≥ 4,5:1 pour le texte, zones tactiles ≥ 44 dp, chiffres à chasse fixe.
 
 ## 2. Utilisation

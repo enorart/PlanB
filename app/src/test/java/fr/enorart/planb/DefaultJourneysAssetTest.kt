@@ -6,6 +6,7 @@ import fr.enorart.planb.core.model.Segment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -16,9 +17,15 @@ class DefaultJourneysAssetTest {
 
     private val debugAsset = File("src/debug/assets/${DefaultJourneys.ASSET}")
 
+    /** Trajets du développeur ; l'asset est facultatif (ignoré par git) : test sauté s'il est absent. */
+    private fun debugAssetText(): String {
+        assumeTrue("asset debug absent (facultatif)", debugAsset.exists())
+        return debugAsset.readText(Charsets.UTF_8)
+    }
+
     @Test
     fun `asset debug - lisible et conforme au format courant`() {
-        val journeys = JourneyConfigCodec.decode(debugAsset.readText(Charsets.UTF_8))
+        val journeys = JourneyConfigCodec.decode(debugAssetText())
         // Exactement l'Aller puis le Retour (identifiants de rôle), comme les crée l'application.
         assertEquals(JourneyRole.entries.map { it.id }, journeys.map { it.id })
         assertEquals(JourneyRole.entries.map { it.label }, journeys.map { it.name })
@@ -41,7 +48,7 @@ class DefaultJourneysAssetTest {
 
     @Test
     fun `asset debug - aller-retour encodage sans perte`() {
-        val journeys = JourneyConfigCodec.decode(debugAsset.readText(Charsets.UTF_8))
+        val journeys = JourneyConfigCodec.decode(debugAssetText())
         assertEquals(journeys, JourneyConfigCodec.decode(JourneyConfigCodec.encode(journeys)))
     }
 

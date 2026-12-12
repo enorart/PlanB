@@ -3,6 +3,8 @@ package fr.enorart.planb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import fr.enorart.planb.designsystem.R as DsR
+import fr.enorart.planb.ui.ApplyThemeToWindow
+import fr.enorart.planb.ui.isDark
 import fr.enorart.planb.designsystem.component.PlanBNavigationBar
 import fr.enorart.planb.designsystem.component.PlanBNavigationItem
 import fr.enorart.planb.designsystem.component.PlanBConfirmDialog
@@ -103,8 +105,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Logos des lignes : fournis à tous les écrans, mis à jour dès qu'ils arrivent.
             val lineVisuals by container.lineVisuals.collectAsState()
+            // Thème choisi dans Paramètres (celui du téléphone par défaut).
+            val themeMode by container.themeMode.collectAsState()
+            val dark = themeMode.isDark()
             CompositionLocalProvider(LocalLineVisuals provides lineVisuals) {
-            PlanBTheme {
+            PlanBTheme(darkTheme = dark) {
+                ApplyThemeToWindow(dark)
                 // Sans clé PRIM, aucun appel ne peut fonctionner : onboarding à la place de l'application. Il continue
                 // après l'enregistrement de la clé (premier trajet), jusqu'à ce qu'il soit terminé ou passé.
                 val apiKey by container.apiKeyStore.apiKey.collectAsState()
@@ -497,6 +503,7 @@ private fun PreferencesRoute(container: AppContainer, navigator: AppNavigator, m
     val vm = apiKeyViewModel(container, "preferences")
     val state by vm.state.collectAsState()
     val placedWidgets by container.widgets.placed.collectAsState()
+    val themeMode by container.themeMode.collectAsState()
     val journeys by container.journeyStore.journeys.collectAsState()
     LaunchedEffect(Unit) { container.widgets.render() }   // liste à jour (widget posé ou retiré entre-temps)
     PreferencesScreen(
@@ -509,6 +516,8 @@ private fun PreferencesRoute(container: AppContainer, navigator: AppNavigator, m
             navigator.openRoot(Screen.Home)
         },
         modifier = modifier,
+        themeMode = themeMode,
+        onThemeChange = container::setThemeMode,
         usageSheet = { onDismiss -> UsageSheet(journeys.orEmpty(), placedWidgets.orEmpty(), container.widgetSchedule, onDismiss) },
     ) {
         WidgetsSection(placedWidgets)

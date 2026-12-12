@@ -1,5 +1,9 @@
 package fr.enorart.planb.widget
 
+import androidx.compose.runtime.collectAsState
+import fr.enorart.planb.ui.ApplyThemeToWindow
+import fr.enorart.planb.ui.isDark
+
 import fr.enorart.planb.designsystem.component.PlanBTimeField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -72,7 +76,9 @@ class WidgetConfigActivity : ComponentActivity() {
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         val container = (application as PlanBApplication).container
         setContent {
-            PlanBTheme {
+            val dark = container.themeMode.collectAsState().value.isDark()
+            PlanBTheme(darkTheme = dark) {
+                ApplyThemeToWindow(dark)
                 var config by remember { mutableStateOf<WidgetConfig?>(null) }
                 var journeys by remember { mutableStateOf<List<Journey>>(emptyList()) }
                 var others by remember { mutableStateOf<List<WidgetConfig>>(emptyList()) }

@@ -2,6 +2,7 @@ package fr.enorart.planb
 
 import android.app.Application
 import android.content.Context
+import fr.enorart.planb.ui.ThemeMode
 import fr.enorart.planb.core.config.FileJourneyRepository
 import fr.enorart.planb.core.config.FileLineVisualsRepository
 import fr.enorart.planb.core.config.FileRecentDeparturesRepository
@@ -160,6 +161,15 @@ class AppContainer(context: Context) {
         widgetHintDismissed.value = true
     }
 
+    /** Thème choisi dans Paramètres (Clair, Sombre, Système ; Système par défaut), suivi par les écrans de l'app. */
+    val themeMode: StateFlow<ThemeMode> get() = _themeMode.asStateFlow()
+    private val _themeMode = MutableStateFlow(ThemeMode.fromStored(uiPrefs.getString(KEY_THEME_MODE, null)))
+
+    fun setThemeMode(mode: ThemeMode) {
+        uiPrefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+        _themeMode.value = mode
+    }
+
     /**
      * Logos et couleurs des lignes (`files/line_visuals.json`, exclu des sauvegardes) : lus au démarrage, puis tenus à
      * jour en arrière-plan dès qu'une clé existe. Logos : tous au premier appel, puis au plus 1 appel par semaine pour
@@ -198,6 +208,7 @@ class AppContainer(context: Context) {
 
     private companion object {
         const val KEY_WIDGET_HINT_DISMISSED = "widget_hint_dismissed"
+        const val KEY_THEME_MODE = "theme_mode"
     }
 }
 

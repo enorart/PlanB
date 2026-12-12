@@ -1,6 +1,13 @@
 package fr.enorart.planb.designsystem.theme
 
+import android.content.Context
+import android.content.res.Configuration
+import android.view.ContextThemeWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -25,7 +32,15 @@ fun PlanBTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) QuaiColors else SignalColors
+    // Thème choisi dans l'app différent de celui du téléphone : les ressources (`@color/planb_*` du logotype…) sont
+    // lues avec le même mode clair / sombre que les jetons, sinon elles suivraient le téléphone.
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val themed = remember(context, configuration, darkTheme) { context.withNightMode(configuration, darkTheme) }
     CompositionLocalProvider(
+        LocalContext provides themed.context,
+        LocalConfiguration provides themed.configuration,
+        LocalResources provides themed.context.resources,
         LocalPlanBColors provides colors,
         LocalPlanBTypography provides DefaultPlanBTypography,
         LocalPlanBShapes provides PlanBShapes(),
@@ -37,6 +52,20 @@ fun PlanBTheme(
             content = content,
         )
     }
+}
+
+private class ThemedContext(val context: Context, val configuration: Configuration)
+
+/** Le contexte inchangé s'il est déjà dans le bon mode ; sinon une enveloppe dont la configuration force ce mode. */
+private fun Context.withNightMode(configuration: Configuration, dark: Boolean): ThemedContext {
+    val night = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+    if (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == night) return ThemedContext(this, configuration)
+    val forced = Configuration(configuration).apply {
+        uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+    }
+    // Enveloppe (pas createConfigurationContext) : l'activité reste accessible en remontant les ContextWrapper.
+    val wrapper = ContextThemeWrapper(this, 0).apply { applyOverrideConfiguration(forced) }
+    return ThemedContext(wrapper, forced)
 }
 
 /**

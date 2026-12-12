@@ -24,13 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import fr.enorart.planb.designsystem.component.PlanBCard
 import fr.enorart.planb.designsystem.component.PlanBConfirmDialog
+import fr.enorart.planb.designsystem.component.PlanBSegmentedControl
 import fr.enorart.planb.designsystem.component.PlanBTextButton
 import fr.enorart.planb.designsystem.component.PlanBTonalButton
 import fr.enorart.planb.designsystem.theme.PlanBTheme
+import fr.enorart.planb.ui.ThemeMode
 
 /**
- * Paramètres : la clé API PRIM (voir sa fin, la remplacer, la supprimer), puis les sections suivantes ([sections],
- * ex. les widgets). Une nouvelle clé ne remplace l'ancienne qu'une fois acceptée par PRIM.
+ * Paramètres : la clé API PRIM (voir sa fin, la remplacer, la supprimer), le thème (Clair, Sombre, Système), puis les
+ * sections suivantes ([sections], ex. les widgets). Une nouvelle clé ne remplace l'ancienne qu'une fois acceptée par
+ * PRIM.
  */
 @Composable
 fun PreferencesScreen(
@@ -39,6 +42,8 @@ fun PreferencesScreen(
     vm: ApiKeyViewModel,
     onDeleteKey: () -> Unit,
     modifier: Modifier = Modifier,
+    themeMode: ThemeMode = ThemeMode.DEFAULT,
+    onThemeChange: (ThemeMode) -> Unit = {},
     /** Feuille « Utilisation de ta clé », ouverte par le (i) de la carte de la clé (null : pas de bouton). */
     usageSheet: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
     sections: @Composable () -> Unit = {},
@@ -93,6 +98,7 @@ fun PreferencesScreen(
             ApiKeyForm(state, vm)
             PlanBTextButton("Annuler", onClick = { vm.reset(); replacing = false })
         }
+        ThemeCard(themeMode, onThemeChange)
         sections()
         Spacer(Modifier.height(space.screen))
     }
@@ -106,5 +112,23 @@ fun PreferencesScreen(
             onDismiss = { confirmDelete = false },
             destructive = true,
         )
+    }
+}
+
+/** Thème de l'application : Clair, Sombre ou celui du téléphone (le widget suit toujours le téléphone). */
+@Composable
+private fun ThemeCard(mode: ThemeMode, onChange: (ThemeMode) -> Unit) {
+    val t = PlanBTheme.typography
+    val space = PlanBTheme.spacing
+    val modes = ThemeMode.entries
+    PlanBCard {
+        Column(Modifier.padding(space.ml), verticalArrangement = Arrangement.spacedBy(space.s)) {
+            Text("Thème", style = t.screenTitle)
+            PlanBSegmentedControl(
+                labels = modes.map { it.label },
+                selectedIndex = modes.indexOf(mode),
+                onSelect = { onChange(modes[it]) },
+            )
+        }
     }
 }
