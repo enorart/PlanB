@@ -26,15 +26,32 @@ class PassagesSnapshotTest {
         fetchedAt = t0,
     )
 
+    private val ok = PassagesSnapshot(mapOf("A" to emptyList(), "B" to emptyList()), emptyMap(), t0)
+
+    /** Ligne qui ne passe que par A (B est en échec, mais n'est pas sur ce déplacement). */
+    private val parA = Journey("a", "A seul", listOf(RouteOption("a", "a", listOf(Segment.Walk(Duration.ofMinutes(1), "marche"), ride("A", "A")))))
+
     @Test
     fun `meme gares dans l'autre sens et instantane recent - reutilisable`() {
-        assertTrue(snapshot.canServe(aller, t0.plusSeconds(30), maxAge))
-        assertTrue(snapshot.canServe(retour, t0.plusSeconds(60), maxAge))
+        assertTrue(ok.canServe(aller, t0.plusSeconds(30), maxAge))
+        assertTrue(ok.canServe(retour, t0.plusSeconds(60), maxAge))
     }
 
     @Test
     fun `instantane trop ancien - non`() {
-        assertFalse(snapshot.canServe(retour, t0.plusSeconds(61), maxAge))
+        assertFalse(ok.canServe(retour, t0.plusSeconds(61), maxAge))
+    }
+
+    @Test
+    fun `gare en echec - jamais reutilisee, mais le rafraichissement est termine`() {
+        assertFalse(snapshot.canServe(aller, t0.plusSeconds(1), maxAge))
+        assertFalse(snapshot.canServe(retour, t0.plusSeconds(1), maxAge))
+        assertTrue(snapshot.covers(aller))
+    }
+
+    @Test
+    fun `echec sur une gare d'un autre deplacement - reutilisable`() {
+        assertTrue(snapshot.canServe(parA, t0.plusSeconds(1), maxAge))
     }
 
     @Test

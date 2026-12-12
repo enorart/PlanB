@@ -114,8 +114,9 @@ Règles :
   gares et lignes encore
   utiles au trajet suivi (`TripTracker.remainingStopRefs` / `remainingLineRefs`), toutes les 60 s dans les 5 min qui
   précèdent un départ ou une correspondance, 5 min sinon ; info trafic toutes les 10 min. Démarrage du suivi : données
-  de l'accueil de moins de 60 s réutilisées. Rafraîchissement manuel (accueil et suivi) : 30 s minimum entre deux
-  appels (anti-rebond, simple recalcul en dessous).
+  de l'accueil de moins de 60 s réutilisées. Rafraîchissement manuel (accueil, suivi, ↻ du widget) : 10 s minimum entre deux
+  appels (anti-rebond, simple recalcul en dessous ; seulement après des données reçues avec succès : après un échec,
+  nouvel appel immédiat).
 
 ## 5. Modèle de données (esquisse)
 

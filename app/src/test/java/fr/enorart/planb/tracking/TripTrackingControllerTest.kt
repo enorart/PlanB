@@ -60,8 +60,11 @@ class TripTrackingControllerTest {
 
     private class FakePassages(var visits: Map<String, List<Visit>>) : PassagesSource {
         val calls = mutableListOf<String>()
+        /** Réseau coupé : chaque appel échoue. */
+        var offline = false
         override suspend fun nextVisits(stopRef: String): List<Visit> {
             calls += stopRef
+            if (offline) throw IllegalStateException("Pas de connexion internet")
             return visits[stopRef].orEmpty()
         }
     }
@@ -257,18 +260,32 @@ class TripTrackingControllerTest {
     }
 
     @Test
-    fun `rafraichissement manuel - anti-rebond de 30 s, recalcul sans appel`() = runTest(StandardTestDispatcher()) {
+    fun `rafraichissement manuel - anti-rebond de 10 s, recalcul sans appel`() = runTest(StandardTestDispatcher()) {
         val c = started()
         passages.calls.clear()
-        clock.now = Instant.parse("2026-11-09T07:45:29Z")
+        clock.now = Instant.parse("2026-11-09T07:45:10Z")
         c.refresh()
         runCurrent()
         assertTrue(passages.calls.isEmpty())
         assertNotNull(c.state.value)
-        clock.now = Instant.parse("2026-11-09T07:45:30Z")
+        clock.now = Instant.parse("2026-11-09T07:45:11Z")
         c.refresh()
         runCurrent()
         assertEquals(3, passages.calls.size)
+    }
+
+    @Test
+    fun `rafraichissement manuel apres un echec - pas d'anti-rebond, nouvel appel aussitot`() = runTest(StandardTestDispatcher()) {
+        passages.offline = true
+        val c = started()
+        assertTrue(c.state.value!!.stopErrors.isNotEmpty())
+        passages.calls.clear()
+        passages.offline = false
+        clock.now = Instant.parse("2026-11-09T07:45:02Z")
+        assertTrue(c.refresh())
+        runCurrent()
+        assertEquals(3, passages.calls.size)
+        assertTrue(c.state.value!!.stopErrors.isEmpty())
     }
 
     @Test

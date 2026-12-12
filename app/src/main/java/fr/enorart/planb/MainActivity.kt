@@ -417,7 +417,7 @@ private fun Screen.title(): String = when (this) {
     is Screen.EditOption -> if (optionId == null) "Nouvelle option" else "Modifier l'option"
 }
 
-/** Rafraîchir moins de 30 s après le précédent : rien à demander, les données sont déjà les dernières (L3). */
+/** Rafraîchir trop tôt après le précédent (LatestData.MANUAL_REFRESH_MIN_INTERVAL) : rien à demander, les données sont déjà les dernières (L3). */
 private const val UP_TO_DATE = "Déjà à jour"
 
 /**

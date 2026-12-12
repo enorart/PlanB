@@ -75,8 +75,18 @@ class WidgetLogicTest {
         assertEquals(setOf("L1", "L2", "L3"), request.lineRefs)
         latest.update(snapshot, traffic)
         assertNull(logic.fetchNeeded(listOf(allerWidget, retourWidget), journeys, latest, t("07:00").plusSeconds(30), Duration.ofSeconds(60)))
-        // Anti-rebond du ↻ (30 s) dépassé : nouvel appel.
-        assertTrue(logic.fetchNeeded(listOf(allerWidget), journeys, latest, t("07:00").plusSeconds(45), Duration.ofSeconds(30)) != null)
+        // Anti-rebond du ↻ (10 s) : réutilisé jusqu'à 10 s, nouvel appel au-delà.
+        val debounce = LatestData.MANUAL_REFRESH_MIN_INTERVAL
+        assertNull(logic.fetchNeeded(listOf(allerWidget), journeys, latest, t("07:00").plusSeconds(10), debounce))
+        assertTrue(logic.fetchNeeded(listOf(allerWidget), journeys, latest, t("07:00").plusSeconds(11), debounce) != null)
+    }
+
+    @Test
+    fun `a interroger - donnees recentes mais en echec, nouvel appel`() {
+        val latest = LatestData()
+        val failed = PassagesSnapshot(emptyMap(), mapOf("A" to "Pas de connexion", "B" to "Pas de connexion", "C" to "Pas de connexion"), t("07:00"))
+        latest.update(failed, traffic)
+        assertTrue(logic.fetchNeeded(listOf(allerWidget), journeys, latest, t("07:00").plusSeconds(2), LatestData.MANUAL_REFRESH_MIN_INTERVAL) != null)
     }
 
     @Test

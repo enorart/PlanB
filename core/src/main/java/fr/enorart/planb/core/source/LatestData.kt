@@ -10,6 +10,19 @@ import java.time.Instant
  * Une seule version est gardée : la plus récente.
  */
 class LatestData {
+    companion object {
+        /**
+         * Anti-rebond des rafraîchissements manuels (« Rafraîchir » de l'accueil, geste du suivi, ↻ du widget) : des
+         * données de cet âge ou moins sont réutilisées, sans appel (simple recalcul). Seul endroit où régler ce délai.
+         * Seulement pour des données reçues avec succès : après un échec, un nouvel appel part aussitôt.
+         */
+        val MANUAL_REFRESH_MIN_INTERVAL: Duration = Duration.ofSeconds(10)
+
+        /** Les données reçues à [fetchedAt] sont-elles assez récentes pour ignorer un rafraîchissement manuel ? */
+        fun isTooRecentToRefresh(fetchedAt: Instant, now: Instant): Boolean =
+            Duration.between(fetchedAt, now) <= MANUAL_REFRESH_MIN_INTERVAL
+    }
+
     @Volatile
     var passages: PassagesSnapshot? = null
         private set

@@ -100,7 +100,7 @@ private val WidgetLayout.minSize: DpSize
         },
     )
 
-/** ↻ : rafraîchit tous les widgets (une gare n'est interrogée qu'une fois, anti-rebond de 30 s). */
+/** ↻ : rafraîchit tous les widgets (une gare n'est interrogée qu'une fois, anti-rebond : LatestData.MANUAL_REFRESH_MIN_INTERVAL). */
 class RefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         (context.applicationContext as PlanBApplication).container.widgets.refresh(manual = true)

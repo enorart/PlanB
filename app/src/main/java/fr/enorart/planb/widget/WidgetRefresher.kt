@@ -59,7 +59,7 @@ class WidgetRefresher internal constructor(
     val placed: StateFlow<List<WidgetConfig>?> = _placed.asStateFlow()
 
     /**
-     * Rafraîchit les widgets. [manual] (↻) : données de moins de 30 s réutilisées (anti-rebond), sinon 60 s.
+     * Rafraîchit les widgets. [manual] (↻) : données récentes réutilisées (anti-rebond, [LatestData.MANUAL_REFRESH_MIN_INTERVAL]), sinon 60 s.
      * [onlyActive] : seulement les widgets dans une plage de rafraîchissement automatique (réveil programmé).
      */
     suspend fun refresh(manual: Boolean, onlyActive: Boolean = false) = mutex.withLock {
@@ -69,7 +69,7 @@ class WidgetRefresher internal constructor(
         val journeys = journeyStore.journeys.value ?: journeyStore.load()
         val targets = if (onlyActive) widgets.values.filter { logic.isActive(it, now) } else widgets.values.toList()
         if (hasKey() && tracking.state.value == null) {
-            val maxAge = if (manual) MANUAL_MIN_INTERVAL else MAX_AGE
+            val maxAge = if (manual) LatestData.MANUAL_REFRESH_MIN_INTERVAL else MAX_AGE
             logic.fetchNeeded(targets, journeys, latest, now, maxAge)?.let { request ->
                 setLoading(widgets.keys, true)
                 coroutineScope {
@@ -152,6 +152,5 @@ class WidgetRefresher internal constructor(
 
     private companion object {
         val MAX_AGE: Duration = Duration.ofSeconds(60)
-        val MANUAL_MIN_INTERVAL: Duration = Duration.ofSeconds(30)
     }
 }

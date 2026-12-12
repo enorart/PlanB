@@ -1,6 +1,7 @@
 package fr.enorart.planb.tracking
 
 import fr.enorart.planb.core.engine.Alert
+import fr.enorart.planb.core.source.LatestData
 import fr.enorart.planb.core.engine.AlertFilter
 import fr.enorart.planb.core.engine.TripPhase
 import fr.enorart.planb.core.engine.TripStatus
@@ -58,7 +59,8 @@ data class TrackingState(
  * Coût : seules les gares encore utiles sont interrogées ([TripTracker.remainingStopRefs]), toutes les 60 s dans les
  * 5 min qui précèdent un départ ou une correspondance, toutes les 5 min sinon, sans aucun appel pendant la marche
  * finale ; info trafic des lignes restantes au démarrage puis toutes les 10 min. Au démarrage, les données de l'accueil
- * de moins de 60 s sont réutilisées ; un rafraîchissement manuel moins de 30 s après le précédent ne coûte rien.
+ * de moins de 60 s sont réutilisées ; un rafraîchissement manuel trop proche du précédent
+ * ([LatestData.MANUAL_REFRESH_MIN_INTERVAL]) ne coûte rien.
  */
 class TripTrackingController(
     private val tracker: TripTracker,
@@ -145,13 +147,14 @@ class TripTrackingController(
 
     /**
      * Rafraîchissement demandé (geste « tirer vers le bas ») : relance la boucle immédiatement, sauf si les données ont
-     * moins de [MANUAL_MIN_INTERVAL] (anti-rebond) ; le trajet est alors seulement recalculé, sans appel.
+     * au plus [LatestData.MANUAL_REFRESH_MIN_INTERVAL] (anti-rebond, sauf après un échec) ; le trajet est alors seulement recalculé, sans appel.
      * @return false si les données étaient déjà à jour (aucun appel) : l'écran le dit (« Déjà à jour »).
      */
     fun refresh(): Boolean {
         val current = _state.value ?: return true
         val fetchedAt = current.fetchedAt
-        if (fetchedAt != null && Duration.between(fetchedAt, clock.instant()) < MANUAL_MIN_INTERVAL) {
+        // Dernier rafraîchissement en échec (gare en erreur) : pas d'anti-rebond, on réessaie tout de suite.
+        if (fetchedAt != null && current.stopErrors.isEmpty() && LatestData.isTooRecentToRefresh(fetchedAt, clock.instant())) {
             scope.launch { recomputeLocally() }
             return false
         }
@@ -254,9 +257,6 @@ class TripTrackingController(
 
         /** Données de l'accueil réutilisées au démarrage du suivi si elles ont moins de cet âge. */
         val SEED_MAX_AGE: Duration = Duration.ofSeconds(60)
-
-        /** Anti-rebond : intervalle minimal entre deux rafraîchissements manuels. */
-        val MANUAL_MIN_INTERVAL: Duration = Duration.ofSeconds(30)
 
         /** À moins de ce délai d'un départ (ou d'une arrivée suivie d'une correspondance), rafraîchir vite. */
         val APPROACH: Duration = Duration.ofMinutes(5)

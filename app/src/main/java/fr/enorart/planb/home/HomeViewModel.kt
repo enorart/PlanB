@@ -3,6 +3,7 @@ package fr.enorart.planb.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.enorart.planb.core.engine.JourneyAlerts
+import fr.enorart.planb.core.source.LatestData
 import fr.enorart.planb.core.engine.Recommendation
 import fr.enorart.planb.core.model.Journey
 import fr.enorart.planb.core.model.OptionPlan
@@ -108,12 +109,12 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /**
      * Bouton « Rafraîchir » ou geste « tirer vers le bas ». Anti-rebond : si les données couvrent le déplacement et ont
-     * moins de [MANUAL_MIN_INTERVAL], on recalcule seulement (l'heure a avancé), sans appel.
+     * au plus [LatestData.MANUAL_REFRESH_MIN_INTERVAL], on recalcule seulement (l'heure a avancé), sans appel.
      * @return false si les données étaient déjà à jour (aucun appel) : l'écran le dit (« Déjà à jour »).
      */
     fun refresh(): Boolean {
         val journey = _state.value.journey ?: return true
-        return reuseOrFetch(journey, MANUAL_MIN_INTERVAL)
+        return reuseOrFetch(journey, LatestData.MANUAL_REFRESH_MIN_INTERVAL)
     }
 
     /**
@@ -214,8 +215,5 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private companion object {
         /** Durée de validité des données temps réel (CLAUDE.md : cache 30 à 60 s). */
         val SNAPSHOT_MAX_AGE: Duration = Duration.ofSeconds(60)
-
-        /** Anti-rebond du rafraîchissement manuel. */
-        val MANUAL_MIN_INTERVAL: Duration = Duration.ofSeconds(30)
     }
 }
