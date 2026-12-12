@@ -252,7 +252,7 @@ private fun TrackingBody(context: Context, content: WidgetContent.Tracking, layo
         // 3. Sur 2 rangées : le problème du suivi d'abord ; puis l'action, chaque train avec son heure et son Plan B
         // juste dessous (jamais à côté de « Ensuite », pour ne pas les confondre).
         if (layout.rows >= 2) {
-            if (layout.wide) TrackingDetails(context, content, layout, visuals)
+            if (layout.wide) TrackingDetails(context, content, visuals)
             else (content.problem ?: content.action.takeIf { it.isNotEmpty() })?.let {
                 Text(it, style = strongStyle(if (content.problem != null) DsR.color.planb_danger else DsR.color.planb_on_surface), maxLines = 2)
             }
@@ -260,9 +260,9 @@ private fun TrackingBody(context: Context, content: WidgetContent.Tracking, layo
     }
 }
 
-/** Suivi sur 3 colonnes et 2 rangées ou plus : problème, action, train, Plan B, descente (et « Ensuite » sur 3 rangées). */
+/** Suivi sur 3 colonnes et 2 rangées ou plus : problème, action, train, Plan B, descente, « Ensuite ». */
 @Composable
-private fun TrackingDetails(context: Context, content: WidgetContent.Tracking, layout: WidgetLayout, visuals: LineVisuals) {
+private fun TrackingDetails(context: Context, content: WidgetContent.Tracking, visuals: LineVisuals) {
     val strong = strongStyle()
     Column(GlanceModifier.padding(top = PlanBWidgetTokens.gapBlock)) {
         content.problem?.let { Text(it, style = strongStyle(DsR.color.planb_danger), maxLines = 2) }
@@ -277,7 +277,7 @@ private fun TrackingDetails(context: Context, content: WidgetContent.Tracking, l
         }
         if (!content.trainIsNext) {
             content.alight?.let { Text(it, style = captionStyle(), maxLines = 1) }
-            if (layout.rows >= 3) content.then?.let { Text(it, style = captionStyle(), maxLines = 1) }
+            content.then?.let { Text(it, style = captionStyle(), maxLines = 1) }
         }
     }
 }
@@ -366,13 +366,34 @@ private fun OptionLines(context: Context, visuals: LineVisuals, lines: List<Widg
     }
 }
 
+/**
+ * Logo d'une ligne. Tram : barres en couleur et texte en deux images superposées, le texte teint en `planb_on_surface`
+ * (comme dans l'application) : noir en clair, clair en sombre, sans redessiner le widget.
+ */
 @Composable
 private fun LineLogo(context: Context, visuals: LineVisuals, line: WidgetLine, height: Dp) {
-    Image(
-        ImageProvider(LineBitmaps.of(context, visuals, line.ref, line.label, height.value.toInt())),
-        contentDescription = "Ligne ${line.label}",
-        modifier = GlanceModifier.height(height),
-    )
+    val heightDp = height.value.toInt()
+    if (!LineBitmaps.hasInk(visuals, line.ref)) {
+        Image(
+            ImageProvider(LineBitmaps.of(context, visuals, line.ref, line.label, heightDp)),
+            contentDescription = "Ligne ${line.label}",
+            modifier = GlanceModifier.height(height),
+        )
+        return
+    }
+    Box {
+        Image(
+            ImageProvider(LineBitmaps.of(context, visuals, line.ref, line.label, heightDp, LineBitmaps.Part.COLOR)),
+            contentDescription = "Ligne ${line.label}",
+            modifier = GlanceModifier.height(height),
+        )
+        Image(
+            ImageProvider(LineBitmaps.of(context, visuals, line.ref, line.label, heightDp, LineBitmaps.Part.INK)),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(color(DsR.color.planb_on_surface)),
+            modifier = GlanceModifier.height(height),
+        )
+    }
 }
 
 /** Place du compte à rebours et de l'arrivée sur 3 colonnes (voir [CountdownAndArrival]). */
