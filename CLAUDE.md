@@ -264,7 +264,7 @@ train qui ne dessert pas l'arrêt de descente (missions Transilien), horizon tem
 **Aucun trajet n'est écrit en dur dans le code.** Les déplacements sont lus depuis le stockage local
 (`files/journeys.json`, format `JourneyConfigCodec`). Au premier lancement :
 - version **debug** : initialisation avec l'asset `app/src/debug/assets/default_journeys.json` (trajets du développeur),
-  **ignoré par git** (données personnelles, jamais publié) ; absent, la debug démarre vide comme la release
+  **ignoré par git** (données personnelles, jamais publié ; retiré de tout l'historique le 14/12/2026) ; absent, la debug démarre vide comme la release
   (`DefaultJourneys.load` renvoie une liste vide) ;
 - version **release** : aucun trajet ; l'utilisateur les crée via l'onglet « Trajets ».
 Pour modifier les trajets de debug : éditer `default_journeys.json` (puis effacer les données de l'app pour
@@ -284,6 +284,9 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
 - Avant d'écrire le parsing, enregistrer de **vraies réponses** de l'API comme fixtures JSON
   (`:prim/src/test/resources/fixtures/`), clé retirée.
 - `:prim` : tests de parsing sur ces fixtures.
+- Le dépôt est **public** : enregistrer les fixtures Navitia (`journeys`, `places`) depuis des **lieux publics** (gares,
+  places, monuments), jamais depuis le domicile, le travail ou une adresse précise de l'utilisatrice ; relire une
+  fixture (libellés `address`, coordonnées, tracés `geojson`) avant de la proposer au commit.
 - `:core` : tests du moteur avec un `FakePassagesSource` / des listes de `Visit` construites à la main
   et un `Clock` fixe. Couvrir : cas nominal, correspondance ratée de peu (marge), train annulé,
   train ne desservant pas l'arrêt de descente, absence de données, repli `typicalRide`, égalité entre options.
@@ -306,6 +309,14 @@ Retour : options équivalentes en sens inverse, avec leurs PROPRES temps de marc
   branches, même si un plan validé prévoit « un commit par étape ». Il laisse les modifications dans la copie de
   travail et peut proposer des messages de commit.
 - Ne pas ajouter de dépendance sans justification.
+- **Dépôt public** (`github.com/enorart/PlanB`, historique réécrit le 14/12/2026 pour retirer les données
+  personnelles, puis rendu public) : jamais d'adresse précise, de coordonnées d'adresse, de trajet personnel ni d'e-mail personnel dans le
+  code, les tests, les fixtures, la documentation ou les messages de commit ; le nom de la ville peut apparaître.
+  Commits signés avec l'adresse GitHub masquée (`…@users.noreply.github.com`).
+- **Site** (`site/`, ex. `site/confidentialite/` = politique de confidentialité) publié sur GitHub Pages
+  (`https://enorart.github.io/PlanB/`) par `.github/workflows/pages.yml`, à chaque push sur `main` qui touche `site/`
+  ou l'icône (copiée depuis `docs/brand/` à la publication). Mêmes couleurs que le design system, police du système
+  (aucune ressource tierce : pas de Google Fonts).
 - Toute ambiguïté sur les données PRIM : inspecter une vraie réponse plutôt que deviner.
 
 ## 13. Feuille de route
