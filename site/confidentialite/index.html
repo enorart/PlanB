@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan B · Politique de confidentialité</title>
+  <meta name="description" content="Politique de confidentialité de l'application Android Plan B : aucune donnée collectée par le développeur.">
+  <link rel="icon" href="../planb-icone.svg" type="image/svg+xml">
+  <style>
+    /* Couleurs du design system Plan B (docs/design-system.md) : clair = Signal, sombre = Quai. */
+    :root {
+      --background: #F3F4F9;
+      --surface: #FFFFFF;
+      --on-surface: #151935;
+      --on-surface-muted: #555B7A;
+      --outline-soft: #E3E5EF;
+      --link: #2A3AB8;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0E1230;
+        --surface: #171C42;
+        --on-surface: #EEF0FA;
+        --on-surface-muted: #A3A9CC;
+        --outline-soft: #262D60;
+        --link: #9FAAFF;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font: 500 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    header img { width: 48px; height: 48px; border-radius: 12px; }
+    header p { margin: 0; font-weight: 800; font-size: 18px; }
+    h1 { font-size: 28px; font-weight: 800; line-height: 1.2; margin: 0 0 8px; }
+    .updated { color: var(--on-surface-muted); margin: 0 0 24px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--outline-soft);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 12px;
+    }
+    h2 { font-size: 19px; font-weight: 800; margin: 0 0 8px; }
+    .card p, .card ul { margin: 0 0 8px; }
+    .card > :last-child { margin-bottom: 0; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 4px; }
+    a { color: var(--link); font-weight: 700; }
+    footer { color: var(--on-surface-muted); font-size: 14px; margin-top: 24px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../planb-icone.svg" alt="">
+    <p>Plan B</p>
+  </header>
+
+  <h1>Politique de confidentialité</h1>
+  <p class="updated">Mise à jour le 14 décembre 2026</p>
+
+  <section class="card">
+    <h2>En bref</h2>
+    <ul>
+      <li>Plan B n'envoie <strong>aucune donnée au développeur</strong> : pas de compte, pas de statistiques, pas de
+        publicité, pas de suivi.</li>
+      <li>Tes trajets et ta clé API restent <strong>sur ton téléphone</strong>.</li>
+      <li>L'application ne communique qu'avec la plateforme <strong>PRIM d'Île-de-France Mobilités</strong>, pour
+        obtenir les horaires, les itinéraires, l'info trafic et les logos des lignes.</li>
+      <li>Plan B n'utilise <strong>pas ta position</strong>.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Qui est responsable de l'application</h2>
+    <p>Plan B est une application indépendante, développée par une personne à titre individuel. Elle est
+      <strong>non officielle</strong> et sans lien avec Île-de-France Mobilités, la SNCF ou la RATP.</p>
+  </section>
+
+  <section class="card">
+    <h2>Ce qui est enregistré sur ton téléphone</h2>
+    <ul>
+      <li><strong>Ta clé API PRIM</strong>, chiffrée avec une clé du coffre sécurisé d'Android (Android Keystore).
+        Elle n'est jamais incluse dans les sauvegardes ni dans les transferts vers un autre téléphone.</li>
+      <li><strong>Tes trajets</strong> (Aller, Retour et leurs options : gares, lignes, temps de marche).</li>
+      <li><strong>Le trajet en cours de suivi</strong> et les <strong>départs conseillés des deux dernières
+        heures</strong> (pour « Déjà en route ? »).</li>
+      <li><strong>Tes réglages</strong> : thème, réglages des widgets.</li>
+      <li><strong>Les logos des lignes</strong>, gardés en cache.</li>
+    </ul>
+    <p>Ces données ne quittent pas le téléphone, sauf par la sauvegarde Google décrite plus bas.</p>
+  </section>
+
+  <section class="card">
+    <h2>Ce qui est envoyé à PRIM (Île-de-France Mobilités)</h2>
+    <p>Pour fonctionner, Plan B interroge directement la plateforme
+      <a href="https://prim.iledefrance-mobilites.fr">prim.iledefrance-mobilites.fr</a>, en connexion chiffrée
+      (HTTPS), avec <strong>ta propre clé API</strong>. Chaque appel contient :</p>
+    <ul>
+      <li>ta clé API, qui identifie ton compte PRIM ;</li>
+      <li>les identifiants des gares et des lignes de tes trajets (prochains passages, info trafic) ;</li>
+      <li>quand tu crées ou modifies un trajet : le texte que tu tapes pour chercher un lieu, puis les lieux de départ
+        et d'arrivée choisis (calcul d'itinéraires) ;</li>
+      <li>comme pour toute connexion Internet, l'adresse IP de ton téléphone.</li>
+    </ul>
+    <p>Ces données sont traitées par Île-de-France Mobilités selon ses propres conditions : voir les conditions
+      d'utilisation de la plateforme PRIM. Le développeur de Plan B n'y a pas accès.</p>
+  </section>
+
+  <section class="card">
+    <h2>Sauvegarde Google</h2>
+    <p>Si la sauvegarde Google est activée sur ton téléphone, Android peut y inclure tes trajets et tes réglages, pour
+      les retrouver sur un nouveau téléphone. Cette sauvegarde est gérée par Google, dans ton compte, et le développeur
+      n'y a pas accès. <strong>Ta clé API n'y est jamais incluse</strong>, ni les réglages des widgets.</p>
+  </section>
+
+  <section class="card">
+    <h2>Autorisations demandées</h2>
+    <ul>
+      <li><strong>Accès à Internet</strong> : pour interroger PRIM.</li>
+      <li><strong>Notifications</strong> : pour afficher le trajet en cours et t'avertir d'un changement (retard,
+        correspondance compromise, train supprimé).</li>
+      <li><strong>Service au premier plan</strong> : pour continuer à suivre ton trajet écran éteint, uniquement
+        pendant un suivi que tu as lancé.</li>
+      <li><strong>Démarrage du téléphone</strong> : pour reprogrammer le rafraîchissement automatique des widgets.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Supprimer tes données</h2>
+    <ul>
+      <li>La clé : Paramètres → « Supprimer la clé ».</li>
+      <li>Un trajet ou une option : onglet Trajets, menu ⋮.</li>
+      <li>Tout : désinstaller l'application, ou Paramètres Android → Applications → Plan B → Stockage → « Effacer les
+        données ». La sauvegarde Google se gère dans les paramètres de ton compte Google.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Âge</h2>
+    <p>L'accès à la plateforme PRIM, et donc la création d'une clé API, est réservé aux personnes majeures. Plan B ne
+      s'adresse pas aux enfants.</p>
+  </section>
+
+  <section class="card">
+    <h2>Modifications et contact</h2>
+    <p>Si cette politique change, la nouvelle version sera publiée sur cette page, avec sa date de mise à jour.</p>
+    <p>Une question ? Écris-nous via les <a href="https://github.com/enorart/PlanB/issues">tickets du projet sur
+      GitHub</a>.</p>
+  </section>
+
+  <footer>Plan B · application non officielle, sans lien avec Île-de-France Mobilités.</footer>
+</main>
+</body>
+</html>
