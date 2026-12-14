@@ -32,7 +32,7 @@ import fr.enorart.planb.ui.ThemeMode
 
 /**
  * Paramètres : la clé API PRIM (voir sa fin, la remplacer, la supprimer), le thème (Clair, Sombre, Système), puis les
- * sections suivantes ([sections], ex. les widgets). Une nouvelle clé ne remplace l'ancienne qu'une fois acceptée par
+ * sections suivantes ([sections], ex. les widgets) et la carte « À propos » ([AboutSheet]). Une nouvelle clé ne remplace l'ancienne qu'une fois acceptée par
  * PRIM.
  */
 @Composable
@@ -50,6 +50,8 @@ fun PreferencesScreen(
 ) {
     var showUsage by rememberSaveable { mutableStateOf(false) }
     if (showUsage) usageSheet?.invoke { showUsage = false }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    if (showAbout) AboutSheet(onDismiss = { showAbout = false })
     var replacing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     // Nouvelle clé enregistrée : le formulaire se referme (le message de succès reste affiché).
@@ -100,6 +102,7 @@ fun PreferencesScreen(
         }
         ThemeCard(themeMode, onThemeChange)
         sections()
+        AboutCard(onClick = { showAbout = true })
         Spacer(Modifier.height(space.screen))
     }
 

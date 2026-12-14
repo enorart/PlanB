@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import fr.enorart.planb.designsystem.theme.PlanBTheme
+import fr.enorart.planb.designsystem.theme.PlanBWindowResources
 
 /**
  * Tiroir du bas Plan B : fond `surface`, angles du haut au rayon `hero`, poignée `outline`, titre `screenTitle`.
@@ -44,7 +45,6 @@ fun PlanBBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = PlanBTheme.colors
-    val space = PlanBTheme.spacing
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
@@ -54,27 +54,39 @@ fun PlanBBottomSheet(
         shape = PlanBTheme.shapes.hero.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
         dragHandle = { BottomSheetDefaults.DragHandle(color = c.outline) },
     ) {
-        Column(Modifier.fillMaxWidth().imePadding()) {
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    // remember, pas rememberScrollState : la position n'est pas restaurée après un changement de thème
-                    // ou une rotation, chaque ouverture repart du titre.
-                    .verticalScroll(remember { ScrollState(0) })
-                    .padding(horizontal = space.screen)
-                    .then(if (footer == null) Modifier.padding(bottom = space.xl).navigationBarsPadding() else Modifier),
-                verticalArrangement = Arrangement.spacedBy(spacing),
-            ) {
-                title?.let { Text(it, style = PlanBTheme.typography.screenTitle, modifier = Modifier.semantics { heading() }) }
-                content()
-            }
-            footer?.let {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = space.screen, vertical = space.ml),
-                    horizontalArrangement = Arrangement.spacedBy(space.ml),
-                    content = it,
-                )
-            }
+        // Le tiroir est une fenêtre à part : sans cela, `@color/planb_logo_ink` y suivrait le mode du téléphone.
+        PlanBWindowResources { SheetBody(spacing, title, footer, content) }
+    }
+}
+
+@Composable
+private fun SheetBody(
+    spacing: Dp,
+    title: String?,
+    footer: (@Composable RowScope.() -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val space = PlanBTheme.spacing
+    Column(Modifier.fillMaxWidth().imePadding()) {
+        Column(
+            Modifier
+                .weight(1f, fill = false)
+                // remember, pas rememberScrollState : la position n'est pas restaurée après un changement de thème
+                // ou une rotation, chaque ouverture repart du titre.
+                .verticalScroll(remember { ScrollState(0) })
+                .padding(horizontal = space.screen)
+                .then(if (footer == null) Modifier.padding(bottom = space.xl).navigationBarsPadding() else Modifier),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            title?.let { Text(it, style = PlanBTheme.typography.screenTitle, modifier = Modifier.semantics { heading() }) }
+            content()
+        }
+        footer?.let {
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = space.screen, vertical = space.ml),
+                horizontalArrangement = Arrangement.spacedBy(space.ml),
+                content = it,
+            )
         }
     }
 }

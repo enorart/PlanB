@@ -32,8 +32,28 @@ fun PlanBTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) QuaiColors else SignalColors
-    // Thème choisi dans l'app différent de celui du téléphone : les ressources (`@color/planb_*` du logotype…) sont
-    // lues avec le même mode clair / sombre que les jetons, sinon elles suivraient le téléphone.
+    ProvideThemedResources(darkTheme) {
+        CompositionLocalProvider(
+            LocalPlanBColors provides colors,
+            LocalPlanBTypography provides DefaultPlanBTypography,
+            LocalPlanBShapes provides PlanBShapes(),
+            LocalPlanBSpacing provides PlanBSpacing(),
+        ) {
+            MaterialTheme(
+                colorScheme = if (darkTheme) QuaiScheme else SignalScheme,
+                typography = MaterialTypography,
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * Thème choisi dans l'app différent de celui du téléphone : les ressources (`@color/planb_*` du logotype, du B…) sont
+ * lues avec le même mode clair / sombre que les jetons, sinon elles suivraient le téléphone.
+ */
+@Composable
+private fun ProvideThemedResources(darkTheme: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val themed = remember(context, configuration, darkTheme) { context.withNightMode(configuration, darkTheme) }
@@ -41,18 +61,17 @@ fun PlanBTheme(
         LocalContext provides themed.context,
         LocalConfiguration provides themed.configuration,
         LocalResources provides themed.context.resources,
-        LocalPlanBColors provides colors,
-        LocalPlanBTypography provides DefaultPlanBTypography,
-        LocalPlanBShapes provides PlanBShapes(),
-        LocalPlanBSpacing provides PlanBSpacing(),
-    ) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) QuaiScheme else SignalScheme,
-            typography = MaterialTypography,
-            content = content,
-        )
-    }
+        content = content,
+    )
 }
+
+/**
+ * À appeler dans le contenu d'une fenêtre à part (tiroir, dialogue) : Compose y redonne le contexte de la fenêtre,
+ * qui suit le mode du téléphone. Réapplique le mode du thème Plan B en cours (lu sur ses couleurs).
+ */
+@Composable
+internal fun PlanBWindowResources(content: @Composable () -> Unit) =
+    ProvideThemedResources(darkTheme = LocalPlanBColors.current === QuaiColors, content = content)
 
 private class ThemedContext(val context: Context, val configuration: Configuration)
 
