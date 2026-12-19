@@ -102,6 +102,39 @@ class LineDeparturesTest {
     }
 
     @Test
+    fun `numeros differents d'une gare a l'autre - un numero commun par hasard ne prouve rien`() {
+        // Cas réel du M13 : les numéros de course changent d'une gare à l'autre et les plages se touchent. Le « 73 » de
+        // B (08:36) n'est pas le « 73 » de C (arrivé à 08:31, avant même son départ) : c'est un autre train, dans le
+        // même sens. Sans cette règle, le numéro commun faisait croire à des numéros comparables, et le train de 08:36
+        // était rejeté (« ne dessert pas C ») : le suivi le notait supprimé.
+        val filtered = ride.copy(directionFilter = "Nord")
+        val v = mapOf(
+            "B" to listOf(dest("B", "70", "Nord", "08:30", null), dest("B", "73", "Nord", "08:36", null)),
+            "C" to listOf(dest("C", "73", "Nord", null, "08:31"), dest("C", "75", "Nord", null, "08:34"),
+                dest("C", "77", "Nord", null, "08:41")),
+        )
+        val departures = RoutePlanner().departures(filtered, v)
+        val legs = departures.realLegs(t("08:29"), Duration.ZERO).toList()
+        assertEquals(listOf(t("08:30"), t("08:36")), legs.map { it.departure })
+        assertEquals(listOf(t("08:34"), t("08:41")), legs.map { it.arrival })   // lues par l'heure
+        // Le passage « 73 » de C n'est pas celui du train « 73 » de B.
+        assertNull(departures.alightVisit("73"))
+    }
+
+    @Test
+    fun `numeros communs - un train dans le bon sens arrive apres son depart, les numeros restent comparables`() {
+        // Ligne aux numéros fiables (H, RER) : le train « t9 », vers Nord, ne passe pas à C malgré un horizon qui couvre
+        // son arrivée : il ne dessert pas C, rejeté comme avant.
+        val filtered = ride.copy(directionFilter = "Nord")
+        val v = mapOf(
+            "B" to listOf(dest("B", "t1", "Nord", "08:30", null), dest("B", "t9", "Nord", "08:31", null)),
+            "C" to listOf(dest("C", "t1", "Nord", null, "08:35"), dest("C", "t2", "Nord", null, "09:30")),
+        )
+        val legs = RoutePlanner().departures(filtered, v).realLegs(t("08:29"), Duration.ZERO).toList()
+        assertEquals(listOf("t1"), legs.map { it.journeyRef })
+    }
+
+    @Test
     fun `prochain trajet - aucun train`() {
         assertNull(departures.nextLeg(t("09:00"), Duration.ZERO, previous = null))
     }

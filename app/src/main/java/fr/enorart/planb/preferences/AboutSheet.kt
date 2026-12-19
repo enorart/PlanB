@@ -24,11 +24,8 @@ import fr.enorart.planb.designsystem.component.PlanBMark
 import fr.enorart.planb.designsystem.component.PlanBOutlinedButton
 import fr.enorart.planb.designsystem.theme.PlanBTheme
 
-/**
- * Adresse publique de la politique de confidentialité. Null tant qu'elle n'est pas hébergée : le tiroir n'affiche
- * alors que le résumé, sans bouton.
- */
-private val PRIVACY_POLICY_URL: String? = null
+/** Politique de confidentialité : `site/confidentialite/`, publiée sur GitHub Pages (même adresse que dans la Play Console). */
+private const val PRIVACY_POLICY_URL = "https://enorart.github.io/PlanB/confidentialite/"
 
 /** Carte « À propos » en bas des Paramètres : version de l'app ; un appui ouvre [AboutSheet]. */
 @Composable
@@ -103,13 +100,11 @@ fun AboutSheet(onDismiss: () -> Unit) {
                 "échanges se font avec PRIM, avec ta clé.",
             style = t.body,
         )
-        PRIVACY_POLICY_URL?.let { url ->
-            PlanBOutlinedButton(
-                "Politique de confidentialité",
-                onClick = { uriHandler.openUri(url) },
-                icon = painterResource(R.drawable.ic_open_in_new),
-            )
-        }
+        PlanBOutlinedButton(
+            "Politique de confidentialité",
+            onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) },
+            icon = painterResource(R.drawable.ic_open_in_new),
+        )
     }
 }
 

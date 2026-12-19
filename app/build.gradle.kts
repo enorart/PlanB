@@ -20,6 +20,19 @@ val releaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPasswo
     .associateWith { localProperties.getProperty("release.$it")?.trim() }
     .takeIf { values -> values.values.all { !it.isNullOrEmpty() } }
 
+// Sans clé de signature, la release serait construite sans signature, sans erreur : APK impossible à installer,
+// bundle refusé par le Play Store. On arrête plutôt la construction avec un message clair.
+if (releaseSigning == null) {
+    tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.configureEach {
+        doFirst {
+            throw GradleException(
+                "Clé de signature release absente : ajouter release.storeFile, release.storePassword, " +
+                    "release.keyAlias et release.keyPassword dans local.properties (voir le README).",
+            )
+        }
+    }
+}
+
 android {
     // namespace = paquet du code (R, classes Kotlin) ; applicationId = identité de l'app sur le téléphone et le
     // Play Store. Ici identiques ; seule la debug ajoute le suffixe « .debug ».
@@ -70,6 +83,12 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    // Langues gardées dans l'app : les textes des bibliothèques (AndroidX…) dans les autres langues sont retirés,
+    // pour que tout reste en français, comme l'app. AJOUTER ICI chaque nouvelle langue traduite (ex. "en" avec
+    // res/values-en/strings.xml), sinon Gradle retire ses textes sans prévenir.
+    androidResources {
+        localeFilters += listOf("fr")
     }
 }
 
