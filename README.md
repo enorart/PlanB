@@ -169,6 +169,7 @@ Les utilisateurs gardent leurs données (`files/`, clé PRIM) lors d'une mise à
 |---|---|
 | change le format de `journeys.json` (champ renommé, retiré, sens changé) | **Migration obligatoire** une fois l'app publiée : augmenter `CURRENT_VERSION` et ajouter une migration dans `JourneyConfigCodec` (une étape par version), avec un fichier de référence dans les tests. Ne jamais renommer un `@SerialName`. Un champ **ajouté** avec une valeur par défaut ne demande rien. Les autres fichiers (`widgets.json`, `tracked_trip.json`…) : rester compatible, ou accepter qu'un fichier illisible soit remis à zéro. |
 | ajoute une bibliothèque | Construire et lancer la release (R8) avant l'envoi ; ajouter des règles dans `proguard-rules.pro` si besoin. |
+| ajoute une langue (ex. l'anglais) | Ajouter la langue à `localeFilters` dans `app/build.gradle.kts` (sinon ses textes sont retirés sans prévenir), traduire la fiche Play et la politique de confidentialité. |
 | ajoute une permission ou un service au premier plan | Déclarations à remplir dans la Play Console (Contenu de l'application), sinon l'envoi est bloqué. |
 | appelle une nouvelle API ou stocke de nouvelles données | Mettre à jour la politique de confidentialité (`site/confidentialite/`) et le formulaire « Sécurité des données ». |
 | change le nom, l'icône ou les captures | Mettre à jour la fiche Play (Présence sur le Store) : indépendant du bundle. |

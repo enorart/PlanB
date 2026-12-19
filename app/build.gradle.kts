@@ -84,6 +84,12 @@ android {
     buildFeatures {
         compose = true
     }
+    // Langues gardées dans l'app : les textes des bibliothèques (AndroidX…) dans les autres langues sont retirés,
+    // pour que tout reste en français, comme l'app. AJOUTER ICI chaque nouvelle langue traduite (ex. "en" avec
+    // res/values-en/strings.xml), sinon Gradle retire ses textes sans prévenir.
+    androidResources {
+        localeFilters += listOf("fr")
+    }
 }
 
 dependencies {
