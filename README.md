@@ -73,7 +73,8 @@ debug (`adb shell run-as fr.enorart.planb.debug cat files/journeys.json`).
    release.keyAlias=planb
    release.keyPassword=...
    ```
-   Sans ces lignes, `assembleRelease` produit un APK **non signé** (`app-release-unsigned.apk`), impossible à installer.
+   Sans ces lignes, `assembleRelease` et `bundleRelease` s'arrêtent avec le message « Clé de signature release
+   absente ». La debug se construit toujours.
 3. **Sauvegarder le `.jks` et ses mots de passe** : une release signée avec une autre clé ne peut pas mettre à jour
    celle déjà installée (ni être publiée en mise à jour sur le Play Store).
 
@@ -94,6 +95,84 @@ Android refuse alors un `versionCode` plus ancien que celui installé : l'augmen
 Après une désinstallation, la sauvegarde Google peut restaurer les trajets, **jamais la clé PRIM** (exclue de la
 sauvegarde, et sa clé de chiffrement Keystore disparaît avec l'app) : onboarding puis anciens trajets, comme pour un
 vrai utilisateur. Pour un test « neuf », `pm clear` juste après l'installation.
+
+## Publier sur le Play Store
+
+Le Play Store n'accepte pas d'APK : il faut un **App Bundle** (fichier `.aab`), signé avec la même clé que la
+release (`release.*` dans `local.properties`, voir plus haut). Google en tire lui-même un APK adapté à chaque
+téléphone.
+
+### Signature d'application Play
+
+Au premier envoi, la Play Console propose la **signature d'application par Google Play** : l'accepter.
+- Google garde la clé qui signe les APK installés chez les utilisateurs (clé de distribution).
+- Le fichier `.jks` devient la **clé d'importation** : elle sert seulement à prouver que les bundles envoyés
+  viennent bien du développeur. Si elle est perdue ou volée, le support Google peut la remplacer : sans la
+  signature Play, la perte de la clé empêcherait toute mise à jour.
+- Toujours sauvegarder le `.jks` et ses mots de passe, hors du dépôt.
+
+### Construire le bundle
+
+1. Tests verts : `.\gradlew :core:test :prim:test :app:testDebugUnitTest`.
+2. Version (`app/build.gradle.kts`, bloc `defaultConfig`) : voir « Numéros de version » ci-dessous.
+3. Construire :
+   ```powershell
+   .\gradlew :app:bundleRelease
+   ```
+   Fichier produit : `app\build\outputs\bundle\release\app-release.aab` (environ 7 Mo).
+   Depuis Android Studio : `Build > Generate Signed App Bundle or APK…` → Android App Bundle → choisir le `.jks`
+   → variante `release` (même résultat).
+4. Essayer **la même version** sur le téléphone avant l'envoi : `.\gradlew :app:installRelease` (R8 activé, comme
+   le bundle)
+
+Le bundle contient le fichier de correspondance R8 (`proguard.map`) : la Play Console l'utilise pour rendre lisibles
+les rapports de plantage, rien à envoyer à part.
+
+### Envoyer le bundle (Play Console)
+
+1. Choisir l'application → **Tester et publier** :
+   **Test interne**, **Test fermé** (testeurs invités), **Production**.
+2. **Créer une version** → importer `app-release.aab`.
+3. **Notes de version** : ce qui change, en français, en quelques lignes (visibles par les utilisateurs).
+4. **Suivant** → corriger les erreurs ou avertissements signalés → **Enregistrer et publier**.
+5. Une version testée sur une piste peut être **promue** vers la suivante (test interne → test fermé → production)
+   sans renvoyer de fichier.
+
+La première publication et les versions suivantes passent par un examen de Google : de quelques heures à quelques
+jours. Un compte personnel récent doit faire un test fermé (12 testeurs pendant 14 jours) avant la production.
+
+### Numéros de version
+
+| Champ | Rôle | Règle |
+|---|---|---|
+| `versionCode` | Entier lu par Android et le Play Store | **+1 à chaque bundle envoyé**, sur n'importe quelle piste. Un numéro déjà importé (même refusé ou jamais publié) ne peut plus servir. |
+| `versionName` | Texte affiché aux utilisateurs (carte « À propos » de Paramètres, fiche Play) | `1.0.1` : corrections seules ; `1.1` : nouveautés ; `2.0` : gros changement |
+
+Exemple : première publication `versionCode = 1`, `versionName = "1.0"` ; une correction ensuite :
+`versionCode = 2`, `versionName = "1.0.1"`.
+
+### Publier une mise à jour
+
+À chaque évolution du code à publier :
+
+1. Faire et tester les modifications (tests unitaires, émulateur, police à 100 % et 200 % pour l'interface).
+2. Augmenter `versionCode` (+1) et `versionName`.
+3. Vérifier la liste ci-dessous selon ce qui a changé.
+4. `.\gradlew :app:bundleRelease`, essayer avec `installRelease`, puis envoyer sur **Test interne** d'abord,
+   l'installer depuis le Play Store, puis promouvoir vers la production.
+5. Marquer la version dans git (par exemple une étiquette `v1.0.1`), pour retrouver le code exact d'une version
+   publiée.
+
+Les utilisateurs gardent leurs données (`files/`, clé PRIM) lors d'une mise à jour. Points à vérifier :
+
+| Si la modification… | Alors |
+|---|---|
+| change le format de `journeys.json` (champ renommé, retiré, sens changé) | **Migration obligatoire** une fois l'app publiée : augmenter `CURRENT_VERSION` et ajouter une migration dans `JourneyConfigCodec` (une étape par version), avec un fichier de référence dans les tests. Ne jamais renommer un `@SerialName`. Un champ **ajouté** avec une valeur par défaut ne demande rien. Les autres fichiers (`widgets.json`, `tracked_trip.json`…) : rester compatible, ou accepter qu'un fichier illisible soit remis à zéro. |
+| ajoute une bibliothèque | Construire et lancer la release (R8) avant l'envoi ; ajouter des règles dans `proguard-rules.pro` si besoin. |
+| ajoute une permission ou un service au premier plan | Déclarations à remplir dans la Play Console (Contenu de l'application), sinon l'envoi est bloqué. |
+| appelle une nouvelle API ou stocke de nouvelles données | Mettre à jour la politique de confidentialité (`site/confidentialite/`) et le formulaire « Sécurité des données ». |
+| change le nom, l'icône ou les captures | Mettre à jour la fiche Play (Présence sur le Store) : indépendant du bundle. |
+| — (chaque année) | Google impose un `targetSdk` récent pour les mises à jour : suivre les messages de la Play Console. |
 
 ## Lancer les tests
 

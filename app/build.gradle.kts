@@ -20,6 +20,19 @@ val releaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPasswo
     .associateWith { localProperties.getProperty("release.$it")?.trim() }
     .takeIf { values -> values.values.all { !it.isNullOrEmpty() } }
 
+// Sans clé de signature, la release serait construite sans signature, sans erreur : APK impossible à installer,
+// bundle refusé par le Play Store. On arrête plutôt la construction avec un message clair.
+if (releaseSigning == null) {
+    tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.configureEach {
+        doFirst {
+            throw GradleException(
+                "Clé de signature release absente : ajouter release.storeFile, release.storePassword, " +
+                    "release.keyAlias et release.keyPassword dans local.properties (voir le README).",
+            )
+        }
+    }
+}
+
 android {
     // namespace = paquet du code (R, classes Kotlin) ; applicationId = identité de l'app sur le téléphone et le
     // Play Store. Ici identiques ; seule la debug ajoute le suffixe « .debug ».
