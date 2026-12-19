@@ -36,8 +36,11 @@ internal class LineDepartures(
     private val alightVisits = visitsByStop[ride.alightStopRef].orEmpty().filter { it.lineRef == ride.lineRef }
     private val alightByJourney = alightVisits.filter { it.journeyRef != null }.associateBy { it.journeyRef }
 
-    /** Passage du train [journeyRef] à l'arrêt de descente (null s'il n'y est pas ou plus listé). */
-    fun alightVisit(journeyRef: String): Visit? = alightByJourney[journeyRef]
+    /**
+     * Passage du train [journeyRef] à l'arrêt de descente (null s'il n'y est pas ou plus listé, ou si les numéros ne
+     * sont pas comparables d'une gare à l'autre : le même numéro y désigne un autre train).
+     */
+    fun alightVisit(journeyRef: String): Visit? = if (refsComparable) alightByJourney[journeyRef] else null
 
     /** Passage du train [journeyRef] à l'arrêt de montée (null s'il n'y est pas ou plus listé). */
     fun boardVisit(journeyRef: String): Visit? = lineVisits.firstOrNull { it.journeyRef == journeyRef }
@@ -47,10 +50,27 @@ internal class LineDepartures(
      * et M14 ; FAUX pour le M13 le 05/12/2026 (le train parti de Saint-Lazare à 16:05 est « 170.A » là-bas,
      * « 177.A » à Porte de Saint-Ouen). Sans aucun numéro commun alors que les deux gares listent la ligne, le
      * rapprochement par numéro est impossible : un train absent de la descente ne prouve plus rien.
+     *
+     * Un numéro commun peut aussi n'être qu'une coïncidence : les numéros de course du M13 se suivent le long de la
+     * ligne (169 à 172 à Saint-Lazare, 173 à 179 à Porte de Saint-Ouen le 05/12/2026), et les plages se touchent.
+     * Avec un filtre de direction, un train dans le bon sens qui serait passé à la descente avant de partir de la
+     * montée est impossible : un tel numéro commun prouve que les numéros désignent des trains différents (bug du
+     * 14/12/2026 : le métro choisi, rejeté à cause de ce faux rapprochement, était noté « supprimé » dans le suivi).
      */
     private val refsComparable: Boolean = run {
         val boardRefs = lineVisits.mapNotNull { it.journeyRef }.toSet()
-        boardRefs.isEmpty() || alightByJourney.isEmpty() || boardRefs.any { it in alightByJourney }
+        if (boardRefs.isEmpty() || alightByJourney.isEmpty()) return@run true
+        boardRefs.any { it in alightByJourney } && lineVisits.none { it.contradictsAlight() }
+    }
+
+    /** Train dans le bon sens (filtre de direction) dont le numéro est listé à la descente AVANT son départ d'ici. */
+    private fun Visit.contradictsAlight(): Boolean {
+        val filter = ride.directionFilter ?: return false
+        val departure = departureTime ?: return false
+        if (cancelled || !destinationName.matches(filter)) return false
+        val alight = journeyRef?.let { alightByJourney[it] } ?: return false
+        val passage = alight.arrivalTime ?: alight.departureTime ?: return false
+        return !alight.cancelled && passage <= departure
     }
 
     // Horizon calculé sur les ARRIVÉES uniquement : à un terminus (ex. M14 à Pleyel), les départs

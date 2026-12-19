@@ -126,6 +126,43 @@ class TripTrackerTest {
     }
 
     @Test
+    fun `metro aux numeros differents d'une gare a l'autre - un numero commun par hasard ne supprime pas le train`() {
+        // Cas réel du M13 (14/12/2026) : départ estimé, puis le temps réel arrive et donne le métro « 73 » de 08:06.
+        // Au calcul suivant, C liste un autre métro « 73 » (déjà arrivé à 08:03, même sens) : le suivi notait à tort
+        // « train supprimé ».
+        val m13 = Segment.Ride(
+            "M13", "M13", A, C, "A", "C", typicalRide = Duration.ofMinutes(7),
+            fallbackHeadway = Duration.ofMinutes(4), directionFilter = "Saint-Denis - Université",
+        )
+        val metro = RouteOption("m", "M13", listOf(Segment.Walk(Duration.ofMinutes(5), "Maison → A"), m13))
+        fun v(stop: String, ref: String, dep: String?, arr: String?) =
+            Visit(stop, "M13", ref, "Saint-Denis-Université", dep?.let(::t), dep?.let(::t), arr?.let(::t), arr?.let(::t), false)
+
+        // 07:55 : A ne liste encore que le métro de 07:58, trop tôt : départ estimé par fréquence.
+        val early = mapOf(A to listOf(v(A, "70", "07:58", null)), C to listOf(v(C, "77", null, "08:04")))
+        val itinerary = planner.plan(metro, early, t("07:55"), maxItineraries = 1).itineraries.single()
+        var trip = tracker.start("aller", metro, itinerary, t("07:55"))
+        assertEquals(RideChoice.Estimated, trip.rides.single().choice)
+
+        // 07:58 (sur le quai à 08:00) : le temps réel donne le métro « 73 » de 08:06 ; aucun numéro commun.
+        val realTime = mapOf(
+            A to listOf(v(A, "72", "07:59", null), v(A, "73", "08:06", null)),
+            C to listOf(v(C, "79", null, "08:09"), v(C, "80", null, "08:13")),
+        )
+        var s = tracker.track(trip, realTime, t("07:58"))
+        assertEquals(RideChoice.Train("73"), s.trip.rides.single().choice)
+        trip = s.trip
+
+        // 08:00 : C liste un autre métro numéroté « 73 », arrivé à 08:03.
+        val collision = realTime + (C to listOf(v(C, "73", null, "08:03"), v(C, "79", null, "08:09"), v(C, "80", null, "08:13")))
+        s = tracker.track(trip, collision, t("08:00"))
+        assertEquals(t("08:06"), (s.itinerary.legs[1] as Leg.RideLeg).departure)
+        assertEquals(t("08:13"), s.itinerary.arrival)                         // lue par l'heure, pas 08:03
+        assertTrue(s.trip.changes.isEmpty())
+        assertNull(s.problem)
+    }
+
+    @Test
     fun `train arrive qui disparait des donnees - derniere arrivee connue gardee`() {
         val first = tracker.track(started(), data(a = emptyList(), l1AtB = listOf(arr(B, L1, "t1", "08:31"))), t("08:20"))
         // 08:32 : t1 est arrivé, B ne le liste plus.
