@@ -525,3 +525,13 @@ sequenceDiagram
 ---
 ## Author
 Enora SICRE - https://github.com/enorart
+---
+## Licence
+Le code de Plan B est sous licence [Apache 2.0](LICENSE) : vous pouvez le lire, le réutiliser et le modifier, en conservant la mention de l'auteur et la licence.
+
+Ne sont **pas** couverts par cette licence :
+- **le nom « Plan B » et le logo** (`docs/brand/`, icônes de l'application) : tous droits réservés. Une version modifiée publiée doit porter un autre nom et une autre icône ;
+- **la police Figtree** : licence SIL Open Font License 1.1 (`designsystem/FIGTREE-OFL.txt`) ;
+- **les logos des lignes et les données de transport** : propriété d'Île-de-France Mobilités, soumis aux conditions de PRIM.
+
+Plan B est une application non officielle, sans lien avec Île-de-France Mobilités.
